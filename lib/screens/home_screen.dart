@@ -99,12 +99,13 @@ class _HomeScreenState extends State<HomeScreen> {
         backgroundColor: const Color(0xFF064B3B),
         foregroundColor: Colors.white,
         elevation: 0,
-        title: const Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        centerTitle: true,
+        title: const Column(mainAxisSize: MainAxisSize.min, children: [
           Row(mainAxisSize: MainAxisSize.min, children: [
-            Text(AppBrand.nameArabic, style: TextStyle(fontWeight: FontWeight.w900, fontSize: 26)),
-            SizedBox(width: 6), Icon(Icons.shopping_cart_rounded, color: Color(0xFFFFC65C), size: 25),
+            Text(AppBrand.nameArabic, style: TextStyle(fontWeight: FontWeight.w900, fontSize: 32)),
+            SizedBox(width: 9), Icon(Icons.shopping_cart_rounded, color: Color(0xFFFFC65C), size: 36),
           ]),
-          Text(AppBrand.tagline, style: TextStyle(fontSize: 12, color: Color(0xFFFFE7B5))),
+          Text(AppBrand.tagline, style: TextStyle(fontSize: 14, color: Color(0xFFFFE7B5))),
         ]),
         actions: [
           IconButton(tooltip: 'تحديث', onPressed: _reload, icon: const Icon(Icons.refresh)),
@@ -176,8 +177,8 @@ class _HomeScreenState extends State<HomeScreen> {
                   onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const InventoryScreen())),
                 ),
                 _QuickActionCard(
-                  title: 'التقارير', subtitle: 'تقارير مفصلة', icon: Icons.query_stats_rounded,
-                  onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ReportsScreen())),
+                  title: 'الموردون', subtitle: 'إدارة الموردين', icon: Icons.handshake_rounded,
+                  onTap: () => ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('إدارة الموردين ضمن المرحلة التالية'))),
                 ),
                 _QuickActionCard(
                   title: 'المصاريف',
@@ -186,8 +187,8 @@ class _HomeScreenState extends State<HomeScreen> {
                   onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ExpensesScreen())),
                 ),
                 _QuickActionCard(
-                  title: 'الموردون', subtitle: 'إدارة الموردين', icon: Icons.handshake_rounded,
-                  onTap: () => ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('إدارة الموردين ضمن المرحلة التالية'))),
+                  title: 'التقارير', subtitle: 'تقارير مفصلة', icon: Icons.query_stats_rounded,
+                  onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ReportsScreen())),
                 ),
               ],
             );
