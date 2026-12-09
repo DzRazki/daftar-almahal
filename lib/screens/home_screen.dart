@@ -143,14 +143,14 @@ class _HomeScreenState extends State<HomeScreen> {
             fontSize: 19, fontWeight: FontWeight.w900, color: Color(0xFF123F33))),
           const SizedBox(height: 10),
           LayoutBuilder(builder: (context, constraints) {
-            final columns = constraints.maxWidth < 300 ? 1 : 2;
+            final columns = constraints.maxWidth < 330 ? 2 : 3;
             return GridView.count(
               crossAxisCount: columns,
               shrinkWrap: true,
               physics: const NeverScrollableScrollPhysics(),
               crossAxisSpacing: 10,
               mainAxisSpacing: 10,
-              childAspectRatio: columns == 1 ? 2.2 : 0.98,
+              childAspectRatio: columns == 2 ? 1.08 : 0.92,
               children: [
                 _QuickActionCard(
                   title: 'الزبائن', subtitle: 'إدارة الزبائن والديون', icon: Icons.groups_rounded,
@@ -398,4 +398,22 @@ class _SupermarketPainter extends CustomPainter {
   }
   @override
   bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}
+
+
+class _BottomItem extends StatelessWidget {
+  const _BottomItem({required this.icon, required this.label, required this.onTap, this.selected = false});
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+  final bool selected;
+  @override
+  Widget build(BuildContext context) => Expanded(child: InkWell(
+    onTap: onTap,
+    child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+      Icon(icon, color: selected ? const Color(0xFFFFC65C) : Colors.white70, size: 23),
+      const SizedBox(height: 2),
+      Text(label, style: TextStyle(color: selected ? const Color(0xFFFFC65C) : Colors.white70, fontSize: 11, fontWeight: selected ? FontWeight.w900 : FontWeight.normal)),
+    ]),
+  ));
 }
