@@ -117,21 +117,42 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
             ),
           ],
-          const SizedBox(height: 14),
-          Row(children: [
-            Expanded(child: OutlinedButton.icon(
-              onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const InventoryScreen())),
-              icon: const Icon(Icons.inventory_2_outlined), label: const Text('المخزون'))),
-            const SizedBox(width: 6),
-            Expanded(child: OutlinedButton.icon(
-              onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SalesScreen())),
-              icon: const Icon(Icons.point_of_sale_outlined), label: const Text('المبيعات'))),
-            const SizedBox(width: 6),
-            Expanded(child: OutlinedButton.icon(
-              onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ExpensesScreen())),
-              icon: const Icon(Icons.receipt_long_outlined), label: const Text('المصاريف'))),
-          ]),
-          const SizedBox(height: 18),
+          const SizedBox(height: 22),
+          const Text('إدارة المحل', style: TextStyle(
+            fontSize: 18, fontWeight: FontWeight.w800, color: Color(0xFF163C32))),
+          const SizedBox(height: 10),
+          LayoutBuilder(builder: (context, constraints) {
+            final columns = constraints.maxWidth < 360 ? 1 : 2;
+            return GridView.count(
+              crossAxisCount: columns,
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              crossAxisSpacing: 10,
+              mainAxisSpacing: 10,
+              childAspectRatio: columns == 1 ? 4.2 : 2.65,
+              children: [
+                _QuickActionCard(
+                  title: 'إدارة المخزون',
+                  subtitle: 'المنتجات والكميات',
+                  icon: Icons.inventory_2_outlined,
+                  onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const InventoryScreen())),
+                ),
+                _QuickActionCard(
+                  title: 'المبيعات',
+                  subtitle: 'فواتير البيع',
+                  icon: Icons.point_of_sale_outlined,
+                  onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SalesScreen())),
+                ),
+                _QuickActionCard(
+                  title: 'المصاريف',
+                  subtitle: 'تسجيل ومتابعة المصاريف',
+                  icon: Icons.receipt_long_outlined,
+                  onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ExpensesScreen())),
+                ),
+              ],
+            );
+          }),
+          const SizedBox(height: 22),
           TextField(
             controller: _search,
             onChanged: (_) => _reload(),
@@ -196,6 +217,59 @@ class _HomeScreenState extends State<HomeScreen> {
       ),
     );
   }
+}
+
+class _QuickActionCard extends StatelessWidget {
+  const _QuickActionCard({
+    required this.title,
+    required this.subtitle,
+    required this.icon,
+    required this.onTap,
+  });
+
+  final String title;
+  final String subtitle;
+  final IconData icon;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Material(
+    color: Colors.white,
+    borderRadius: BorderRadius.circular(18),
+    child: InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(18),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        child: Row(children: [
+          Container(
+            width: 44,
+            height: 44,
+            decoration: BoxDecoration(
+              color: const Color(0xFFE5F1EC),
+              borderRadius: BorderRadius.circular(13),
+            ),
+            child: Icon(icon, color: const Color(0xFF176B57), size: 23),
+          ),
+          const SizedBox(width: 12),
+          Expanded(child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(title, maxLines: 1, softWrap: false,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14)),
+              const SizedBox(height: 3),
+              Text(subtitle, maxLines: 1, softWrap: false,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(color: Colors.black54, fontSize: 11)),
+            ],
+          )),
+          const Icon(Icons.chevron_left, color: Color(0xFF8A9992), size: 20),
+        ]),
+      ),
+    ),
+  );
 }
 
 class _StatCard extends StatelessWidget {
