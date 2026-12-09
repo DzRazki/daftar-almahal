@@ -111,6 +111,15 @@ class _HomeScreenState extends State<HomeScreen> {
           IconButton(tooltip: 'الإعدادات', onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SettingsScreen())), icon: const Icon(Icons.settings_outlined)),
         ],
       ),
+      bottomNavigationBar: Container(
+        decoration: const BoxDecoration(gradient: LinearGradient(colors: [Color(0xFF004D38), Color(0xFF003D2D)]), borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+        child: SafeArea(top: false, child: SizedBox(height: 64, child: Row(children: [
+          _BottomItem(icon: Icons.home_rounded, label: 'الرئيسية', selected: true, onTap: () {}),
+          _BottomItem(icon: Icons.bar_chart_rounded, label: 'التقارير', onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ReportsScreen()))),
+          _BottomItem(icon: Icons.receipt_long_rounded, label: 'الفواتير', onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SalesScreen()))),
+          _BottomItem(icon: Icons.more_horiz_rounded, label: 'المزيد', onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SettingsScreen()))),
+        ]))),
+      ),
       body: Stack(children: [
         const Positioned.fill(child: CustomPaint(painter: _SupermarketPainter())),
         RefreshIndicator(
