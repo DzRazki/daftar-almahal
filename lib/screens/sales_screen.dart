@@ -22,6 +22,11 @@ class _SalesScreenState extends State<SalesScreen> {
   @override
   void initState() {
     super.initState();
+    final now = DateTime.now();
+    _sales = AppDatabase.instance.getSales(
+      from: DateTime(now.year, now.month),
+      to: DateTime(now.year, now.month + 1),
+    );
     _reload();
   }
 
