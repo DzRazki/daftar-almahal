@@ -134,7 +134,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       ],
     ));
     if (ok == true && sha256.convert(utf8.encode(controller.text)).toString() == stored) {
-      await prefs.remove('app_pin');
+      await prefs.remove('app_pin_hash');
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('تم إلغاء رمز PIN')));
     } else if (ok == true && mounted) {
