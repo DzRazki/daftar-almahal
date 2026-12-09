@@ -10,7 +10,7 @@ void main() {
 
   testWidgets('the app displays its Arabic title', (tester) async {
     await tester.pumpWidget(const DaftarAlmahalApp());
-    await tester.pumpAndSettle();
+    await tester.pump();
     expect(find.text('دفتر المحل'), findsOneWidget);
   });
 }
