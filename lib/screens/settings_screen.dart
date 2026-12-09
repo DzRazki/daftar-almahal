@@ -1,4 +1,4 @@
-// ignore_for_file: deprecated_member_use
+// ignore_for_file: deprecated_member_use, curly_braces_in_flow_control_structures, use_build_context_synchronously
 import 'dart:convert';
 import 'dart:io';
 import 'package:excel/excel.dart';
@@ -10,7 +10,6 @@ import 'package:share_plus/share_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../db/app_database.dart';
 import '../models/customer.dart';
-import '../utils/format.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
