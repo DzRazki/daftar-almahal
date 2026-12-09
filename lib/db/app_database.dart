@@ -145,7 +145,11 @@ class AppDatabase {
           'line_total': lineTotal,
         });
       }
+      if (total <= 0) throw StateError('قيمة الفاتورة يجب أن تكون أكبر من صفر');
       if (paid > total) throw StateError('المبلغ المدفوع أكبر من قيمة الفاتورة');
+      if (customerId == null && paid < total) {
+        throw StateError('اختر زبوناً لتسجيل المبلغ المتبقي كدين، أو ادفع قيمة الفاتورة كاملة');
+      }
       if (customerId != null) {
         final customers = await txn.query('customers', where: 'id=?', whereArgs: [customerId]);
         if (customers.isEmpty) throw StateError('الزبون غير موجود');
