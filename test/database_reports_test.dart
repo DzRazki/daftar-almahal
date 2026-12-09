@@ -57,6 +57,42 @@ void main() {
     expect(entries.every((row) => row['customer_name'] == 'زبون الاختبار'), isTrue);
   });
 
+  test('inventory stock changes and expenses are stored correctly', () async {
+    final db = AppDatabase.instance;
+    final raw = await db.database;
+    await raw.delete('stock_movements');
+    await raw.delete('products');
+    await raw.delete('expenses');
+
+    final id = await db.saveProduct({
+      'name': 'منتج اختبار',
+      'category': 'عام',
+      'barcode': '',
+      'buy_price': 20.0,
+      'sell_price': 30.0,
+      'quantity': 4.0,
+      'min_quantity': 1.0,
+    });
+    await db.adjustStock(id, 'in', 3, 'توريد');
+    await db.adjustStock(id, 'out', 2, 'خروج');
+    final products = await db.getProducts(query: 'اختبار');
+    expect((products.single['quantity'] as num).toDouble(), 5);
+    await expectLater(db.adjustStock(id, 'out', 6, ''), throwsStateError);
+
+    await db.addExpense(title: 'كهرباء', category: 'فواتير', amount: 1200, note: '');
+    expect(await db.getExpensesTotal(), 1200);
+    expect((await db.getExpenses()).single['title'], 'كهرباء');
+
+    final backup = await db.exportData();
+    expect(backup['version'], 2);
+    await raw.delete('expenses');
+    await raw.delete('stock_movements');
+    await raw.delete('products');
+    await db.importData(jsonEncode(backup));
+    expect((await db.getProducts()).single['name'], 'منتج اختبار');
+    expect(await db.getExpensesTotal(), 1200);
+  });
+
   test('backup export can be restored and invalid backup is rejected', () async {
     final db = AppDatabase.instance;
     final raw = await db.database;
