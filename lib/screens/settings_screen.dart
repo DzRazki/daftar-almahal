@@ -10,6 +10,7 @@ import 'package:share_plus/share_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../db/app_database.dart';
 import '../models/customer.dart';
+import 'reports_screen.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -167,6 +168,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
           title: const Text('تصدير حسابات الزبائن إلى Excel'),
           subtitle: const Text('إنشاء ملف XLSX قابل للفتح والتعديل'),
           onTap: _busy ? null : _exportExcel)),
+        Card(child: ListTile(
+          leading: const Icon(Icons.analytics_outlined),
+          title: const Text('التقارير الشهرية وكشف PDF'),
+          subtitle: const Text('عرض حركة الديون والدفعات وتصدير تقرير شهري'),
+          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ReportsScreen())),
+        )),
         const SizedBox(height: 22),
         const Text('الحماية', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 17)),
         const SizedBox(height: 8),
