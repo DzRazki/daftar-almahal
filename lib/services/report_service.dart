@@ -9,8 +9,10 @@ import '../models/ledger_entry.dart';
 import '../utils/format.dart';
 
 class ReportService {
-  static String _monthName(DateTime month) =>
-      DateFormat('MMMM yyyy', 'ar').format(month);
+  static String _monthName(DateTime month) {
+    const names = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
+    return '${names[month.month - 1]} ${month.year}';
+  }
 
   static Future<File> createMonthlyPdf(DateTime month) async {
     final totals = await AppDatabase.instance.getMonthlyTotals(month);
