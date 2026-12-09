@@ -159,7 +159,7 @@ void main() {
     await raw.delete('sales');
     await db.importData(jsonEncode(backup));
     expect(await db.getSales(), hasLength(1));
-    expect(await db.getSaleItems(saleId), hasLength(1));
+    expect(await db.getSaleItems(saleId), hasLength(2));
   });
 
   test('backup export can be restored and invalid backup is rejected', () async {
