@@ -156,14 +156,14 @@ class _HomeScreenState extends State<HomeScreen> {
             fontSize: 19, fontWeight: FontWeight.w900, color: Color(0xFF123F33))),
           const SizedBox(height: 10),
           LayoutBuilder(builder: (context, constraints) {
-            final columns = constraints.maxWidth < 360 ? 1 : 2;
+            final columns = constraints.maxWidth < 300 ? 1 : 2;
             return GridView.count(
               crossAxisCount: columns,
               shrinkWrap: true,
               physics: const NeverScrollableScrollPhysics(),
               crossAxisSpacing: 10,
               mainAxisSpacing: 10,
-              childAspectRatio: columns == 1 ? 4.0 : 1.48,
+              childAspectRatio: columns == 1 ? 2.2 : 1.18,
               children: [
                 _QuickActionCard(
                   title: 'نقطة البيع',
