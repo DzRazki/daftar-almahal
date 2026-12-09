@@ -85,14 +85,18 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      backgroundColor: const Color(0xFFF3F7F5),
       appBar: AppBar(
+        backgroundColor: const Color(0xFF064B3B),
+        foregroundColor: Colors.white,
+        elevation: 0,
         title: const Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(AppBrand.nameArabic, style: TextStyle(fontWeight: FontWeight.w800)),
-          Text(AppBrand.tagline, style: TextStyle(fontSize: 12, color: Colors.black54)),
+          Text(AppBrand.nameArabic, style: TextStyle(fontWeight: FontWeight.w900, fontSize: 22)),
+          Text(AppBrand.tagline, style: TextStyle(fontSize: 12, color: Colors.white70)),
         ]),
         actions: [
-          IconButton(tooltip: 'الإعدادات', onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SettingsScreen())), icon: const Icon(Icons.settings_outlined)),
           IconButton(tooltip: 'تحديث', onPressed: _reload, icon: const Icon(Icons.refresh)),
+          IconButton(tooltip: 'الإعدادات', onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SettingsScreen())), icon: const Icon(Icons.settings_outlined)),
         ],
       ),
       floatingActionButton: FloatingActionButton.extended(
@@ -101,10 +105,39 @@ class _HomeScreenState extends State<HomeScreen> {
       body: RefreshIndicator(
         onRefresh: _reload,
         child: ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 100), children: [
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(
+                colors: [Color(0xFF064B3B), Color(0xFF13745A)],
+                begin: Alignment.topRight, end: Alignment.bottomLeft,
+              ),
+              borderRadius: BorderRadius.circular(24),
+              boxShadow: [BoxShadow(color: const Color(0xFF064B3B).withOpacity(.16), blurRadius: 18, offset: const Offset(0, 8))],
+            ),
+            child: Row(children: [
+              const Expanded(child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('مرحباً بك في', style: TextStyle(color: Colors.white70, fontSize: 13)),
+                  SizedBox(height: 3),
+                  Text(AppBrand.nameArabic, style: TextStyle(color: Colors.white, fontSize: 25, fontWeight: FontWeight.w900)),
+                  SizedBox(height: 5),
+                  Text('كل أعمال محلك في مكان واحد', style: TextStyle(color: Colors.white70, fontSize: 12)),
+                ],
+              )),
+              Container(
+                width: 58, height: 58,
+                decoration: BoxDecoration(color: const Color(0xFFFFD37A).withOpacity(.16), borderRadius: BorderRadius.circular(18)),
+                child: const Icon(Icons.shopping_cart_checkout_rounded, color: Color(0xFFFFD37A), size: 32),
+              ),
+            ]),
+          ),
+          const SizedBox(height: 14),
           Row(children: [
-            Expanded(child: _StatCard(title: 'إجمالي الديون', value: formatMoney(_total), icon: Icons.account_balance_wallet, color: const Color(0xFFB45309))),
+            Expanded(child: _StatCard(title: 'إجمالي الديون', value: formatMoney(_total), icon: Icons.account_balance_wallet_rounded, color: const Color(0xFFB7791F))),
             const SizedBox(width: 10),
-            Expanded(child: _StatCard(title: 'المحصل اليوم', value: formatMoney(_today), icon: Icons.payments_outlined, color: const Color(0xFF16835F))),
+            Expanded(child: _StatCard(title: 'المحصل اليوم', value: formatMoney(_today), icon: Icons.payments_rounded, color: const Color(0xFF16835F))),
           ]),
           if (_lowStockCount > 0) ...[
             const SizedBox(height: 10),
@@ -119,8 +152,8 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
           ],
           const SizedBox(height: 22),
-          const Text('إدارة المحل', style: TextStyle(
-            fontSize: 18, fontWeight: FontWeight.w800, color: Color(0xFF163C32))),
+          const Text('الخدمات الرئيسية', style: TextStyle(
+            fontSize: 19, fontWeight: FontWeight.w900, color: Color(0xFF123F33))),
           const SizedBox(height: 10),
           LayoutBuilder(builder: (context, constraints) {
             final columns = constraints.maxWidth < 360 ? 1 : 2;
@@ -130,25 +163,31 @@ class _HomeScreenState extends State<HomeScreen> {
               physics: const NeverScrollableScrollPhysics(),
               crossAxisSpacing: 10,
               mainAxisSpacing: 10,
-              childAspectRatio: columns == 1 ? 4.2 : 2.65,
+              childAspectRatio: columns == 1 ? 4.0 : 1.48,
               children: [
                 _QuickActionCard(
-                  title: 'إدارة المخزون',
-                  subtitle: 'المنتجات والكميات',
-                  icon: Icons.inventory_2_outlined,
-                  onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const InventoryScreen())),
+                  title: 'نقطة البيع',
+                  subtitle: 'إنشاء فاتورة جديدة',
+                  icon: Icons.point_of_sale_rounded,
+                  onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SalesScreen())),
                 ),
                 _QuickActionCard(
-                  title: 'المبيعات',
-                  subtitle: 'فواتير البيع',
-                  icon: Icons.point_of_sale_outlined,
-                  onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SalesScreen())),
+                  title: 'المخزون',
+                  subtitle: 'المنتجات والكميات',
+                  icon: Icons.inventory_2_rounded,
+                  onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const InventoryScreen())),
                 ),
                 _QuickActionCard(
                   title: 'المصاريف',
                   subtitle: 'تسجيل ومتابعة المصاريف',
-                  icon: Icons.receipt_long_outlined,
+                  icon: Icons.receipt_long_rounded,
                   onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ExpensesScreen())),
+                ),
+                _QuickActionCard(
+                  title: 'الزبائن',
+                  subtitle: 'الحسابات والديون',
+                  icon: Icons.groups_rounded,
+                  onTap: () => _addCustomer(),
                 ),
               ],
             );
@@ -241,33 +280,30 @@ class _QuickActionCard extends StatelessWidget {
       onTap: onTap,
       borderRadius: BorderRadius.circular(18),
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-        child: Row(children: [
-          Container(
-            width: 44,
-            height: 44,
-            decoration: BoxDecoration(
-              color: const Color(0xFFE5F1EC),
-              borderRadius: BorderRadius.circular(13),
+        padding: const EdgeInsets.all(13),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Container(
+              width: 43, height: 43,
+              decoration: BoxDecoration(
+                color: const Color(0xFFE8F3EE),
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: Icon(icon, color: const Color(0xFF0D6B50), size: 24),
             ),
-            child: Icon(icon, color: const Color(0xFF176B57), size: 23),
-          ),
-          const SizedBox(width: 12),
-          Expanded(child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
+            Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(title, maxLines: 1, softWrap: false,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14)),
+                style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 15, color: Color(0xFF153E33))),
               const SizedBox(height: 3),
               Text(subtitle, maxLines: 1, softWrap: false,
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(color: Colors.black54, fontSize: 11)),
-            ],
-          )),
-          const Icon(Icons.chevron_left, color: Color(0xFF8A9992), size: 20),
-        ]),
+            ]),
+          ],
+        ),
       ),
     ),
   );
