@@ -39,8 +39,12 @@ void main() {
     await tester.pump(const Duration(milliseconds: 100));
     expect(find.text('أدخل رمز PIN لفتح التطبيق'), findsNothing);
 
+    // Simulate the complete Android lifecycle sequence. Flutter requires
+    // the app to pass through inactive before it can become resumed again.
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
-    await tester.pump(const Duration(milliseconds: 100));
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     await tester.pump(const Duration(milliseconds: 100));
 
