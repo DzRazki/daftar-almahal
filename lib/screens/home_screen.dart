@@ -8,6 +8,7 @@ import 'customer_detail_screen.dart';
 import 'settings_screen.dart';
 import 'inventory_screen.dart';
 import 'expenses_screen.dart';
+import 'sales_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -107,7 +108,11 @@ class _HomeScreenState extends State<HomeScreen> {
             Expanded(child: OutlinedButton.icon(
               onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const InventoryScreen())),
               icon: const Icon(Icons.inventory_2_outlined), label: const Text('المخزون'))),
-            const SizedBox(width: 8),
+            const SizedBox(width: 6),
+            Expanded(child: OutlinedButton.icon(
+              onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SalesScreen())),
+              icon: const Icon(Icons.point_of_sale_outlined), label: const Text('المبيعات'))),
+            const SizedBox(width: 6),
             Expanded(child: OutlinedButton.icon(
               onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ExpensesScreen())),
               icon: const Icon(Icons.receipt_long_outlined), label: const Text('المصاريف'))),
