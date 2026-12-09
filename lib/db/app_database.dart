@@ -257,17 +257,20 @@ class AppDatabase {
     final entries = await db.query('entries', orderBy: 'id');
     return {
       'format': 'daftar-almahal-backup',
-      'version': 1,
+      'version': 2,
       'created_at': DateTime.now().toIso8601String(),
       'customers': customers,
       'entries': entries,
+      'products': await db.query('products', orderBy: 'id'),
+      'stock_movements': await db.query('stock_movements', orderBy: 'id'),
+      'expenses': await db.query('expenses', orderBy: 'id'),
     };
   }
 
   Future<void> importData(String jsonText) async {
     final decoded = jsonDecode(jsonText);
     if (decoded is! Map || decoded['format'] != 'daftar-almahal-backup' ||
-        decoded['version'] != 1 || decoded['customers'] is! List ||
+        (decoded['version'] != 1 && decoded['version'] != 2) || decoded['customers'] is! List ||
         decoded['entries'] is! List) {
       throw const FormatException('ملف النسخة الاحتياطية غير صالح.');
     }
@@ -280,6 +283,14 @@ class AppDatabase {
       }
       for (final item in decoded['entries'] as List) {
         await txn.insert('entries', Map<String, Object?>.from(item as Map));
+      }
+      await txn.delete('stock_movements');
+      await txn.delete('products');
+      await txn.delete('expenses');
+      if (decoded['version'] == 2) {
+        for (final item in (decoded['products'] as List? ?? [])) { await txn.insert('products', Map<String, Object?>.from(item as Map)); }
+        for (final item in (decoded['stock_movements'] as List? ?? [])) { await txn.insert('stock_movements', Map<String, Object?>.from(item as Map)); }
+        for (final item in (decoded['expenses'] as List? ?? [])) { await txn.insert('expenses', Map<String, Object?>.from(item as Map)); }
       }
     });
   }
