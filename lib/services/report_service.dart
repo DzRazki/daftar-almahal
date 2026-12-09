@@ -1,0 +1,105 @@
+import 'dart:io';
+
+import 'package:flutter_pdf_export/flutter_pdf_export.dart';
+import 'package:intl/intl.dart';
+
+import '../db/app_database.dart';
+import '../models/customer.dart';
+import '../models/ledger_entry.dart';
+import '../utils/format.dart';
+
+class ReportService {
+  static String _monthName(DateTime month) =>
+      DateFormat('MMMM yyyy', 'ar').format(month);
+
+  static Future<File> createMonthlyPdf(DateTime month) async {
+    final totals = await AppDatabase.instance.getMonthlyTotals(month);
+    final entries = await AppDatabase.instance.getMonthlyEntries(month);
+    final debts = (totals['debts'] as num?)?.toDouble() ?? 0;
+    final payments = (totals['payments'] as num?)?.toDouble() ?? 0;
+    final operations = (totals['operations'] as num?)?.toInt() ?? 0;
+    final lines = StringBuffer()
+      ..writeln('# التقرير الشهري - دفتر المحل')
+      ..writeln()
+      ..writeln('## ${_monthName(month)}')
+      ..writeln()
+      ..writeln('**إجمالي الديون المسجلة:** ${formatMoney(debts)}')
+      ..writeln()
+      ..writeln('**إجمالي الدفعات المحصلة:** ${formatMoney(payments)}')
+      ..writeln()
+      ..writeln('**صافي الحركة:** ${formatMoney(debts - payments)}')
+      ..writeln()
+      ..writeln('**عدد العمليات:** $operations')
+      ..writeln()
+      ..writeln('---')
+      ..writeln()
+      ..writeln('## تفاصيل العمليات')
+      ..writeln();
+    if (entries.isEmpty) {
+      lines.writeln('لا توجد عمليات خلال هذا الشهر.');
+    } else {
+      for (final row in entries) {
+        final isDebt = row['type'] == 'debt';
+        final date = DateTime.tryParse(row['created_at'] as String? ?? '');
+        final dateText = date == null ? '' : DateFormat('yyyy/MM/dd').format(date);
+        final name = row['customer_name'] as String? ?? 'زبون';
+        final note = (row['note'] as String? ?? '').trim();
+        final amount = (row['amount'] as num).toDouble();
+        lines
+          ..writeln('- **$name** — ${isDebt ? 'دين' : 'دفعة'} — ${formatMoney(amount)} — $dateText${note.isEmpty ? '' : ' — $note'}')
+          ..writeln();
+      }
+    }
+    lines
+      ..writeln()
+      ..writeln('تم إنشاء هذا التقرير بواسطة تطبيق دفتر المحل.');
+    return PdfBuilder.generate(PdfDocumentData.fromMarkdown(
+      title: 'التقرير الشهري - دفتر المحل',
+      author: 'دفتر المحل',
+      markdown: lines.toString(),
+      style: PdfStyle.light.copyWith(
+        footerLeftText: 'دفتر المحل',
+        showPageNumbers: true,
+      ),
+    ));
+  }
+
+  static Future<File> createCustomerStatementPdf(
+      Customer customer, List<LedgerEntry> entries) async {
+    final lines = StringBuffer()
+      ..writeln('# كشف حساب الزبون')
+      ..writeln()
+      ..writeln('## ${customer.name}')
+      ..writeln()
+      ..writeln('**رقم الهاتف:** ${customer.phone.isEmpty ? 'غير مسجل' : customer.phone}')
+      ..writeln()
+      ..writeln('**الرصيد الحالي:** ${formatMoney(customer.balance)}')
+      ..writeln()
+      ..writeln('---')
+      ..writeln()
+      ..writeln('## سجل العمليات')
+      ..writeln();
+    if (entries.isEmpty) {
+      lines.writeln('لا توجد عمليات مسجلة لهذا الزبون.');
+    } else {
+      for (final entry in entries) {
+        final date = DateFormat('yyyy/MM/dd - HH:mm').format(entry.createdAt);
+        lines
+          ..writeln('- **${entry.isDebt ? 'دين' : 'دفعة'}** — ${formatMoney(entry.amount)} — $date${entry.note.isEmpty ? '' : ' — ${entry.note}'}')
+          ..writeln();
+      }
+    }
+    lines
+      ..writeln()
+      ..writeln('تم إنشاء كشف الحساب بواسطة تطبيق دفتر المحل.');
+    return PdfBuilder.generate(PdfDocumentData.fromMarkdown(
+      title: 'كشف حساب ${customer.name}',
+      author: 'دفتر المحل',
+      markdown: lines.toString(),
+      style: PdfStyle.light.copyWith(
+        footerLeftText: 'دفتر المحل',
+        showPageNumbers: true,
+      ),
+    ));
+  }
+}
