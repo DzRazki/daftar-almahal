@@ -14,7 +14,7 @@ class AppDatabase {
     final root = await getDatabasesPath();
     _db = await openDatabase(
       p.join(root, 'daftar_almahal.db'),
-      version: 1,
+      version: 2,
       onCreate: (db, version) async {
         await db.execute('''
           CREATE TABLE customers(
@@ -39,9 +39,94 @@ class AppDatabase {
         await db.execute('CREATE INDEX idx_entries_customer ON entries(customer_id)');
         await db.execute('CREATE INDEX idx_entries_date ON entries(created_at)');
       },
+      onUpgrade: (db, oldVersion, newVersion) async {
+        if (oldVersion < 2) await _createBusinessTables(db);
+      },
       onConfigure: (db) async => db.execute('PRAGMA foreign_keys = ON'),
     );
     return _db!;
+  }
+
+  Future<void> _createBusinessTables(DatabaseExecutor db) async {
+    await db.execute("""CREATE TABLE IF NOT EXISTS products(
+      id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL,
+      category TEXT NOT NULL DEFAULT '', barcode TEXT NOT NULL DEFAULT '',
+      buy_price REAL NOT NULL DEFAULT 0 CHECK(buy_price >= 0),
+      sell_price REAL NOT NULL DEFAULT 0 CHECK(sell_price >= 0),
+      quantity REAL NOT NULL DEFAULT 0 CHECK(quantity >= 0),
+      min_quantity REAL NOT NULL DEFAULT 0 CHECK(min_quantity >= 0),
+      created_at TEXT NOT NULL, updated_at TEXT NOT NULL)""");
+    await db.execute("""CREATE TABLE IF NOT EXISTS stock_movements(
+      id INTEGER PRIMARY KEY AUTOINCREMENT, product_id INTEGER NOT NULL,
+      type TEXT NOT NULL CHECK(type IN ('in','out')),
+      quantity REAL NOT NULL CHECK(quantity > 0), note TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL,
+      FOREIGN KEY(product_id) REFERENCES products(id) ON DELETE CASCADE)""");
+    await db.execute("""CREATE TABLE IF NOT EXISTS expenses(
+      id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL,
+      category TEXT NOT NULL DEFAULT '', amount REAL NOT NULL CHECK(amount > 0),
+      note TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL)""");
+    await db.execute('CREATE INDEX IF NOT EXISTS idx_stock_product ON stock_movements(product_id)');
+    await db.execute('CREATE INDEX IF NOT EXISTS idx_expenses_date ON expenses(created_at)');
+  }
+
+  Future<List<Map<String, Object?>>> getProducts({String query = ''}) async {
+    final db = await database;
+    return db.query('products',
+      where: 'name LIKE ? OR category LIKE ? OR barcode LIKE ?',
+      whereArgs: ['%$query%', '%$query%', '%$query%'],
+      orderBy: 'name COLLATE NOCASE');
+  }
+
+  Future<int> saveProduct(Map<String, Object?> product) async {
+    final db = await database;
+    final now = DateTime.now().toIso8601String();
+    final values = <String, Object?>{...product, 'updated_at': now};
+    if (values['id'] == null) {
+      values['created_at'] = now;
+      return db.insert('products', values..remove('id'));
+    }
+    final id = values.remove('id') as int;
+    await db.update('products', values, where: 'id=?', whereArgs: [id]);
+    return id;
+  }
+
+  Future<void> adjustStock(int productId, String type, double quantity, String note) async {
+    if (quantity <= 0 || (type != 'in' && type != 'out')) throw ArgumentError('حركة مخزون غير صالحة');
+    final db = await database;
+    await db.transaction((txn) async {
+      final rows = await txn.query('products', where: 'id=?', whereArgs: [productId]);
+      if (rows.isEmpty) throw StateError('المنتج غير موجود');
+      final current = (rows.first['quantity'] as num).toDouble();
+      if (type == 'out' && quantity > current) throw StateError('الكمية المطلوبة أكبر من المخزون المتوفر');
+      final next = type == 'in' ? current + quantity : current - quantity;
+      await txn.update('products', {'quantity': next, 'updated_at': DateTime.now().toIso8601String()},
+        where: 'id=?', whereArgs: [productId]);
+      await txn.insert('stock_movements', {'product_id': productId, 'type': type,
+        'quantity': quantity, 'note': note, 'created_at': DateTime.now().toIso8601String()});
+    });
+  }
+
+  Future<double> getExpensesTotal() async {
+    final db = await database;
+    final rows = await db.rawQuery('SELECT COALESCE(SUM(amount),0) total FROM expenses');
+    return (rows.first['total'] as num).toDouble();
+  }
+
+  Future<List<Map<String, Object?>>> getExpenses() async {
+    final db = await database;
+    return db.query('expenses', orderBy: 'created_at DESC, id DESC');
+  }
+
+  Future<int> addExpense({required String title, required String category, required double amount, required String note}) async {
+    final db = await database;
+    return db.insert('expenses', {'title': title, 'category': category, 'amount': amount,
+      'note': note, 'created_at': DateTime.now().toIso8601String()});
+  }
+
+  Future<void> deleteExpense(int id) async {
+    final db = await database;
+    await db.delete('expenses', where: 'id=?', whereArgs: [id]);
   }
 
   Future<List<Customer>> getCustomers({String query = ''}) async {
