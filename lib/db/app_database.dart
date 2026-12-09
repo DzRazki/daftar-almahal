@@ -137,6 +137,35 @@ class AppDatabase {
     return (rows.first['total'] as num).toDouble();
   }
 
+
+  Future<Map<String, Object?>> getMonthlyTotals(DateTime month) async {
+    final db = await database;
+    final start = DateTime(month.year, month.month, 1).toIso8601String();
+    final end = DateTime(month.year, month.month + 1, 1).toIso8601String();
+    final rows = await db.rawQuery('''
+      SELECT
+        COALESCE(SUM(CASE WHEN type='debt' THEN amount ELSE 0 END), 0) AS debts,
+        COALESCE(SUM(CASE WHEN type='payment' THEN amount ELSE 0 END), 0) AS payments,
+        COUNT(*) AS operations
+      FROM entries
+      WHERE created_at >= ? AND created_at < ?
+    ''', [start, end]);
+    return rows.first;
+  }
+
+  Future<List<Map<String, Object?>>> getMonthlyEntries(DateTime month) async {
+    final db = await database;
+    final start = DateTime(month.year, month.month, 1).toIso8601String();
+    final end = DateTime(month.year, month.month + 1, 1).toIso8601String();
+    return db.rawQuery('''
+      SELECT e.*, c.name AS customer_name
+      FROM entries e
+      INNER JOIN customers c ON c.id = e.customer_id
+      WHERE e.created_at >= ? AND e.created_at < ?
+      ORDER BY e.created_at DESC, e.id DESC
+    ''', [start, end]);
+  }
+
   Future<Map<String, dynamic>> exportData() async {
     final db = await database;
     final customers = await db.query('customers', orderBy: 'id');
