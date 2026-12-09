@@ -202,6 +202,13 @@ class AppDatabase {
       orderBy: 'name COLLATE NOCASE');
   }
 
+  Future<List<Map<String, Object?>>> getLowStockProducts() async {
+    final db = await database;
+    return db.query('products',
+      where: 'quantity <= min_quantity',
+      orderBy: 'quantity ASC, name COLLATE NOCASE');
+  }
+
   Future<int> saveProduct(Map<String, Object?> product) async {
     final db = await database;
     final now = DateTime.now().toIso8601String();
