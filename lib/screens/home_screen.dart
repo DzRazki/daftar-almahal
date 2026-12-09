@@ -21,7 +21,7 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   final _search = TextEditingController();
   late Future<List<Customer>> _customers;
-  double _total = 0, _today = 0;
+  
   int _lowStockCount = 0, _invoiceCount = 0;
   double _sales = 0, _profit = 0;
   List<Map<String, Object?>> _recentSales = [];
@@ -41,20 +41,18 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Future<void> _refreshStats() async {
     final values = await Future.wait([
-      AppDatabase.instance.getTotalDebt(),
-      AppDatabase.instance.getCollectedToday(),
       AppDatabase.instance.getLowStockProducts(),
       AppDatabase.instance.getSalesTotals(DateTime.now()),
       AppDatabase.instance.getSales(),
     ]);
     if (!mounted) return;
-    final totals = values[3] as Map<String, Object?>;
-    final sales = values[4] as List<Map<String, Object?>>;
+    final totals = values[1] as Map<String, Object?>;
+    final sales = values[2] as List<Map<String, Object?>>;
     _sales = (totals['sales'] as num?)?.toDouble() ?? 0;
     _profit = _sales - ((totals['cost'] as num?)?.toDouble() ?? 0) - ((totals['expenses'] as num?)?.toDouble() ?? 0);
     _invoiceCount = (totals['count'] as num?)?.toInt() ?? 0;
     _recentSales = sales.take(2).toList();
-    setState(() { _total = values[0] as double; _today = values[1] as double; _lowStockCount = (values[2] as List).length; });
+    setState(() { _lowStockCount = (values[0] as List).length; });
   }
 
   Future<void> _reload() async {
