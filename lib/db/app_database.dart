@@ -14,7 +14,7 @@ class AppDatabase {
     final root = await getDatabasesPath();
     _db = await openDatabase(
       p.join(root, 'daftar_almahal.db'),
-      version: 2,
+      version: 3,
       onCreate: (db, version) async {
         await db.execute('''
           CREATE TABLE customers(
@@ -39,9 +39,11 @@ class AppDatabase {
         await db.execute('CREATE INDEX idx_entries_customer ON entries(customer_id)');
         await db.execute('CREATE INDEX idx_entries_date ON entries(created_at)');
         await _createBusinessTables(db);
+        await _createSalesTables(db);
       },
       onUpgrade: (db, oldVersion, newVersion) async {
         if (oldVersion < 2) await _createBusinessTables(db);
+        if (oldVersion < 3) await _createSalesTables(db);
       },
       onConfigure: (db) async => db.execute('PRAGMA foreign_keys = ON'),
     );
@@ -69,6 +71,127 @@ class AppDatabase {
       note TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL)""");
     await db.execute('CREATE INDEX IF NOT EXISTS idx_stock_product ON stock_movements(product_id)');
     await db.execute('CREATE INDEX IF NOT EXISTS idx_expenses_date ON expenses(created_at)');
+  }
+
+  Future<void> _createSalesTables(DatabaseExecutor db) async {
+    await db.execute("""CREATE TABLE IF NOT EXISTS sales(
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      customer_id INTEGER,
+      total REAL NOT NULL CHECK(total > 0),
+      paid REAL NOT NULL DEFAULT 0 CHECK(paid >= 0),
+      created_at TEXT NOT NULL,
+      FOREIGN KEY(customer_id) REFERENCES customers(id) ON DELETE SET NULL
+    )""");
+    await db.execute("""CREATE TABLE IF NOT EXISTS sale_items(
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      sale_id INTEGER NOT NULL,
+      product_id INTEGER,
+      product_name TEXT NOT NULL,
+      quantity REAL NOT NULL CHECK(quantity > 0),
+      unit_price REAL NOT NULL CHECK(unit_price >= 0),
+      unit_cost REAL NOT NULL DEFAULT 0 CHECK(unit_cost >= 0),
+      line_total REAL NOT NULL CHECK(line_total >= 0),
+      FOREIGN KEY(sale_id) REFERENCES sales(id) ON DELETE CASCADE,
+      FOREIGN KEY(product_id) REFERENCES products(id) ON DELETE SET NULL
+    )""");
+    await db.execute('CREATE INDEX IF NOT EXISTS idx_sales_date ON sales(created_at)');
+    await db.execute('CREATE INDEX IF NOT EXISTS idx_sale_items_sale ON sale_items(sale_id)');
+  }
+
+  Future<int> createSale({
+    required int productId,
+    required double quantity,
+    required double unitPrice,
+    int? customerId,
+    required double paid,
+  }) async {
+    if (quantity <= 0 || unitPrice < 0 || paid < 0) {
+      throw ArgumentError('بيانات البيع غير صالحة');
+    }
+    final db = await database;
+    return db.transaction((txn) async {
+      final products = await txn.query('products', where: 'id=?', whereArgs: [productId]);
+      if (products.isEmpty) throw StateError('المنتج غير موجود');
+      final product = products.first;
+      final available = (product['quantity'] as num).toDouble();
+      if (quantity > available) throw StateError('الكمية المطلوبة أكبر من المخزون المتوفر');
+      final total = quantity * unitPrice;
+      if (paid > total) throw StateError('المبلغ المدفوع أكبر من قيمة الفاتورة');
+      if (customerId != null) {
+        final customers = await txn.query('customers', where: 'id=?', whereArgs: [customerId]);
+        if (customers.isEmpty) throw StateError('الزبون غير موجود');
+      }
+      final now = DateTime.now().toIso8601String();
+      final saleId = await txn.insert('sales', {
+        'customer_id': customerId, 'total': total, 'paid': paid, 'created_at': now,
+      });
+      await txn.insert('sale_items', {
+        'sale_id': saleId, 'product_id': productId,
+        'product_name': product['name'], 'quantity': quantity,
+        'unit_price': unitPrice, 'unit_cost': product['buy_price'],
+        'line_total': total,
+      });
+      await txn.update('products', {
+        'quantity': available - quantity, 'updated_at': now,
+      }, where: 'id=?', whereArgs: [productId]);
+      await txn.insert('stock_movements', {
+        'product_id': productId, 'type': 'out', 'quantity': quantity,
+        'note': 'بيع رقم $saleId', 'created_at': now,
+      });
+      final remainder = total - paid;
+      if (customerId != null && remainder > 0) {
+        await txn.insert('entries', {
+          'customer_id': customerId, 'type': 'debt', 'amount': remainder,
+          'note': 'باقي فاتورة البيع رقم $saleId', 'created_at': now,
+        });
+      }
+      return saleId;
+    });
+  }
+
+  Future<List<Map<String, Object?>>> getSales({DateTime? from, DateTime? to}) async {
+    final db = await database;
+    final where = <String>[];
+    final args = <Object?>[];
+    if (from != null) { where.add('s.created_at >= ?'); args.add(from.toIso8601String()); }
+    if (to != null) { where.add('s.created_at < ?'); args.add(to.toIso8601String()); }
+    return db.rawQuery('''
+      SELECT s.*, c.name AS customer_name,
+        (SELECT COUNT(*) FROM sale_items si WHERE si.sale_id=s.id) AS item_count
+      FROM sales s LEFT JOIN customers c ON c.id=s.customer_id
+      ${where.isEmpty ? '' : 'WHERE ${where.join(' AND ')}'}
+      ORDER BY s.created_at DESC, s.id DESC
+    ''', args);
+  }
+
+  Future<List<Map<String, Object?>>> getSaleItems(int saleId) async {
+    final db = await database;
+    return db.query('sale_items', where: 'sale_id=?', whereArgs: [saleId]);
+  }
+
+  Future<Map<String, Object?>> getSalesTotals(DateTime month) async {
+    final db = await database;
+    final start = DateTime(month.year, month.month, 1).toIso8601String();
+    final end = DateTime(month.year, month.month + 1, 1).toIso8601String();
+    final rows = await db.rawQuery('''
+      SELECT COALESCE(SUM(total),0) AS sales,
+        COALESCE(SUM(paid),0) AS collected, COUNT(*) AS count
+      FROM sales WHERE created_at >= ? AND created_at < ?
+    ''', [start, end]);
+    final costRows = await db.rawQuery('''
+      SELECT COALESCE(SUM(si.quantity * si.unit_cost),0) AS cost
+      FROM sale_items si JOIN sales s ON s.id=si.sale_id
+      WHERE s.created_at >= ? AND s.created_at < ?
+    ''', [start, end]);
+    final expenseRows = await db.rawQuery('''
+      SELECT COALESCE(SUM(amount),0) AS expenses FROM expenses
+      WHERE created_at >= ? AND created_at < ?
+    ''', [start, end]);
+    return {
+      ...rows.first,
+      'cost': costRows.first['cost'],
+      'expenses': expenseRows.first['expenses'],
+    };
   }
 
   Future<List<Map<String, Object?>>> getProducts({String query = ''}) async {
@@ -258,20 +381,22 @@ class AppDatabase {
     final entries = await db.query('entries', orderBy: 'id');
     return {
       'format': 'daftar-almahal-backup',
-      'version': 2,
+      'version': 3,
       'created_at': DateTime.now().toIso8601String(),
       'customers': customers,
       'entries': entries,
       'products': await db.query('products', orderBy: 'id'),
       'stock_movements': await db.query('stock_movements', orderBy: 'id'),
       'expenses': await db.query('expenses', orderBy: 'id'),
+      'sales': await db.query('sales', orderBy: 'id'),
+      'sale_items': await db.query('sale_items', orderBy: 'id'),
     };
   }
 
   Future<void> importData(String jsonText) async {
     final decoded = jsonDecode(jsonText);
     if (decoded is! Map || decoded['format'] != 'daftar-almahal-backup' ||
-        (decoded['version'] != 1 && decoded['version'] != 2) || decoded['customers'] is! List ||
+        (decoded['version'] != 1 && decoded['version'] != 2 && decoded['version'] != 3) || decoded['customers'] is! List ||
         decoded['entries'] is! List) {
       throw const FormatException('ملف النسخة الاحتياطية غير صالح.');
     }
@@ -288,10 +413,16 @@ class AppDatabase {
       await txn.delete('stock_movements');
       await txn.delete('products');
       await txn.delete('expenses');
-      if (decoded['version'] == 2) {
+      if ((decoded['version'] as int) >= 2) {
         for (final item in (decoded['products'] as List? ?? [])) { await txn.insert('products', Map<String, Object?>.from(item as Map)); }
         for (final item in (decoded['stock_movements'] as List? ?? [])) { await txn.insert('stock_movements', Map<String, Object?>.from(item as Map)); }
         for (final item in (decoded['expenses'] as List? ?? [])) { await txn.insert('expenses', Map<String, Object?>.from(item as Map)); }
+      }
+      await txn.delete('sale_items');
+      await txn.delete('sales');
+      if ((decoded['version'] as int) >= 3) {
+        for (final item in (decoded['sales'] as List? ?? [])) { await txn.insert('sales', Map<String, Object?>.from(item as Map)); }
+        for (final item in (decoded['sale_items'] as List? ?? [])) { await txn.insert('sale_items', Map<String, Object?>.from(item as Map)); }
       }
     });
   }
