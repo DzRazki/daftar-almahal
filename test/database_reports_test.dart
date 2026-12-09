@@ -84,13 +84,60 @@ void main() {
     expect((await db.getExpenses()).single['title'], 'كهرباء');
 
     final backup = await db.exportData();
-    expect(backup['version'], 2);
+    expect(backup['version'], 3);
     await raw.delete('expenses');
     await raw.delete('stock_movements');
     await raw.delete('products');
     await db.importData(jsonEncode(backup));
     expect((await db.getProducts()).single['name'], 'منتج اختبار');
     expect(await db.getExpensesTotal(), 1200);
+  });
+
+  test('sales atomically reduce stock, create customer debt and export invoices', () async {
+    final db = AppDatabase.instance;
+    final raw = await db.database;
+    await raw.delete('sale_items');
+    await raw.delete('sales');
+    await raw.delete('stock_movements');
+    await raw.delete('products');
+    await raw.delete('entries');
+    await raw.delete('customers');
+    await raw.delete('expenses');
+
+    final customerId = await db.addCustomer(Customer(
+      id: null, name: 'زبون البيع', createdAt: DateTime.now(),
+    ));
+    final productId = await db.saveProduct({
+      'name': 'سلعة للبيع', 'category': 'عام', 'barcode': '',
+      'buy_price': 50.0, 'sell_price': 80.0,
+      'quantity': 10.0, 'min_quantity': 2.0,
+    });
+    final saleId = await db.createSale(
+      productId: productId, quantity: 3, unitPrice: 80,
+      customerId: customerId, paid: 100,
+    );
+    final products = await db.getProducts();
+    expect((products.single['quantity'] as num).toDouble(), 7);
+    final customer = await db.getCustomer(customerId);
+    expect(customer!.balance, 140);
+    final sales = await db.getSales();
+    expect(sales.single['id'], saleId);
+    expect((await db.getSaleItems(saleId)), hasLength(1));
+    final totals = await db.getSalesTotals(DateTime.now());
+    expect((totals['sales'] as num).toDouble(), 240);
+    expect((totals['cost'] as num).toDouble(), 150);
+
+    await expectLater(
+      db.createSale(productId: productId, quantity: 99, unitPrice: 80, paid: 0),
+      throwsStateError,
+    );
+    final backup = await db.exportData();
+    expect(backup['version'], 3);
+    await raw.delete('sale_items');
+    await raw.delete('sales');
+    await db.importData(jsonEncode(backup));
+    expect(await db.getSales(), hasLength(1));
+    expect(await db.getSaleItems(saleId), hasLength(1));
   });
 
   test('backup export can be restored and invalid backup is rejected', () async {
