@@ -37,6 +37,21 @@ jobs:
         run: flutter analyze
       - name: Run tests
         run: flutter test
+      - name: Preinstall Android NDK with retry
+        run: |
+          NDK_VERSION="28.2.13676358"
+          SDKMANAGER="$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
+          for attempt in 1 2 3; do
+            rm -rf "$ANDROID_SDK_ROOT/ndk/$NDK_VERSION"
+            if yes | "$SDKMANAGER" --install "ndk;$NDK_VERSION"; then
+              break
+            fi
+            if [ "$attempt" -eq 3 ]; then
+              echo "NDK installation failed after 3 attempts" >&2
+              exit 1
+            fi
+            sleep 15
+          done
       - name: Build release APK
         run: flutter build apk --release
       - name: Upload APK
