@@ -2,10 +2,12 @@
 
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:share_plus/share_plus.dart';
 import '../db/app_database.dart';
 import '../models/customer.dart';
 import '../models/ledger_entry.dart';
 import '../utils/format.dart';
+import '../services/report_service.dart';
 
 class CustomerDetailScreen extends StatefulWidget {
   const CustomerDetailScreen({super.key, required this.customerId});
@@ -90,6 +92,23 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
     }
   }
 
+
+  Future<void> _exportStatement() async {
+    try {
+      final file = await ReportService.createCustomerStatementPdf(_customer!, _entries);
+      await Share.shareXFiles(
+        [XFile(file.path)],
+        text: 'كشف حساب ${_customer!.name} - دفتر المحل',
+      );
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('تعذر إنشاء كشف الحساب: $error')),
+        );
+      }
+    }
+  }
+
   Future<void> _deleteCustomer() async {
     final yes = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
       title: const Text('حذف الزبون؟'),
@@ -114,6 +133,7 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
       appBar: AppBar(
         title: Text(c.name, style: const TextStyle(fontWeight: FontWeight.bold)),
         actions: [
+          IconButton(tooltip: 'تصدير كشف الحساب PDF', onPressed: _exportStatement, icon: const Icon(Icons.picture_as_pdf_outlined)),
           IconButton(tooltip: 'تذكير واتساب', onPressed: _remind, icon: const Icon(Icons.chat_outlined)),
           IconButton(tooltip: 'حذف الزبون', onPressed: _deleteCustomer, icon: const Icon(Icons.delete_outline)),
         ],
