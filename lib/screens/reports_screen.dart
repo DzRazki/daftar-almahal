@@ -19,6 +19,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
   DateTime _month = DateTime(DateTime.now().year, DateTime.now().month);
   Map<String, Object?> _totals = {};
   List<Map<String, Object?>> _entries = [];
+  Map<String, Object?> _salesTotals = {};
   bool _loading = true;
   bool _exporting = false;
 
@@ -34,11 +35,13 @@ class _ReportsScreenState extends State<ReportsScreen> {
       final values = await Future.wait([
         AppDatabase.instance.getMonthlyTotals(_month),
         AppDatabase.instance.getMonthlyEntries(_month),
+        AppDatabase.instance.getSalesTotals(_month),
       ]);
       if (!mounted) return;
       setState(() {
         _totals = values[0] as Map<String, Object?>;
         _entries = values[1] as List<Map<String, Object?>>;
+        _salesTotals = values[2] as Map<String, Object?>;
         _loading = false;
       });
     } catch (_) {
@@ -89,6 +92,10 @@ class _ReportsScreenState extends State<ReportsScreen> {
     final debts = (_totals['debts'] as num?)?.toDouble() ?? 0;
     final payments = (_totals['payments'] as num?)?.toDouble() ?? 0;
     final operations = (_totals['operations'] as num?)?.toInt() ?? 0;
+    final sales = (_salesTotals['sales'] as num?)?.toDouble() ?? 0;
+    final cost = (_salesTotals['cost'] as num?)?.toDouble() ?? 0;
+    final expenses = (_salesTotals['expenses'] as num?)?.toDouble() ?? 0;
+    final netProfit = sales - cost - expenses;
     return Scaffold(
       appBar: AppBar(title: const Text('التقارير الشهرية')),
       body: RefreshIndicator(
@@ -144,6 +151,21 @@ class _ReportsScreenState extends State<ReportsScreen> {
             ),
             const SizedBox(height: 9),
             _ReportCard(title: 'عدد العمليات', value: '$operations عملية', icon: Icons.receipt_long_outlined, color: const Color(0xFF475569)),
+            const SizedBox(height: 18),
+            const Text('المبيعات والربحية', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+            const SizedBox(height: 8),
+            _ReportCard(title: 'إجمالي المبيعات', value: formatMoney(sales), icon: Icons.point_of_sale_outlined, color: const Color(0xFF176B57)),
+            const SizedBox(height: 8),
+            _ReportCard(title: 'تكلفة البضاعة المباعة', value: formatMoney(cost), icon: Icons.inventory_2_outlined, color: const Color(0xFF475569)),
+            const SizedBox(height: 8),
+            _ReportCard(title: 'مصاريف المحل', value: formatMoney(expenses), icon: Icons.money_off_outlined, color: const Color(0xFFB45309)),
+            const SizedBox(height: 8),
+            _ReportCard(title: 'الربح التقديري بعد المصاريف', value: formatMoney(netProfit), icon: Icons.account_balance_wallet_outlined, color: const Color(0xFF16835F)),
+            const Padding(
+              padding: EdgeInsets.symmetric(horizontal: 8),
+              child: Text('الربح التقديري = المبيعات − تكلفة المنتجات المباعة − المصاريف المسجلة خلال الشهر. لا يشمل الضرائب أو التكاليف غير المسجلة.',
+                style: TextStyle(color: Colors.black54, fontSize: 12)),
+            ),
             const SizedBox(height: 22),
             FilledButton.icon(
               onPressed: _loading || _exporting ? null : _exportPdf,
