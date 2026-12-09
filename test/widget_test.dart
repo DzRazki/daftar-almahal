@@ -21,7 +21,7 @@ void main() {
 
   testWidgets('the app opens without a PIN when none is configured', (tester) async {
     await tester.pumpWidget(const DaftarAlmahalApp());
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 100));
     expect(find.text('دفتر المحل'), findsOneWidget);
   });
 
@@ -31,18 +31,18 @@ void main() {
     SharedPreferences.setMockInitialValues({'app_pin_hash': hash});
 
     await tester.pumpWidget(const DaftarAlmahalApp());
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 100));
     expect(find.text('أدخل رمز PIN لفتح التطبيق'), findsOneWidget);
 
     await tester.enterText(find.byType(TextField), pin);
     await tester.tap(find.text('فتح التطبيق'));
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 100));
     expect(find.text('أدخل رمز PIN لفتح التطبيق'), findsNothing);
 
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 100));
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 100));
 
     expect(find.text('أدخل رمز PIN لفتح التطبيق'), findsOneWidget);
   });
