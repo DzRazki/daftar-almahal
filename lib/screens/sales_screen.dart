@@ -59,78 +59,144 @@ class _SalesScreenState extends State<SalesScreen> {
     final quantity = TextEditingController(text: '1');
     final price = TextEditingController(text: (products.first['sell_price'] as num).toString());
     final paid = TextEditingController();
+    final cart = <Map<String, Object?>>[];
     int? productId = products.first['id'] as int;
     int? customerId;
     final ok = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => StatefulBuilder(
-        builder: (context, setDialogState) => AlertDialog(
-          title: const Text('تسجيل عملية بيع'),
-          content: SingleChildScrollView(
-            child: Column(mainAxisSize: MainAxisSize.min, children: [
-              DropdownButtonFormField<int>(
-                value: productId,
-                isExpanded: true,
-                decoration: const InputDecoration(labelText: 'المنتج'),
-                items: products.map((p) => DropdownMenuItem<int>(
-                  value: p['id'] as int,
-                  child: Text('${p['name']} (المتوفر: ${p['quantity']})', overflow: TextOverflow.ellipsis),
-                )).toList(),
-                onChanged: (value) {
-                  setDialogState(() {
-                    productId = value;
-                    final p = products.firstWhere((x) => x['id'] == value);
-                    price.text = (p['sell_price'] as num).toString();
-                  });
-                },
+        builder: (context, setDialogState) {
+          final total = cart.fold<double>(0, (sum, item) =>
+            sum + (item['quantity'] as num).toDouble() * (item['unit_price'] as num).toDouble());
+          return AlertDialog(
+            title: const Text('فاتورة بيع جديدة'),
+            content: SizedBox(
+              width: 420,
+              child: SingleChildScrollView(
+                child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  DropdownButtonFormField<int>(
+                    value: productId,
+                    isExpanded: true,
+                    decoration: const InputDecoration(labelText: 'المنتج'),
+                    items: products.map((p) => DropdownMenuItem<int>(
+                      value: p['id'] as int,
+                      child: Text('${p['name']} (المتوفر: ${p['quantity']})', overflow: TextOverflow.ellipsis),
+                    )).toList(),
+                    onChanged: (value) {
+                      setDialogState(() {
+                        productId = value;
+                        final selected = products.firstWhere((x) => x['id'] == value);
+                        price.text = (selected['sell_price'] as num).toString();
+                      });
+                    },
+                  ),
+                  const SizedBox(height: 8),
+                  Row(children: [
+                    Expanded(child: TextField(
+                      controller: quantity,
+                      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                      decoration: const InputDecoration(labelText: 'الكمية'),
+                    )),
+                    const SizedBox(width: 8),
+                    Expanded(child: TextField(
+                      controller: price,
+                      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                      decoration: const InputDecoration(labelText: 'سعر الوحدة'),
+                    )),
+                  ]),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: TextButton.icon(
+                      onPressed: () {
+                        final q = double.tryParse(quantity.text.trim().replaceAll(',', '.'));
+                        final p = double.tryParse(price.text.trim().replaceAll(',', '.'));
+                        if (productId == null || q == null || q <= 0 || p == null || p < 0) return;
+                        final selected = products.firstWhere((x) => x['id'] == productId);
+                        setDialogState(() {
+                          cart.add({
+                            'product_id': productId!,
+                            'product_name': selected['name'],
+                            'quantity': q,
+                            'unit_price': p,
+                          });
+                          quantity.text = '1';
+                        });
+                      },
+                      icon: const Icon(Icons.add_shopping_cart),
+                      label: const Text('إضافة إلى الفاتورة'),
+                    ),
+                  ),
+                  if (cart.isNotEmpty) ...[
+                    const Divider(),
+                    ...cart.asMap().entries.map((entry) {
+                      final item = entry.value;
+                      final line = (item['quantity'] as num).toDouble() * (item['unit_price'] as num).toDouble();
+                      return ListTile(
+                        dense: true,
+                        contentPadding: EdgeInsets.zero,
+                        title: Text(item['product_name'].toString()),
+                        subtitle: Text('${item['quantity']} × ${formatMoney((item['unit_price'] as num).toDouble())}'),
+                        trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                          Text(formatMoney(line), style: const TextStyle(fontWeight: FontWeight.bold)),
+                          IconButton(
+                            tooltip: 'حذف من الفاتورة',
+                            onPressed: () => setDialogState(() => cart.removeAt(entry.key)),
+                            icon: const Icon(Icons.close, size: 18),
+                          ),
+                        ]),
+                      );
+                    }),
+                    const Divider(),
+                    _SummaryLine(label: 'إجمالي الفاتورة', value: formatMoney(total), emphasized: true),
+                  ],
+                  const SizedBox(height: 8),
+                  DropdownButtonFormField<int?>(
+                    value: customerId,
+                    isExpanded: true,
+                    decoration: const InputDecoration(labelText: 'الزبون (اختياري)'),
+                    items: [
+                      const DropdownMenuItem<int?>(value: null, child: Text('بيع نقدي / بدون زبون')),
+                      ...customers.map((Customer customer) => DropdownMenuItem<int?>(
+                        value: customer.id, child: Text(customer.name, overflow: TextOverflow.ellipsis),
+                      )),
+                    ],
+                    onChanged: (value) => setDialogState(() => customerId = value),
+                  ),
+                  const SizedBox(height: 8),
+                  TextField(
+                    controller: paid,
+                    keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                    decoration: const InputDecoration(labelText: 'المبلغ المدفوع (اتركه فارغاً إذا لم يُدفع)'),
+                  ),
+                ]),
               ),
-              const SizedBox(height: 10),
-              DropdownButtonFormField<int?>(
-                value: customerId,
-                isExpanded: true,
-                decoration: const InputDecoration(labelText: 'الزبون (اختياري)'),
-                items: [
-                  const DropdownMenuItem<int?>(value: null, child: Text('بيع نقدي / بدون زبون')),
-                  ...customers.map((Customer c) => DropdownMenuItem<int?>(
-                    value: c.id, child: Text(c.name, overflow: TextOverflow.ellipsis),
-                  )),
-                ],
-                onChanged: (value) => setDialogState(() => customerId = value),
+            ),
+            actions: [
+              TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('إلغاء')),
+              FilledButton(
+                onPressed: cart.isEmpty ? null : () => Navigator.pop(dialogContext, true),
+                child: const Text('تأكيد البيع'),
               ),
-              const SizedBox(height: 10),
-              TextField(controller: quantity, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'الكمية')),
-              const SizedBox(height: 10),
-              TextField(controller: price, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'سعر الوحدة (دج)')),
-              const SizedBox(height: 10),
-              TextField(controller: paid, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'المبلغ المدفوع (اتركه فارغاً إذا لم يُدفع)')),
-            ]),
-          ),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('إلغاء')),
-            FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('تأكيد البيع')),
-          ],
-        ),
+            ],
+          );
+        },
       ),
     );
-    double? number(String value) => double.tryParse(value.trim().replaceAll(',', '.'));
     if (ok == true) {
-      final q = number(quantity.text);
-      final p = number(price.text);
-      final cash = paid.text.trim().isEmpty ? 0.0 : number(paid.text);
-      if (productId == null || q == null || q <= 0 || p == null || p < 0 || cash == null || cash < 0) {
+      final cash = paid.text.trim().isEmpty ? 0.0 : double.tryParse(paid.text.trim().replaceAll(',', '.'));
+      if (cash == null || cash < 0) {
         if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('تحقق من الكمية والسعر والمبلغ المدفوع')),
+          const SnackBar(content: Text('أدخل مبلغاً مدفوعاً صحيحاً')),
         );
       } else {
         try {
-          final id = await AppDatabase.instance.createSale(
-            productId: productId!, quantity: q, unitPrice: p,
-            customerId: customerId, paid: cash,
+          final id = await AppDatabase.instance.createSaleCart(
+            items: cart, customerId: customerId, paid: cash,
           );
           await _reload();
           if (mounted) {
             ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(content: Text('تم تسجيل البيع رقم $id وتحديث المخزون')),
+              SnackBar(content: Text('تم تسجيل الفاتورة رقم $id وتحديث المخزون')),
             );
             await _shareInvoice(id);
           }
