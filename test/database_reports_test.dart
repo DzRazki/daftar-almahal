@@ -142,6 +142,12 @@ void main() {
       db.createSale(productId: productId, quantity: 99, unitPrice: 80, paid: 0),
       throwsStateError,
     );
+    await expectLater(
+      db.createSale(productId: productId, quantity: 1, unitPrice: 80, paid: 0),
+      throwsStateError,
+    );
+    final afterRejectedSale = await db.getProducts();
+    expect((afterRejectedSale.firstWhere((p) => p['id'] == productId)['quantity'] as num).toDouble(), 7);
     final backup = await db.exportData();
     expect(backup['version'], 3);
     await raw.delete('sale_items');
