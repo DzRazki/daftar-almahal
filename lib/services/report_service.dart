@@ -106,4 +106,51 @@ class ReportService {
       ),
     ));
   }
+
+  static Future<File> createSaleInvoicePdf(int saleId) async {
+    final sales = await AppDatabase.instance.getSales();
+    final matches = sales.where((row) => row['id'] == saleId);
+    if (matches.isEmpty) throw StateError('الفاتورة غير موجودة');
+    final sale = matches.first;
+    final items = await AppDatabase.instance.getSaleItems(saleId);
+    final total = (sale['total'] as num).toDouble();
+    final paid = (sale['paid'] as num).toDouble();
+    final lines = StringBuffer()
+      ..writeln('# فاتورة بيع - دفتر المحل')
+      ..writeln()
+      ..writeln('## رقم الفاتورة: $saleId')
+      ..writeln()
+      ..writeln('**التاريخ:** ${sale['created_at']}')
+      ..writeln()
+      ..writeln('**الزبون:** ${sale['customer_name'] ?? 'زبون نقدي'}')
+      ..writeln()
+      ..writeln('---')
+      ..writeln()
+      ..writeln('## تفاصيل البيع')
+      ..writeln();
+    for (final item in items) {
+      final name = item['product_name'] as String? ?? 'منتج';
+      final quantity = (item['quantity'] as num).toDouble();
+      final price = (item['unit_price'] as num).toDouble();
+      final lineTotal = (item['line_total'] as num).toDouble();
+      lines
+        ..writeln('- **$name** — الكمية: $quantity × ${formatMoney(price)} = ${formatMoney(lineTotal)}')
+        ..writeln();
+    }
+    lines
+      ..writeln('**الإجمالي:** ${formatMoney(total)}')
+      ..writeln()
+      ..writeln('**المدفوع:** ${formatMoney(paid)}')
+      ..writeln()
+      ..writeln('**المتبقي:** ${formatMoney(total - paid)}')
+      ..writeln()
+      ..writeln('شكراً لثقتكم.');
+    return PdfBuilder.generate(PdfDocumentData.fromMarkdown(
+      title: 'فاتورة البيع رقم $saleId',
+      author: 'دفتر المحل',
+      markdown: lines.toString(),
+      style: PdfStyle.light.copyWith(footerLeftText: 'دفتر المحل', showPageNumbers: true),
+    ));
+  }
+
 }
