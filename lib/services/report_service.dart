@@ -17,9 +17,13 @@ class ReportService {
   static Future<File> createMonthlyPdf(DateTime month) async {
     final totals = await AppDatabase.instance.getMonthlyTotals(month);
     final entries = await AppDatabase.instance.getMonthlyEntries(month);
+    final salesTotals = await AppDatabase.instance.getSalesTotals(month);
     final debts = (totals['debts'] as num?)?.toDouble() ?? 0;
     final payments = (totals['payments'] as num?)?.toDouble() ?? 0;
     final operations = (totals['operations'] as num?)?.toInt() ?? 0;
+    final sales = (salesTotals['sales'] as num?)?.toDouble() ?? 0;
+    final cost = (salesTotals['cost'] as num?)?.toDouble() ?? 0;
+    final expenses = (salesTotals['expenses'] as num?)?.toDouble() ?? 0;
     final lines = StringBuffer()
       ..writeln('# التقرير الشهري - دفتر المحل')
       ..writeln()
@@ -34,6 +38,18 @@ class ReportService {
       ..writeln('ملاحظة: صافي الحركة هو الديون المسجلة خلال هذا الشهر ناقص الدفعات المحصلة خلال الشهر، ولا يمثل إجمالي الرصيد المتبقي على جميع الزبائن.')
       ..writeln()
       ..writeln('**عدد العمليات:** $operations')
+      ..writeln()
+      ..writeln('## المبيعات والربحية')
+      ..writeln()
+      ..writeln('**إجمالي المبيعات:** ${formatMoney(sales)}')
+      ..writeln()
+      ..writeln('**تكلفة البضاعة المباعة:** ${formatMoney(cost)}')
+      ..writeln()
+      ..writeln('**مصاريف المحل:** ${formatMoney(expenses)}')
+      ..writeln()
+      ..writeln('**الربح التقديري بعد المصاريف:** ${formatMoney(sales - cost - expenses)}')
+      ..writeln()
+      ..writeln('الربح التقديري لا يشمل الضرائب أو التكاليف غير المسجلة.')
       ..writeln()
       ..writeln('---')
       ..writeln()
