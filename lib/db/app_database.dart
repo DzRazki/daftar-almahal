@@ -196,6 +196,24 @@ class AppDatabase {
     ''', args);
   }
 
+  Future<List<Map<String, Object?>>> getRecentOperations({int limit = 4}) async {
+    final db = await database;
+    return db.rawQuery('''
+      SELECT * FROM (
+        SELECT 'sale' AS type, s.id AS id, s.total AS amount,
+          s.created_at AS created_at, COALESCE(c.name, 'زبون نقدي') AS label
+        FROM sales s LEFT JOIN customers c ON c.id=s.customer_id
+        UNION ALL
+        SELECT 'payment' AS type, e.id AS id, e.amount AS amount,
+          e.created_at AS created_at, c.name AS label
+        FROM entries e INNER JOIN customers c ON c.id=e.customer_id
+        WHERE e.type='payment'
+      )
+      ORDER BY created_at DESC, id DESC
+      LIMIT ?
+    ''', [limit]);
+  }
+
   Future<List<Map<String, Object?>>> getSaleItems(int saleId) async {
     final db = await database;
     return db.query('sale_items', where: 'sale_id=?', whereArgs: [saleId]);
