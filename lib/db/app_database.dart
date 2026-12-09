@@ -104,18 +104,47 @@ class AppDatabase {
     required double unitPrice,
     int? customerId,
     required double paid,
+  }) => createSaleCart(
+    items: [{'product_id': productId, 'quantity': quantity, 'unit_price': unitPrice}],
+    customerId: customerId,
+    paid: paid,
+  );
+
+  Future<int> createSaleCart({
+    required List<Map<String, Object?>> items,
+    int? customerId,
+    required double paid,
   }) async {
-    if (quantity <= 0 || unitPrice < 0 || paid < 0) {
-      throw ArgumentError('بيانات البيع غير صالحة');
-    }
+    if (items.isEmpty || paid < 0) throw ArgumentError('أضف منتجاً واحداً على الأقل');
     final db = await database;
     return db.transaction((txn) async {
-      final products = await txn.query('products', where: 'id=?', whereArgs: [productId]);
-      if (products.isEmpty) throw StateError('المنتج غير موجود');
-      final product = products.first;
-      final available = (product['quantity'] as num).toDouble();
-      if (quantity > available) throw StateError('الكمية المطلوبة أكبر من المخزون المتوفر');
-      final total = quantity * unitPrice;
+      final prepared = <Map<String, Object?>>[];
+      final remaining = <int, double>{};
+      var total = 0.0;
+      for (final item in items) {
+        final productId = item['product_id'] as int?;
+        final quantity = (item['quantity'] as num?)?.toDouble() ?? 0;
+        final unitPrice = (item['unit_price'] as num?)?.toDouble() ?? -1;
+        if (productId == null || quantity <= 0 || unitPrice < 0) {
+          throw ArgumentError('بيانات أحد المنتجات غير صالحة');
+        }
+        final products = await txn.query('products', where: 'id=?', whereArgs: [productId]);
+        if (products.isEmpty) throw StateError('أحد المنتجات غير موجود');
+        final product = products.first;
+        final available = remaining[productId] ?? (product['quantity'] as num).toDouble();
+        if (quantity > available) throw StateError('المخزون غير كافٍ للمنتج: ${product['name']}');
+        remaining[productId] = available - quantity;
+        final lineTotal = quantity * unitPrice;
+        total += lineTotal;
+        prepared.add({
+          'product_id': productId,
+          'product_name': product['name'],
+          'quantity': quantity,
+          'unit_price': unitPrice,
+          'unit_cost': product['buy_price'],
+          'line_total': lineTotal,
+        });
+      }
       if (paid > total) throw StateError('المبلغ المدفوع أكبر من قيمة الفاتورة');
       if (customerId != null) {
         final customers = await txn.query('customers', where: 'id=?', whereArgs: [customerId]);
@@ -125,19 +154,18 @@ class AppDatabase {
       final saleId = await txn.insert('sales', {
         'customer_id': customerId, 'total': total, 'paid': paid, 'created_at': now,
       });
-      await txn.insert('sale_items', {
-        'sale_id': saleId, 'product_id': productId,
-        'product_name': product['name'], 'quantity': quantity,
-        'unit_price': unitPrice, 'unit_cost': product['buy_price'],
-        'line_total': total,
-      });
-      await txn.update('products', {
-        'quantity': available - quantity, 'updated_at': now,
-      }, where: 'id=?', whereArgs: [productId]);
-      await txn.insert('stock_movements', {
-        'product_id': productId, 'type': 'out', 'quantity': quantity,
-        'note': 'بيع رقم $saleId', 'created_at': now,
-      });
+      for (final item in prepared) {
+        await txn.insert('sale_items', {'sale_id': saleId, ...item});
+        final productId = item['product_id'] as int;
+        final next = remaining[productId]!;
+        await txn.update('products', {
+          'quantity': next, 'updated_at': now,
+        }, where: 'id=?', whereArgs: [productId]);
+        await txn.insert('stock_movements', {
+          'product_id': productId, 'type': 'out', 'quantity': item['quantity'],
+          'note': 'بيع رقم $saleId', 'created_at': now,
+        });
+      }
       final remainder = total - paid;
       if (customerId != null && remainder > 0) {
         await txn.insert('entries', {
