@@ -77,6 +77,11 @@ void main() {
     await db.adjustStock(id, 'out', 2, 'خروج');
     final products = await db.getProducts(query: 'اختبار');
     expect((products.single['quantity'] as num).toDouble(), 5);
+    await db.saveProduct({
+      'id': id, 'name': 'منتج اختبار', 'category': 'عام', 'barcode': '',
+      'buy_price': 20.0, 'sell_price': 30.0, 'quantity': 5.0, 'min_quantity': 5.0,
+    });
+    expect(await db.getLowStockProducts(), hasLength(1));
     await expectLater(db.adjustStock(id, 'out', 6, ''), throwsStateError);
 
     await db.addExpense(title: 'كهرباء', category: 'فواتير', amount: 1200, note: '');
