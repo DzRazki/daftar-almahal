@@ -38,6 +38,7 @@ class AppDatabase {
         ''');
         await db.execute('CREATE INDEX idx_entries_customer ON entries(customer_id)');
         await db.execute('CREATE INDEX idx_entries_date ON entries(created_at)');
+        await _createBusinessTables(db);
       },
       onUpgrade: (db, oldVersion, newVersion) async {
         if (oldVersion < 2) await _createBusinessTables(db);
