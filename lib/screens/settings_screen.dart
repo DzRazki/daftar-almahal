@@ -1,0 +1,186 @@
+// ignore_for_file: deprecated_member_use
+import 'dart:convert';
+import 'dart:io';
+import 'package:excel/excel.dart';
+import 'package:file_picker/file_picker.dart';
+import 'package:flutter/material.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:share_plus/share_plus.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import '../db/app_database.dart';
+import '../models/customer.dart';
+import '../utils/format.dart';
+
+class SettingsScreen extends StatefulWidget {
+  const SettingsScreen({super.key});
+  @override
+  State<SettingsScreen> createState() => _SettingsScreenState();
+}
+
+class _SettingsScreenState extends State<SettingsScreen> {
+  bool _busy = false;
+
+  Future<File> _writeTemp(String name, List<int> bytes) async {
+    final dir = await getTemporaryDirectory();
+    final file = File('${dir.path}/$name');
+    return file.writeAsBytes(bytes, flush: true);
+  }
+
+  Future<void> _shareFile(File file, String text) async {
+    await Share.shareXFiles([XFile(file.path)], text: text);
+  }
+
+  Future<void> _run(Future<void> Function() action) async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    try {
+      await action();
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('تعذرت العملية: $e')));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _backup() => _run(() async {
+    final data = await AppDatabase.instance.exportData();
+    final bytes = utf8.encode(const JsonEncoder.withIndent('  ').convert(data));
+    final file = await _writeTemp('daftar-almahal-backup.json', bytes);
+    await _shareFile(file, 'نسخة احتياطية من دفتر المحل');
+  });
+
+  Future<void> _restore() => _run(() async {
+    final picked = await FilePicker.platform.pickFiles(
+      type: FileType.custom, allowedExtensions: ['json'], withData: true);
+    if (picked == null || picked.files.single.bytes == null) return;
+    final yes = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
+      title: const Text('استرجاع النسخة الاحتياطية؟'),
+      content: const Text('سيتم استبدال بيانات التطبيق الحالية بالبيانات الموجودة في الملف. يُنصح بإنشاء نسخة احتياطية أولاً.'),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('إلغاء')),
+        FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('استرجاع')),
+      ],
+    ));
+    if (yes != true) return;
+    await AppDatabase.instance.importData(utf8.decode(picked.files.single.bytes!));
+    if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('تم استرجاع البيانات بنجاح')));
+  });
+
+  Future<void> _exportExcel() => _run(() async {
+    final customers = await AppDatabase.instance.getCustomers();
+    final excel = Excel.createExcel();
+    final sheet = excel['حسابات الزبائن'];
+    sheet.appendRow([
+      TextCellValue('الزبون'), TextCellValue('الهاتف'),
+      TextCellValue('الرصيد (دج)'),
+    ]);
+    for (final Customer c in customers) {
+      sheet.appendRow([
+        TextCellValue(c.name), TextCellValue(c.phone),
+        DoubleCellValue(c.balance),
+      ]);
+    }
+    final bytes = excel.encode();
+    if (bytes == null) throw Exception('تعذر إنشاء ملف Excel');
+    final file = await _writeTemp('daftar-almahal-customers.xlsx', bytes);
+    await _shareFile(file, 'تقرير حسابات الزبائن - دفتر المحل');
+  });
+
+  Future<void> _setPin() async {
+    final first = TextEditingController();
+    final second = TextEditingController();
+    final ok = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
+      title: const Text('تعيين رمز PIN'),
+      content: Column(mainAxisSize: MainAxisSize.min, children: [
+        TextField(controller: first, keyboardType: TextInputType.number, maxLength: 6,
+          obscureText: true, decoration: const InputDecoration(labelText: 'رمز من 4 إلى 6 أرقام')),
+        TextField(controller: second, keyboardType: TextInputType.number, maxLength: 6,
+          obscureText: true, decoration: const InputDecoration(labelText: 'تأكيد الرمز')),
+      ]),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('إلغاء')),
+        FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('حفظ')),
+      ],
+    ));
+    if (ok == true) {
+      if (!RegExp(r'^\d{4,6}$').hasMatch(first.text) || first.text != second.text) {
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('تأكد من إدخال 4 إلى 6 أرقام متطابقة')));
+      } else {
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.setString('app_pin', first.text);
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('تم تعيين رمز PIN. سيُطلب عند فتح التطبيق مجدداً.')));
+      }
+    }
+    first.dispose(); second.dispose();
+  }
+
+  Future<void> _removePin() async {
+    final prefs = await SharedPreferences.getInstance();
+    final stored = prefs.getString('app_pin');
+    if (stored == null) return;
+    final controller = TextEditingController();
+    final ok = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
+      title: const Text('إلغاء رمز PIN'),
+      content: TextField(controller: controller, keyboardType: TextInputType.number,
+        obscureText: true, decoration: const InputDecoration(labelText: 'أدخل الرمز الحالي')),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('رجوع')),
+        FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('تأكيد')),
+      ],
+    ));
+    if (ok == true && controller.text == stored) {
+      await prefs.remove('app_pin');
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('تم إلغاء رمز PIN')));
+    } else if (ok == true && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('الرمز غير صحيح')));
+    }
+    controller.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('الإعدادات والنسخ الاحتياطي')),
+      body: ListView(padding: const EdgeInsets.all(16), children: [
+        if (_busy) const LinearProgressIndicator(),
+        const Text('النسخ الاحتياطي', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 17)),
+        const SizedBox(height: 8),
+        Card(child: Column(children: [
+          ListTile(leading: const Icon(Icons.backup_outlined), title: const Text('إنشاء نسخة احتياطية'),
+            subtitle: const Text('حفظ جميع الزبائن والديون والدفعات في ملف JSON'),
+            onTap: _busy ? null : _backup),
+          const Divider(height: 1),
+          ListTile(leading: const Icon(Icons.restore), title: const Text('استرجاع نسخة احتياطية'),
+            subtitle: const Text('استيراد ملف JSON محفوظ سابقاً'),
+            onTap: _busy ? null : _restore),
+        ])),
+        const SizedBox(height: 22),
+        const Text('التقارير', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 17)),
+        const SizedBox(height: 8),
+        Card(child: ListTile(leading: const Icon(Icons.table_view_outlined),
+          title: const Text('تصدير حسابات الزبائن إلى Excel'),
+          subtitle: const Text('إنشاء ملف XLSX قابل للفتح والتعديل'),
+          onTap: _busy ? null : _exportExcel)),
+        const SizedBox(height: 22),
+        const Text('الحماية', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 17)),
+        const SizedBox(height: 8),
+        Card(child: Column(children: [
+          ListTile(leading: const Icon(Icons.lock_outline), title: const Text('تعيين أو تغيير رمز PIN'),
+            subtitle: const Text('قفل التطبيق عند فتحه من جديد'), onTap: _setPin),
+          const Divider(height: 1),
+          ListTile(leading: const Icon(Icons.lock_open), title: const Text('إلغاء رمز PIN'),
+            onTap: _removePin),
+        ])),
+        const SizedBox(height: 18),
+        const Text('ملاحظة: احتفظ بنسخة احتياطية في مكان آمن. استرجاعها يستبدل البيانات الحالية.',
+          style: TextStyle(color: Colors.black54, fontSize: 12)),
+      ]),
+    );
+  }
+}
