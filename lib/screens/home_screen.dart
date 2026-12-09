@@ -5,6 +5,7 @@ import '../db/app_database.dart';
 import '../models/customer.dart';
 import '../utils/format.dart';
 import 'customer_detail_screen.dart';
+import 'settings_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -83,7 +84,10 @@ class _HomeScreenState extends State<HomeScreen> {
           Text('دفتر المحل', style: TextStyle(fontWeight: FontWeight.w800)),
           Text('إدارة حسابات الزبائن', style: TextStyle(fontSize: 12, color: Colors.black54)),
         ]),
-        actions: [IconButton(tooltip: 'تحديث', onPressed: _reload, icon: const Icon(Icons.refresh))],
+        actions: [
+          IconButton(tooltip: 'الإعدادات', onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SettingsScreen())), icon: const Icon(Icons.settings_outlined)),
+          IconButton(tooltip: 'تحديث', onPressed: _reload, icon: const Icon(Icons.refresh)),
+        ],
       ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: _addCustomer, icon: const Icon(Icons.person_add_alt_1), label: const Text('زبون جديد'),
