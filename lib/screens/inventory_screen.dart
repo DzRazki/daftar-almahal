@@ -62,10 +62,12 @@ class _InventoryScreenState extends State<InventoryScreen>{
     if(rows.isEmpty)return const Center(child:Text('لا توجد منتجات'));
     return ListView.builder(itemCount:rows.length,itemBuilder:(c,i){
      final p=rows[i];final q=(p['quantity'] as num).toDouble();final low=q<=(p['min_quantity'] as num).toDouble();
+     final stockStatus=low?'منخفض':'متوفر';
+     final salePrice=formatMoney((p['sell_price'] as num).toDouble());
      return Card(margin:const EdgeInsets.symmetric(horizontal:16,vertical:5),child:ListTile(
       leading:Icon(Icons.inventory_2_outlined,color:low?Colors.deepOrange:Colors.teal),
       title:Text(p['name'].toString(),style:const TextStyle(fontWeight:FontWeight.bold)),
-      subtitle:Text('الكمية: $q - المخزون: '+(low ? 'منخفض' : 'متوفر')+' - سعر البيع: '+formatMoney((p['sell_price'] as num).toDouble())),
+      subtitle:Text('الكمية: $q - المخزون: $stockStatus - سعر البيع: $salePrice'),
       trailing:PopupMenuButton<String>(onSelected:(v){if(v=='edit')edit(p);if(v=='in')move(p,'in');if(v=='out')move(p,'out');},itemBuilder:(_)=>const [
        PopupMenuItem(value:'in',child:Text('إدخال كمية')),PopupMenuItem(value:'out',child:Text('إخراج كمية')),PopupMenuItem(value:'edit',child:Text('تعديل'))]),
      ));
