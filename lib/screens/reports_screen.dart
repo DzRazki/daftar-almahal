@@ -135,6 +135,13 @@ class _ReportsScreenState extends State<ReportsScreen> {
             _ReportCard(title: 'إجمالي الدفعات المحصلة', value: formatMoney(payments), icon: Icons.payments_outlined, color: const Color(0xFF16835F)),
             const SizedBox(height: 9),
             _ReportCard(title: 'صافي الحركة خلال الشهر', value: formatMoney(debts - payments), icon: Icons.account_balance_wallet_outlined, color: const Color(0xFF176B57)),
+            const Padding(
+              padding: EdgeInsets.symmetric(horizontal: 8),
+              child: Text(
+                'صافي الحركة هو الديون المسجلة خلال الشهر ناقص الدفعات المحصلة خلال الشهر، وليس إجمالي الديون المتبقية على الزبائن.',
+                style: TextStyle(color: Colors.black54, fontSize: 12),
+              ),
+            ),
             const SizedBox(height: 9),
             _ReportCard(title: 'عدد العمليات', value: '$operations عملية', icon: Icons.receipt_long_outlined, color: const Color(0xFF475569)),
             const SizedBox(height: 22),
