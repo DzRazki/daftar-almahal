@@ -112,20 +112,31 @@ void main() {
       'buy_price': 50.0, 'sell_price': 80.0,
       'quantity': 10.0, 'min_quantity': 2.0,
     });
-    final saleId = await db.createSale(
-      productId: productId, quantity: 3, unitPrice: 80,
+    final secondProductId = await db.saveProduct({
+      'name': 'منتج ثانٍ', 'category': 'عام', 'barcode': '',
+      'buy_price': 10.0, 'sell_price': 20.0,
+      'quantity': 5.0, 'min_quantity': 1.0,
+    });
+    final saleId = await db.createSaleCart(
+      items: [
+        {'product_id': productId, 'quantity': 3.0, 'unit_price': 80.0},
+        {'product_id': secondProductId, 'quantity': 2.0, 'unit_price': 20.0},
+      ],
       customerId: customerId, paid: 100,
     );
     final products = await db.getProducts();
-    expect((products.single['quantity'] as num).toDouble(), 7);
+    final firstProduct = products.firstWhere((p) => p['id'] == productId);
+    final secondProduct = products.firstWhere((p) => p['id'] == secondProductId);
+    expect((firstProduct['quantity'] as num).toDouble(), 7);
+    expect((secondProduct['quantity'] as num).toDouble(), 3);
     final customer = await db.getCustomer(customerId);
-    expect(customer!.balance, 140);
+    expect(customer!.balance, 180);
     final sales = await db.getSales();
     expect(sales.single['id'], saleId);
-    expect((await db.getSaleItems(saleId)), hasLength(1));
+    expect((await db.getSaleItems(saleId)), hasLength(2));
     final totals = await db.getSalesTotals(DateTime.now());
-    expect((totals['sales'] as num).toDouble(), 240);
-    expect((totals['cost'] as num).toDouble(), 150);
+    expect((totals['sales'] as num).toDouble(), 280);
+    expect((totals['cost'] as num).toDouble(), 170);
 
     await expectLater(
       db.createSale(productId: productId, quantity: 99, unitPrice: 80, paid: 0),
