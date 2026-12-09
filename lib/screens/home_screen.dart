@@ -21,7 +21,9 @@ class _HomeScreenState extends State<HomeScreen> {
   final _search = TextEditingController();
   late Future<List<Customer>> _customers;
   double _total = 0, _today = 0;
-  int _lowStockCount = 0;
+  int _lowStockCount = 0, _invoiceCount = 0;
+  double _sales = 0, _profit = 0;
+  List<Map<String, Object?>> _recentSales = [];
 
   @override
   void initState() {
@@ -41,8 +43,16 @@ class _HomeScreenState extends State<HomeScreen> {
       AppDatabase.instance.getTotalDebt(),
       AppDatabase.instance.getCollectedToday(),
       AppDatabase.instance.getLowStockProducts(),
+      AppDatabase.instance.getSalesTotals(DateTime.now()),
+      AppDatabase.instance.getSales(),
     ]);
     if (!mounted) return;
+    final totals = values[3] as Map<String, Object?>;
+    final sales = values[4] as List<Map<String, Object?>>;
+    _sales = (totals['sales'] as num?)?.toDouble() ?? 0;
+    _profit = _sales - ((totals['cost'] as num?)?.toDouble() ?? 0) - ((totals['expenses'] as num?)?.toDouble() ?? 0);
+    _invoiceCount = (totals['count'] as num?)?.toInt() ?? 0;
+    _recentSales = sales.take(2).toList();
     setState(() { _total = values[0] as double; _today = values[1] as double; _lowStockCount = (values[2] as List).length; });
   }
 
@@ -85,14 +95,14 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF3F7F5),
+      backgroundColor: const Color(0xFFE8D6B8),
       appBar: AppBar(
         backgroundColor: const Color(0xFF064B3B),
         foregroundColor: Colors.white,
         elevation: 0,
         title: const Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(AppBrand.nameArabic, style: TextStyle(fontWeight: FontWeight.w900, fontSize: 22)),
-          Text(AppBrand.tagline, style: TextStyle(fontSize: 12, color: Colors.white70)),
+          Text(AppBrand.nameArabic, style: TextStyle(fontWeight: FontWeight.w900, fontSize: 26)),
+          Text(AppBrand.tagline, style: TextStyle(fontSize: 12, color: Color(0xFFFFE7B5))),
         ]),
         actions: [
           IconButton(tooltip: 'تحديث', onPressed: _reload, icon: const Icon(Icons.refresh)),
@@ -135,9 +145,11 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
           const SizedBox(height: 14),
           Row(children: [
-            Expanded(child: _StatCard(title: 'إجمالي الديون', value: formatMoney(_total), icon: Icons.account_balance_wallet_rounded, color: const Color(0xFFB7791F))),
-            const SizedBox(width: 10),
-            Expanded(child: _StatCard(title: 'المحصل اليوم', value: formatMoney(_today), icon: Icons.payments_rounded, color: const Color(0xFF16835F))),
+            Expanded(child: _StatCard(title: 'الأرباح الصافية', value: formatMoney(_profit), icon: Icons.trending_up_rounded, color: const Color(0xFFE43D55))),
+            const SizedBox(width: 7),
+            Expanded(child: _StatCard(title: 'إجمالي المبيعات', value: formatMoney(_sales), icon: Icons.shopping_cart_rounded, color: const Color(0xFF1597D2))),
+            const SizedBox(width: 7),
+            Expanded(child: _StatCard(title: 'عدد الفواتير', value: '$_invoiceCount', icon: Icons.receipt_long_rounded, color: const Color(0xFF62A83D))),
           ]),
           if (_lowStockCount > 0) ...[
             const SizedBox(height: 10),
@@ -163,8 +175,12 @@ class _HomeScreenState extends State<HomeScreen> {
               physics: const NeverScrollableScrollPhysics(),
               crossAxisSpacing: 10,
               mainAxisSpacing: 10,
-              childAspectRatio: columns == 1 ? 2.2 : 1.18,
+              childAspectRatio: columns == 1 ? 2.2 : 0.98,
               children: [
+                _QuickActionCard(
+                  title: 'الزبائن', subtitle: 'إدارة الزبائن والديون', icon: Icons.groups_rounded,
+                  onTap: () => Scrollable.ensureVisible(context, duration: const Duration(milliseconds: 300)),
+                ),
                 _QuickActionCard(
                   title: 'نقطة البيع',
                   subtitle: 'إنشاء فاتورة جديدة',
@@ -178,20 +194,24 @@ class _HomeScreenState extends State<HomeScreen> {
                   onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const InventoryScreen())),
                 ),
                 _QuickActionCard(
+                  title: 'التقارير', subtitle: 'تقارير مفصلة', icon: Icons.query_stats_rounded,
+                  onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ReportsScreen())),
+                ),
+                _QuickActionCard(
                   title: 'المصاريف',
                   subtitle: 'تسجيل ومتابعة المصاريف',
                   icon: Icons.receipt_long_rounded,
                   onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ExpensesScreen())),
                 ),
                 _QuickActionCard(
-                  title: 'الزبائن',
-                  subtitle: 'الحسابات والديون',
-                  icon: Icons.groups_rounded,
-                  onTap: () => _addCustomer(),
+                  title: 'الموردون', subtitle: 'إدارة الموردين', icon: Icons.handshake_rounded,
+                  onTap: () => ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('إدارة الموردين ضمن المرحلة التالية'))),
                 ),
               ],
             );
           }),
+          const SizedBox(height: 12),
+          _RecentSalesCard(sales: _recentSales, onViewAll: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SalesScreen()))),
           const SizedBox(height: 22),
           TextField(
             controller: _search,
