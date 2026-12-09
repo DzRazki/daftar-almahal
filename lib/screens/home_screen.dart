@@ -20,6 +20,7 @@ class _HomeScreenState extends State<HomeScreen> {
   final _search = TextEditingController();
   late Future<List<Customer>> _customers;
   double _total = 0, _today = 0;
+  int _lowStockCount = 0;
 
   @override
   void initState() {
@@ -38,9 +39,10 @@ class _HomeScreenState extends State<HomeScreen> {
     final values = await Future.wait([
       AppDatabase.instance.getTotalDebt(),
       AppDatabase.instance.getCollectedToday(),
+      AppDatabase.instance.getLowStockProducts(),
     ]);
     if (!mounted) return;
-    setState(() { _total = values[0]; _today = values[1]; });
+    setState(() { _total = values[0] as double; _today = values[1] as double; _lowStockCount = (values[2] as List).length; });
   }
 
   Future<void> _reload() async {
@@ -103,6 +105,18 @@ class _HomeScreenState extends State<HomeScreen> {
             const SizedBox(width: 10),
             Expanded(child: _StatCard(title: 'المحصل اليوم', value: formatMoney(_today), icon: Icons.payments_outlined, color: const Color(0xFF16835F))),
           ]),
+          if (_lowStockCount > 0) ...[
+            const SizedBox(height: 10),
+            Card(
+              color: const Color(0xFFFFF1DB),
+              child: ListTile(
+                leading: const Icon(Icons.warning_amber_rounded, color: Color(0xFFB45309)),
+                title: Text('تنبيه: $_lowStockCount منتج وصل إلى حد المخزون المنخفض'),
+                trailing: const Icon(Icons.chevron_left),
+                onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const InventoryScreen())),
+              ),
+            ),
+          ],
           const SizedBox(height: 14),
           Row(children: [
             Expanded(child: OutlinedButton.icon(
