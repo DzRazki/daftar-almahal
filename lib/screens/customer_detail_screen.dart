@@ -1,0 +1,186 @@
+import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
+import '../db/app_database.dart';
+import '../models/customer.dart';
+import '../models/ledger_entry.dart';
+import '../utils/format.dart';
+
+class CustomerDetailScreen extends StatefulWidget {
+  const CustomerDetailScreen({super.key, required this.customerId});
+  final int customerId;
+  @override
+  State<CustomerDetailScreen> createState() => _CustomerDetailScreenState();
+}
+
+class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
+  Customer? _customer;
+  List<LedgerEntry> _entries = [];
+  bool _loading = true;
+
+  @override
+  void initState() { super.initState(); _load(); }
+
+  Future<void> _load() async {
+    final customer = await AppDatabase.instance.getCustomer(widget.customerId);
+    final entries = await AppDatabase.instance.getEntries(widget.customerId);
+    if (!mounted) return;
+    setState(() { _customer = customer; _entries = entries; _loading = false; });
+  }
+
+  Future<void> _addEntry(EntryType type, [LedgerEntry? old]) async {
+    final amount = TextEditingController(text: old?.amount.toString() ?? '');
+    final note = TextEditingController(text: old?.note ?? '');
+    final result = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(old != null ? 'تعديل العملية' : type == EntryType.debt ? 'تسجيل دين جديد' : 'تسجيل دفعة'),
+        content: Column(mainAxisSize: MainAxisSize.min, children: [
+          TextField(controller: amount, autofocus: true, keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            decoration: const InputDecoration(labelText: 'المبلغ', suffixText: 'دج')),
+          const SizedBox(height: 10),
+          TextField(controller: note, decoration: const InputDecoration(labelText: 'ملاحظة (اختياري)')),
+        ]),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('إلغاء')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('حفظ')),
+        ],
+      ),
+    );
+    final value = parseAmount(amount.text);
+    if (result == true && value != null) {
+      final entry = LedgerEntry(
+        id: old?.id, customerId: widget.customerId, type: old?.type ?? type,
+        amount: value, note: note.text.trim(), createdAt: old?.createdAt ?? DateTime.now(),
+      );
+      if (old == null) { await AppDatabase.instance.addEntry(entry); }
+      else { await AppDatabase.instance.updateEntry(entry); }
+      await _load();
+    } else if (result == true && value == null && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('أدخل مبلغاً صحيحاً أكبر من صفر')));
+    }
+    amount.dispose(); note.dispose();
+  }
+
+  Future<void> _deleteEntry(LedgerEntry entry) async {
+    final yes = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
+      title: const Text('حذف العملية؟'),
+      content: const Text('سيتم تحديث رصيد الزبون بعد الحذف.'),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('إلغاء')),
+        FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('حذف')),
+      ],
+    ));
+    if (yes == true) { await AppDatabase.instance.deleteEntry(entry.id!); await _load(); }
+  }
+
+  Future<void> _remind() async {
+    final phone = (_customer?.phone ?? '').replaceAll(RegExp(r'[^0-9+]'), '');
+    if (phone.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('أضف رقم هاتف الزبون أولاً')));
+      return;
+    }
+    var normalized = phone.startsWith('+') ? phone.substring(1) : phone;
+    if (normalized.startsWith('0')) normalized = '213${normalized.substring(1)}';
+    final message = Uri.encodeComponent('السلام عليكم، نذكركم بأن رصيدكم في دفتر المحل هو ${formatMoney(_customer?.balance ?? 0)}. شكراً لكم.');
+    final uri = Uri.parse('https://wa.me/$normalized?text=$message');
+    if (!await launchUrl(uri, mode: LaunchMode.externalApplication) && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تعذر فتح واتساب')));
+    }
+  }
+
+  Future<void> _deleteCustomer() async {
+    final yes = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
+      title: const Text('حذف الزبون؟'),
+      content: const Text('سيتم حذف الزبون وجميع عملياته نهائياً.'),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('إلغاء')),
+        FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('حذف نهائياً')),
+      ],
+    ));
+    if (yes == true && mounted) {
+      await AppDatabase.instance.deleteCustomer(widget.customerId);
+      if (mounted) Navigator.pop(context);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_loading) return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    final c = _customer;
+    if (c == null) return const Scaffold(body: Center(child: Text('الزبون غير موجود')));
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(c.name, style: const TextStyle(fontWeight: FontWeight.bold)),
+        actions: [
+          IconButton(tooltip: 'تذكير واتساب', onPressed: _remind, icon: const Icon(Icons.chat_outlined)),
+          IconButton(tooltip: 'حذف الزبون', onPressed: _deleteCustomer, icon: const Icon(Icons.delete_outline)),
+        ],
+      ),
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: () => _addEntry(EntryType.debt),
+        icon: const Icon(Icons.add), label: const Text('تسجيل دين'),
+      ),
+      body: ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 100), children: [
+        Container(
+          padding: const EdgeInsets.all(20),
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(colors: [Color(0xFF176B57), Color(0xFF104B3D)]),
+            borderRadius: BorderRadius.circular(20),
+          ),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            const Text('الرصيد الحالي', style: TextStyle(color: Colors.white70)),
+            const SizedBox(height: 8),
+            Text(formatMoney(c.balance), style: const TextStyle(color: Colors.white, fontSize: 27, fontWeight: FontWeight.w800)),
+            if (c.phone.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              Text(c.phone, style: const TextStyle(color: Colors.white70)),
+            ],
+            if (c.note.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              Text(c.note, style: const TextStyle(color: Colors.white70)),
+            ],
+          ]),
+        ),
+        const SizedBox(height: 14),
+        Row(children: [
+          Expanded(child: OutlinedButton.icon(
+            onPressed: () => _addEntry(EntryType.payment),
+            icon: const Icon(Icons.payments_outlined), label: const Text('تسجيل دفعة'),
+            style: OutlinedButton.styleFrom(minimumSize: const Size(0, 48)),
+          )),
+          const SizedBox(width: 10),
+          Expanded(child: FilledButton.icon(
+            onPressed: _remind, icon: const Icon(Icons.message_outlined),
+            label: const Text('تذكير واتساب'), style: FilledButton.styleFrom(minimumSize: const Size(0, 48)),
+          )),
+        ]),
+        const SizedBox(height: 22),
+        const Text('سجل العمليات', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+        const SizedBox(height: 10),
+        if (_entries.isEmpty)
+          const Padding(padding: EdgeInsets.all(25), child: Center(child: Text('لا توجد عمليات مسجلة بعد', style: TextStyle(color: Colors.black54))))
+        else
+          ..._entries.map((e) => Card(
+            margin: const EdgeInsets.only(bottom: 8),
+            child: ListTile(
+              leading: CircleAvatar(
+                backgroundColor: e.isDebt ? const Color(0xFFFFF1DB) : const Color(0xFFE4F4EC),
+                child: Icon(e.isDebt ? Icons.arrow_upward : Icons.arrow_downward,
+                  color: e.isDebt ? const Color(0xFFB45309) : const Color(0xFF16835F)),
+              ),
+              title: Text(e.isDebt ? 'دين' : 'دفعة', style: const TextStyle(fontWeight: FontWeight.bold)),
+              subtitle: Text('${formatDate(e.createdAt)}${e.note.isEmpty ? '' : '\n${e.note}'}'),
+              isThreeLine: e.note.isNotEmpty,
+              trailing: Text('${e.isDebt ? '+' : '-'}${formatMoney(e.amount)}',
+                style: TextStyle(fontWeight: FontWeight.bold, color: e.isDebt ? const Color(0xFFB45309) : const Color(0xFF16835F))),
+              onTap: () => _addEntry(e.type, e),
+              onLongPress: () => _deleteEntry(e),
+            ),
+          )),
+        const SizedBox(height: 8),
+        const Text('اضغط على العملية لتعديلها، أو اضغط مطولاً لحذفها.', textAlign: TextAlign.center,
+          style: TextStyle(fontSize: 11, color: Colors.black45)),
+      ]),
+    );
+  }
+}
