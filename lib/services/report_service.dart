@@ -9,12 +9,17 @@ import '../models/ledger_entry.dart';
 import '../utils/format.dart';
 
 class ReportService {
+  static Future<void> _prepareArabicFonts() async {
+    await FontResolver.preload(['دفتر المحل', 'فاتورة بيع جديدة', 'كشف حساب الزبون', 'التقرير الشهري']);
+  }
+
   static String _monthName(DateTime month) {
     const names = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
     return '${names[month.month - 1]} ${month.year}';
   }
 
   static Future<File> createMonthlyPdf(DateTime month) async {
+    await _prepareArabicFonts();
     final totals = await AppDatabase.instance.getMonthlyTotals(month);
     final entries = await AppDatabase.instance.getMonthlyEntries(month);
     final salesTotals = await AppDatabase.instance.getSalesTotals(month);
@@ -86,6 +91,7 @@ class ReportService {
 
   static Future<File> createCustomerStatementPdf(
       Customer customer, List<LedgerEntry> entries) async {
+    await _prepareArabicFonts();
     final lines = StringBuffer()
       ..writeln('# كشف حساب الزبون')
       ..writeln()
@@ -124,6 +130,7 @@ class ReportService {
   }
 
   static Future<File> createSaleInvoicePdf(int saleId) async {
+    await _prepareArabicFonts();
     final sales = await AppDatabase.instance.getSales();
     final matches = sales.where((row) => row['id'] == saleId);
     if (matches.isEmpty) throw StateError('الفاتورة غير موجودة');
