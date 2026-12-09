@@ -111,7 +111,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
                           const Text('الشهر المحدد', style: TextStyle(color: Colors.black54, fontSize: 12)),
                           const SizedBox(height: 4),
                           Text(
-                            DateFormat('MMMM yyyy', 'ar').format(_month),
+                            _arabicMonth(_month),
                             style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
                           ),
                         ]),
@@ -182,6 +182,11 @@ class _ReportsScreenState extends State<ReportsScreen> {
       ),
     );
   }
+}
+
+String _arabicMonth(DateTime month) {
+  const names = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
+  return '${names[month.month - 1]} ${month.year}';
 }
 
 class _ReportCard extends StatelessWidget {
