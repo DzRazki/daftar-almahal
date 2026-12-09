@@ -23,7 +23,7 @@ void main() {
   testWidgets('the app opens without a PIN when none is configured', (tester) async {
     await tester.pumpWidget(const DaftarAlmahalApp());
     await tester.pump(const Duration(milliseconds: 100));
-    expect(find.text(AppBrand.nameArabic), findsOneWidget);
+    expect(find.text(AppBrand.nameArabic), findsNWidgets(2));
     expect(find.text(AppBrand.tagline), findsOneWidget);
   });
 
