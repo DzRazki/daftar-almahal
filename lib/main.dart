@@ -3,6 +3,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'screens/home_screen.dart';
+import 'security/pin_gate.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -46,10 +47,10 @@ class DaftarAlmahalApp extends StatelessWidget {
           ),
         ),
       ),
-      home: const Directionality(
+      home: const PinGate(child: Directionality(
         textDirection: TextDirection.rtl,
         child: HomeScreen(),
-      ),
+      )),
     );
   }
 }
