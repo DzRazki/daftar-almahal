@@ -60,6 +60,8 @@ class _SalesScreenState extends State<SalesScreen> {
     final price = TextEditingController(text: (products.first['sell_price'] as num).toString());
     final paid = TextEditingController();
     final cart = <Map<String, Object?>>[];
+    final quantityFocus = FocusNode();
+    String? quantityError;
     int? productId = products.first['id'] as int;
     int? customerId;
     final ok = await showDialog<bool>(
@@ -95,7 +97,8 @@ class _SalesScreenState extends State<SalesScreen> {
                     Expanded(child: TextField(
                       controller: quantity,
                       keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                      decoration: const InputDecoration(labelText: 'الكمية'),
+                      focusNode: quantityFocus,
+                      decoration: InputDecoration(labelText: 'الكمية', hintText: 'أدخل الكمية', errorText: quantityError),
                     )),
                     const SizedBox(width: 8),
                     Expanded(child: TextField(
@@ -110,17 +113,40 @@ class _SalesScreenState extends State<SalesScreen> {
                       onPressed: () {
                         final q = double.tryParse(quantity.text.trim().replaceAll(',', '.'));
                         final p = double.tryParse(price.text.trim().replaceAll(',', '.'));
-                        if (productId == null || q == null || q <= 0 || p == null || p < 0) return;
+                        if (productId == null || q == null || q <= 0 || p == null || p < 0) {
+                          setDialogState(() => quantityError = 'أدخل كمية وسعر وحدة صحيحين');
+                          return;
+                        }
                         final selected = products.firstWhere((x) => x['id'] == productId);
+                        final alreadyAdded = cart
+                            .where((item) => item['product_id'] == productId)
+                            .fold<double>(0, (sum, item) => sum + (item['quantity'] as num).toDouble());
+                        final available = (selected['quantity'] as num).toDouble();
+                        if (alreadyAdded + q > available) {
+                          setDialogState(() => quantityError = 'المتاح ${available - alreadyAdded} فقط');
+                          return;
+                        }
                         setDialogState(() {
-                          cart.add({
-                            'product_id': productId!,
-                            'product_name': selected['name'],
-                            'quantity': q,
-                            'unit_price': p,
-                          });
-                          quantity.text = '1';
+                          final existingIndex = cart.indexWhere((item) => item['product_id'] == productId);
+                          if (existingIndex >= 0) {
+                            final existing = cart[existingIndex];
+                            cart[existingIndex] = {
+                              ...existing,
+                              'quantity': (existing['quantity'] as num).toDouble() + q,
+                              'unit_price': p,
+                            };
+                          } else {
+                            cart.add({
+                              'product_id': productId!,
+                              'product_name': selected['name'],
+                              'quantity': q,
+                              'unit_price': p,
+                            });
+                          }
+                          quantity.clear();
+                          quantityError = null;
                         });
+                        quantityFocus.requestFocus();
                       },
                       icon: const Icon(Icons.add_shopping_cart),
                       label: const Text('إضافة إلى الفاتورة'),
@@ -208,6 +234,7 @@ class _SalesScreenState extends State<SalesScreen> {
       }
     }
     quantity.dispose();
+    quantityFocus.dispose();
     price.dispose();
     paid.dispose();
   }
