@@ -2,6 +2,7 @@
 import 'dart:convert';
 import 'dart:io';
 import 'package:excel/excel.dart';
+import 'package:crypto/crypto.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:path_provider/path_provider.dart';
@@ -110,7 +111,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           const SnackBar(content: Text('تأكد من إدخال 4 إلى 6 أرقام متطابقة')));
       } else {
         final prefs = await SharedPreferences.getInstance();
-        await prefs.setString('app_pin', first.text);
+        await prefs.setString('app_pin_hash', sha256.convert(utf8.encode(first.text)).toString());
         if (mounted) ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('تم تعيين رمز PIN. سيُطلب عند فتح التطبيق مجدداً.')));
       }
@@ -120,7 +121,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   Future<void> _removePin() async {
     final prefs = await SharedPreferences.getInstance();
-    final stored = prefs.getString('app_pin');
+    final stored = prefs.getString('app_pin_hash');
     if (stored == null) return;
     final controller = TextEditingController();
     final ok = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
@@ -132,7 +133,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('تأكيد')),
       ],
     ));
-    if (ok == true && controller.text == stored) {
+    if (ok == true && sha256.convert(utf8.encode(controller.text)).toString() == stored) {
       await prefs.remove('app_pin');
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('تم إلغاء رمز PIN')));
