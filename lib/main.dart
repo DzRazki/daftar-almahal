@@ -5,6 +5,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_pdf_export/flutter_pdf_export.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
+import 'app_brand.dart';
 import 'screens/home_screen.dart';
 import 'security/pin_gate.dart';
 
@@ -23,7 +24,7 @@ class DaftarAlmahalApp extends StatelessWidget {
   Widget build(BuildContext context) {
     const seed = Color(0xFF176B57);
     return MaterialApp(
-      title: 'دفتر المحل',
+      title: AppBrand.nameArabic,
       debugShowCheckedModeBanner: false,
       locale: const Locale('ar'),
       supportedLocales: const [Locale('ar'), Locale('fr')],
