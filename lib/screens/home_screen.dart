@@ -43,7 +43,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final values = await Future.wait([
       AppDatabase.instance.getLowStockProducts(),
       AppDatabase.instance.getSalesTotals(DateTime.now()),
-      AppDatabase.instance.getSales(),
+      AppDatabase.instance.getRecentOperations(),
     ]);
     if (!mounted) return;
     final totals = values[1] as Map<String, Object?>;
@@ -51,7 +51,7 @@ class _HomeScreenState extends State<HomeScreen> {
     _sales = (totals['sales'] as num?)?.toDouble() ?? 0;
     _profit = _sales - ((totals['cost'] as num?)?.toDouble() ?? 0) - ((totals['expenses'] as num?)?.toDouble() ?? 0);
     _invoiceCount = (totals['count'] as num?)?.toInt() ?? 0;
-    _recentSales = sales.take(2).toList();
+    _recentSales = sales.take(4).toList();
     setState(() { _lowStockCount = (values[0] as List).length; });
   }
 
@@ -102,8 +102,8 @@ class _HomeScreenState extends State<HomeScreen> {
         centerTitle: true,
         title: const Column(mainAxisSize: MainAxisSize.min, children: [
           Row(mainAxisSize: MainAxisSize.min, children: [
-            Text(AppBrand.nameArabic, style: TextStyle(fontWeight: FontWeight.w900, fontSize: 32)),
-            SizedBox(width: 9), Icon(Icons.shopping_cart_rounded, color: Color(0xFFFFC65C), size: 36),
+            Icon(Icons.shopping_cart_rounded, color: Color(0xFFFFC65C), size: 36),
+            SizedBox(width: 9), Text(AppBrand.nameArabic, style: TextStyle(fontWeight: FontWeight.w900, fontSize: 32)),
           ]),
           Text(AppBrand.tagline, style: TextStyle(fontSize: 14, color: Color(0xFFFFE7B5))),
         ]),
@@ -128,11 +128,11 @@ class _HomeScreenState extends State<HomeScreen> {
         child: ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 100), children: [
           const SizedBox(height: 14),
           Row(children: [
-            Expanded(child: _StatCard(title: 'الأرباح الصافية', value: formatMoney(_profit), icon: Icons.trending_up_rounded, color: const Color(0xFFE43D55))),
+            Expanded(child: _StatCard(title: 'عدد الفواتير', value: '$_invoiceCount', icon: Icons.receipt_long_rounded, color: const Color(0xFF62A83D))),
             const SizedBox(width: 7),
             Expanded(child: _StatCard(title: 'إجمالي المبيعات', value: formatMoney(_sales), icon: Icons.shopping_cart_rounded, color: const Color(0xFF1597D2))),
             const SizedBox(width: 7),
-            Expanded(child: _StatCard(title: 'عدد الفواتير', value: '$_invoiceCount', icon: Icons.receipt_long_rounded, color: const Color(0xFF62A83D))),
+            Expanded(child: _StatCard(title: 'الأرباح الصافية', value: formatMoney(_profit), icon: Icons.trending_up_rounded, color: const Color(0xFFE43D55))),
           ]),
           if (_lowStockCount > 0) ...[
             const SizedBox(height: 10),
@@ -355,18 +355,25 @@ class _RecentSalesCard extends StatelessWidget {
         ]),
       ),
       if (sales.isEmpty)
-        const Padding(padding: EdgeInsets.all(16), child: Text('لا توجد فواتير بيع بعد'))
+        const Padding(padding: EdgeInsets.all(16), child: Text('لا توجد عمليات بعد'))
       else
         ...sales.map((sale) {
           final id = sale['id'];
-          final total = (sale['total'] as num).toDouble();
+          final amount = (sale['amount'] as num).toDouble();
           final date = DateTime.tryParse(sale['created_at'] as String? ?? '');
+          final isPayment = sale['type'] == 'payment';
+          final label = sale['label'] as String? ?? '';
           return ListTile(
             dense: true,
-            leading: const CircleAvatar(backgroundColor: Color(0xFFE5F3E3), child: Icon(Icons.receipt_long, color: Color(0xFF2D8545))),
-            title: Text('فاتورة رقم #${id.toString().padLeft(5, '0')}', style: const TextStyle(fontWeight: FontWeight.bold)),
-            subtitle: Text(date == null ? 'فاتورة بيع' : formatDate(date)),
-            trailing: Text(formatMoney(total), style: const TextStyle(color: Color(0xFF167344), fontWeight: FontWeight.w900)),
+            leading: CircleAvatar(
+              backgroundColor: const Color(0xFFE5F3E3),
+              child: Icon(isPayment ? Icons.payments_rounded : Icons.receipt_long,
+                color: const Color(0xFF2D8545)),
+            ),
+            title: Text(isPayment ? 'دفعة من: $label' : 'فاتورة رقم #${id.toString().padLeft(5, '0')}',
+              style: const TextStyle(fontWeight: FontWeight.bold)),
+            subtitle: Text(date == null ? (isPayment ? 'دفعة زبون' : 'فاتورة بيع') : formatDate(date)),
+            trailing: Text(formatMoney(amount), style: const TextStyle(color: Color(0xFF167344), fontWeight: FontWeight.w900)),
           );
         }),
     ]),
