@@ -1,6 +1,8 @@
 // ignore_for_file: deprecated_member_use
 
 import 'package:flutter/material.dart';
+import 'package:excel/excel.dart';
+import 'package:file_picker/file_picker.dart';
 import '../db/app_database.dart';
 import '../utils/format.dart';
 
@@ -14,6 +16,50 @@ class _InventoryScreenState extends State<InventoryScreen>{
  @override void initState(){super.initState();reload();}
  @override void dispose(){search.dispose();super.dispose();}
  void reload()=>setState(()=>items=AppDatabase.instance.getProducts(query:search.text));
+ Future<void> importExcel() async {
+  try {
+   final picked=await FilePicker.platform.pickFiles(type:FileType.custom,allowedExtensions:['xlsx'],withData:true);
+   if(picked==null)return;
+   final bytes=picked.files.single.bytes;
+   if(bytes==null)throw Exception('تعذر قراءة الملف');
+   final workbook=Excel.decodeBytes(bytes);
+   if(workbook.tables.isEmpty)throw Exception('ملف Excel لا يحتوي على ورقة بيانات');
+   final sheet=workbook.tables.values.first;
+   if(sheet.rows.length<2)throw Exception('لا توجد منتجات في الملف');
+   String cellText(List<Data?> row,int index)=>index<row.length?(row[index]?.value?.toString().trim()??''):'';
+   double number(List<Data?> row,int index,[double fallback=0]){
+    final value=double.tryParse(cellText(row,index).replaceAll(',','.'));
+    return value??fallback;
+   }
+   var imported=0;
+   var skipped=0;
+   for(var i=1;i<sheet.rows.length;i++){
+    final row=sheet.rows[i];
+    final name=cellText(row,0);
+    if(name.isEmpty){skipped++;continue;}
+    final matches=await AppDatabase.instance.getProducts(query:name);
+    Map<String,Object?>? old;
+    for(final candidate in matches){
+     if(candidate['name'].toString().toLowerCase()==name.toLowerCase()){old=candidate;break;}
+    }
+    await AppDatabase.instance.saveProduct({
+     'id':old?['id'],
+     'name':name,
+     'category':cellText(row,1),
+     'barcode':old?['barcode']??'',
+     'buy_price':number(row,2),
+     'sell_price':number(row,3),
+     'quantity':number(row,4,old==null?0:(old['quantity'] as num).toDouble()),
+     'min_quantity':number(row,5),
+    });
+    imported++;
+   }
+   reload();
+   if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('تم استيراد $imported منتج، وتجاوز $skipped صفوف فارغة')));
+  }catch(error){
+   if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('تعذر استيراد Excel: $error')));
+  }
+ }
  Future<void> edit([Map<String,Object?>? old])async{
   final name=TextEditingController(text:old==null?'':old['name'].toString());
   final cat=TextEditingController(text:old==null?'':old['category'].toString());
@@ -51,7 +97,7 @@ class _InventoryScreenState extends State<InventoryScreen>{
   amount.dispose();
  }
  @override Widget build(BuildContext context)=>Scaffold(
-  appBar:AppBar(title:const Text('إدارة المخزون')),
+  appBar:AppBar(title:const Text('إدارة المخزون'),actions:[IconButton(tooltip:'استيراد منتجات Excel',onPressed:importExcel,icon:const Icon(Icons.file_upload_outlined))]),
   floatingActionButton:FloatingActionButton.extended(onPressed:()=>edit(),icon:const Icon(Icons.add),label:const Text('منتج جديد')),
   body:Column(children:[
    Padding(padding:const EdgeInsets.all(16),child:TextField(controller:search,onChanged:(_)=>reload(),decoration:const InputDecoration(prefixIcon:Icon(Icons.search),hintText:'بحث عن منتج'))),
