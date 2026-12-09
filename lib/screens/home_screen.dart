@@ -1,6 +1,7 @@
 // ignore_for_file: deprecated_member_use
 
 import 'package:flutter/material.dart';
+import '../app_brand.dart';
 import '../db/app_database.dart';
 import '../models/customer.dart';
 import '../utils/format.dart';
@@ -86,8 +87,8 @@ class _HomeScreenState extends State<HomeScreen> {
     return Scaffold(
       appBar: AppBar(
         title: const Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('دفتر المحل', style: TextStyle(fontWeight: FontWeight.w800)),
-          Text('إدارة حسابات الزبائن', style: TextStyle(fontSize: 12, color: Colors.black54)),
+          Text(AppBrand.nameArabic, style: TextStyle(fontWeight: FontWeight.w800)),
+          Text(AppBrand.tagline, style: TextStyle(fontSize: 12, color: Colors.black54)),
         ]),
         actions: [
           IconButton(tooltip: 'الإعدادات', onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SettingsScreen())), icon: const Icon(Icons.settings_outlined)),
