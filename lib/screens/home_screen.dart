@@ -10,6 +10,7 @@ import 'settings_screen.dart';
 import 'inventory_screen.dart';
 import 'expenses_screen.dart';
 import 'sales_screen.dart';
+import 'reports_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -101,7 +102,10 @@ class _HomeScreenState extends State<HomeScreen> {
         foregroundColor: Colors.white,
         elevation: 0,
         title: const Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(AppBrand.nameArabic, style: TextStyle(fontWeight: FontWeight.w900, fontSize: 26)),
+          Row(mainAxisSize: MainAxisSize.min, children: [
+            Text(AppBrand.nameArabic, style: TextStyle(fontWeight: FontWeight.w900, fontSize: 26)),
+            SizedBox(width: 6), Icon(Icons.shopping_cart_rounded, color: Color(0xFFFFC65C), size: 25),
+          ]),
           Text(AppBrand.tagline, style: TextStyle(fontSize: 12, color: Color(0xFFFFE7B5))),
         ]),
         actions: [
@@ -293,40 +297,41 @@ class _QuickActionCard extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) => Material(
-    color: Colors.white,
-    borderRadius: BorderRadius.circular(18),
-    child: InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(18),
-      child: Padding(
-        padding: const EdgeInsets.all(13),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Container(
-              width: 43, height: 43,
-              decoration: BoxDecoration(
-                color: const Color(0xFFE8F3EE),
-                borderRadius: BorderRadius.circular(14),
-              ),
-              child: Icon(icon, color: const Color(0xFF0D6B50), size: 24),
-            ),
-            Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(title, maxLines: 1, softWrap: false,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 15, color: Color(0xFF153E33))),
+  Widget build(BuildContext context) {
+    final colors = switch (title) {
+      'الزبائن' => const [Color(0xFF6340B7), Color(0xFF392078)],
+      'نقطة البيع' => const [Color(0xFF08A95A), Color(0xFF087642)],
+      'المخزون' => const [Color(0xFFF28A08), Color(0xFFB94B08)],
+      'التقارير' => const [Color(0xFF079FC1), Color(0xFF08728F)],
+      'المصاريف' => const [Color(0xFF9B36A9), Color(0xFF642078)],
+      _ => const [Color(0xFF59A72D), Color(0xFF26752C)],
+    };
+    return Material(
+      borderRadius: BorderRadius.circular(17),
+      elevation: 3,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(17),
+        child: Ink(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(colors: colors, begin: Alignment.topLeft, end: Alignment.bottomRight),
+            borderRadius: BorderRadius.circular(17),
+            border: Border.all(color: Colors.white.withOpacity(.8), width: 1.2),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 10),
+            child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+              Icon(icon, color: Colors.white, size: 34),
+              const SizedBox(height: 8),
+              Text(title, maxLines: 1, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 14)),
               const SizedBox(height: 3),
-              Text(subtitle, maxLines: 1, softWrap: false,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(color: Colors.black54, fontSize: 11)),
+              Text(subtitle, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white70, fontSize: 10)),
             ]),
-          ],
+          ),
         ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 class _StatCard extends StatelessWidget {
@@ -345,6 +350,44 @@ class _StatCard extends StatelessWidget {
       const SizedBox(height: 4),
       FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerRight,
         child: Text(value, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 17))),
+    ]),
+  );
+}
+
+
+class _RecentSalesCard extends StatelessWidget {
+  const _RecentSalesCard({required this.sales, required this.onViewAll});
+  final List<Map<String, Object?>> sales;
+  final VoidCallback onViewAll;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(18)),
+    child: Column(children: [
+      Padding(
+        padding: const EdgeInsets.fromLTRB(14, 9, 14, 4),
+        child: Row(children: [
+          const Icon(Icons.history_rounded, color: Color(0xFF07563F)),
+          const SizedBox(width: 7),
+          const Expanded(child: Text('آخر العمليات', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 17))),
+          TextButton(onPressed: onViewAll, child: const Text('عرض الكل')),
+        ]),
+      ),
+      if (sales.isEmpty)
+        const Padding(padding: EdgeInsets.all(16), child: Text('لا توجد فواتير بيع بعد'))
+      else
+        ...sales.map((sale) {
+          final id = sale['id'];
+          final total = (sale['total'] as num).toDouble();
+          final date = DateTime.tryParse(sale['created_at'] as String? ?? '');
+          return ListTile(
+            dense: true,
+            leading: const CircleAvatar(backgroundColor: Color(0xFFE5F3E3), child: Icon(Icons.receipt_long, color: Color(0xFF2D8545))),
+            title: Text('فاتورة رقم #${id.toString().padLeft(5, '0')}', style: const TextStyle(fontWeight: FontWeight.bold)),
+            subtitle: Text(date == null ? 'فاتورة بيع' : formatDate(date)),
+            trailing: Text(formatMoney(total), style: const TextStyle(color: Color(0xFF167344), fontWeight: FontWeight.w900)),
+          );
+        }),
     ]),
   );
 }
