@@ -113,40 +113,11 @@ class _HomeScreenState extends State<HomeScreen> {
           IconButton(tooltip: 'الإعدادات', onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SettingsScreen())), icon: const Icon(Icons.settings_outlined)),
         ],
       ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: _addCustomer, icon: const Icon(Icons.person_add_alt_1), label: const Text('زبون جديد'),
-      ),
-      body: RefreshIndicator(
+      body: Stack(children: [
+        const Positioned.fill(child: CustomPaint(painter: _SupermarketPainter())),
+        RefreshIndicator(
         onRefresh: _reload,
         child: ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 100), children: [
-          Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                colors: [Color(0xFF064B3B), Color(0xFF13745A)],
-                begin: Alignment.topRight, end: Alignment.bottomLeft,
-              ),
-              borderRadius: BorderRadius.circular(24),
-              boxShadow: [BoxShadow(color: const Color(0xFF064B3B).withOpacity(.16), blurRadius: 18, offset: const Offset(0, 8))],
-            ),
-            child: Row(children: [
-              const Expanded(child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('مرحباً بك في', style: TextStyle(color: Colors.white70, fontSize: 13)),
-                  SizedBox(height: 3),
-                  Text(AppBrand.nameArabic, style: TextStyle(color: Colors.white, fontSize: 25, fontWeight: FontWeight.w900)),
-                  SizedBox(height: 5),
-                  Text('كل أعمال محلك في مكان واحد', style: TextStyle(color: Colors.white70, fontSize: 12)),
-                ],
-              )),
-              Container(
-                width: 58, height: 58,
-                decoration: BoxDecoration(color: const Color(0xFFFFD37A).withOpacity(.16), borderRadius: BorderRadius.circular(18)),
-                child: const Icon(Icons.shopping_cart_checkout_rounded, color: Color(0xFFFFD37A), size: 32),
-              ),
-            ]),
-          ),
           const SizedBox(height: 14),
           Row(children: [
             Expanded(child: _StatCard(title: 'الأرباح الصافية', value: formatMoney(_profit), icon: Icons.trending_up_rounded, color: const Color(0xFFE43D55))),
@@ -228,6 +199,7 @@ class _HomeScreenState extends State<HomeScreen> {
           const SizedBox(height: 18),
           Row(children: [
             const Expanded(child: Text('الزبائن', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold))),
+            TextButton.icon(onPressed: _addCustomer, icon: const Icon(Icons.person_add_alt_1), label: const Text('زبون جديد')),
             FutureBuilder<List<Customer>>(future: _customers, builder: (_, s) =>
               Text('${s.data?.length ?? 0} زبون', style: const TextStyle(color: Colors.black54))),
           ]),
@@ -278,7 +250,8 @@ class _HomeScreenState extends State<HomeScreen> {
             },
           ),
         ]),
-      ),
+        ),
+      ]),
     );
   }
 }
@@ -390,4 +363,39 @@ class _RecentSalesCard extends StatelessWidget {
         }),
     ]),
   );
+}
+
+
+class _SupermarketPainter extends CustomPainter {
+  const _SupermarketPainter();
+  @override
+  void paint(Canvas canvas, Size size) {
+    final bg = Paint()..shader = const LinearGradient(
+      colors: [Color(0xFF07513D), Color(0xFFB9A17C), Color(0xFFEAD9BE)],
+      begin: Alignment.topCenter, end: Alignment.bottomCenter,
+    ).createShader(Offset.zero & size);
+    canvas.drawRect(Offset.zero & size, bg);
+    final shelfPaint = Paint()..color = const Color(0xFF3E2D1D).withOpacity(.48);
+    final shelfEdge = Paint()..color = const Color(0xFFFFE4B2).withOpacity(.55);
+    const goods = [Color(0xFFD44C37), Color(0xFFE0B23D), Color(0xFF4C9858), Color(0xFF4A7FA6), Color(0xFFC77A3C)];
+    for (var side = 0; side < 2; side++) {
+      final x = side == 0 ? 0.0 : size.width * .84;
+      final w = size.width * .16;
+      canvas.drawRect(Rect.fromLTWH(x, size.height * .12, w, size.height * .66), shelfPaint);
+      for (var row = 0; row < 6; row++) {
+        final y = size.height * (.2 + row * .095);
+        canvas.drawRect(Rect.fromLTWH(x, y, w, 3), shelfEdge);
+        for (var col = 0; col < 4; col++) {
+          final gx = x + 4 + col * (w / 4);
+          canvas.drawRRect(
+            RRect.fromRectAndRadius(Rect.fromLTWH(gx, y - 17, w / 5, 14), const Radius.circular(2)),
+            Paint()..color = goods[(row + col + side) % goods.length].withOpacity(.7),
+          );
+        }
+      }
+    }
+    canvas.drawRect(Offset.zero & size, Paint()..color = const Color(0xFFFFE8C8).withOpacity(.12));
+  }
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
