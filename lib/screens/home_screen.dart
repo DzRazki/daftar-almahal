@@ -69,7 +69,7 @@ class _HomeScreenState extends State<HomeScreen> {
             const SizedBox(width: 10),
             const Text(AppBrand.nameArabic, style: TextStyle(
               fontWeight: FontWeight.w900, fontSize: 34, letterSpacing: .2,
-              color: const Color(0xFFFFD77D), shadows: [Shadow(color: Colors.black26, blurRadius: 5, offset: Offset(0, 2))],
+              color: Color(0xFFFFD77D), shadows: [Shadow(color: Colors.black26, blurRadius: 5, offset: Offset(0, 2))],
             )),
           ]),
           const Text(AppBrand.tagline, style: TextStyle(fontSize: 14, color: Color(0xFFFFE7B5))),

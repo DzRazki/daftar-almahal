@@ -1,3 +1,5 @@
+// ignore_for_file: deprecated_member_use
+
 import 'dart:async';
 import 'package:flutter/material.dart';
 
@@ -27,10 +29,10 @@ class _SplashScreenState extends State<SplashScreen> {
       body: Stack(fit: StackFit.expand, children: [
         Image.asset('assets/images/matjari_supermarket_bg.webp', fit: BoxFit.cover,
           errorBuilder: (_, __, ___) => const ColoredBox(color: Color(0xFF003D29))),
-        ColoredBox(color: const Color(0xFF003D29).withOpacity(.24)),
+        ColoredBox(color: const Color(0xFF003D29).withValues(alpha: .24)),
         SafeArea(child: Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
           Container(width: 116, height: 116,
-            decoration: BoxDecoration(color: const Color(0xFF003D29).withOpacity(.88),
+            decoration: BoxDecoration(color: const Color(0xFF003D29).withValues(alpha: .88),
               shape: BoxShape.circle, border: Border.all(color: const Color(0xFFFFD77D), width: 3),
               boxShadow: const [BoxShadow(color: Colors.black45, blurRadius: 18, offset: Offset(0, 8))]),
             child: const Icon(Icons.shopping_cart_rounded, color: Color(0xFFFFD77D), size: 68)),
