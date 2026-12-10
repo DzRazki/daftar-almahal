@@ -67,12 +67,12 @@ class _HomeScreenState extends State<HomeScreen> {
               child: const Icon(Icons.shopping_cart_rounded, color: Color(0xFFFFC65C), size: 29),
             ),
             const SizedBox(width: 10),
-            Text(AppBrand.nameArabic, style: const TextStyle(
+            const Text(AppBrand.nameArabic, style: TextStyle(
               fontWeight: FontWeight.w900, fontSize: 34, letterSpacing: .2,
               color: Colors.white, shadows: [Shadow(color: Colors.black26, blurRadius: 5, offset: Offset(0, 2))],
             )),
           ]),
-          Text(AppBrand.tagline, style: TextStyle(fontSize: 14, color: Color(0xFFFFE7B5))),
+          const Text(AppBrand.tagline, style: TextStyle(fontSize: 14, color: Color(0xFFFFE7B5))),
         ]),
         actions: [
           IconButton(tooltip: 'تحديث', onPressed: _refreshStats, icon: const Icon(Icons.refresh)),
