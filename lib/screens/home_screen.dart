@@ -11,6 +11,7 @@ import 'inventory_screen.dart';
 import 'expenses_screen.dart';
 import 'sales_screen.dart';
 import 'reports_screen.dart';
+import 'suppliers_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -178,7 +179,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
                 _QuickActionCard(
                   title: 'الموردون', subtitle: 'إدارة الموردين', icon: Icons.handshake_rounded,
-                  onTap: () => ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('إدارة الموردين ضمن المرحلة التالية'))),
+                  onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SuppliersScreen())),
                 ),
                 _QuickActionCard(
                   title: 'المصاريف',
