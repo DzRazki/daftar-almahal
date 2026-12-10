@@ -57,11 +57,11 @@ class _HomeScreenState extends State<HomeScreen> {
         centerTitle: true,
         title: const Column(mainAxisSize: MainAxisSize.min, children: [
           Row(mainAxisSize: MainAxisSize.min, children: [
-            const Text(AppBrand.nameArabic, style: TextStyle(fontWeight: FontWeight.w900, fontSize: 32)),
-            const SizedBox(width: 10),
-            const Icon(Icons.shopping_cart_rounded, color: Color(0xFFFFC65C), size: 39),
+            Text(AppBrand.nameArabic, style: TextStyle(fontWeight: FontWeight.w900, fontSize: 32)),
+            SizedBox(width: 10),
+            Icon(Icons.shopping_cart_rounded, color: Color(0xFFFFC65C), size: 39),
           ]),
-          const Text(AppBrand.tagline, style: TextStyle(fontSize: 14, color: Color(0xFFFFE7B5))),
+          Text(AppBrand.tagline, style: TextStyle(fontSize: 14, color: Color(0xFFFFE7B5))),
         ]),
         actions: [
           IconButton(tooltip: 'تحديث', onPressed: _refreshStats, icon: const Icon(Icons.refresh)),
