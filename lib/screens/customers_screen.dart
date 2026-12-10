@@ -106,16 +106,29 @@ class _CustomersScreenState extends State<CustomersScreen> {
           if (snapshot.hasError) return const Center(child: Text('تعذر تحميل قائمة الزبائن'));
           final customers = snapshot.data ?? [];
           if (customers.isEmpty) {
-             return Center(child: Padding(
-            padding: const EdgeInsets.all(28),
-            child: Column(mainAxisSize: MainAxisSize.min, children: [
-              const Icon(Icons.people_outline, size: 58, color: Colors.black38),
-              const SizedBox(height: 12),
-              Text(_search.text.isEmpty ? 'لا يوجد زبائن بعد' : 'لا توجد نتائج مطابقة',
-                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 17)),
-              if (_search.text.isEmpty) const Text('اضغط على «زبون جديد» لإضافة أول زبون', style: TextStyle(color: Colors.black54)),
-            ]),
-          ));
+            return Center(
+              child: Padding(
+                padding: const EdgeInsets.all(28),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(Icons.people_outline, size: 58, color: Colors.black38),
+                    const SizedBox(height: 12),
+                    Text(
+                      _search.text.isEmpty ? 'لا يوجد زبائن بعد' : 'لا توجد نتائج مطابقة',
+                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 17),
+                    ),
+                    if (_search.text.isEmpty)
+                      const Text(
+                        'اضغط على «زبون جديد» لإضافة أول زبون',
+                        style: TextStyle(color: Colors.black54),
+                      ),
+                  ],
+                ),
+              ),
+            );
+          }
+
           return ListView.builder(
             padding: const EdgeInsets.fromLTRB(16, 4, 16, 90),
             itemCount: customers.length,
