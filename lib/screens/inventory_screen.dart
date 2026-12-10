@@ -5,6 +5,7 @@ import 'package:excel/excel.dart';
 import 'package:file_picker/file_picker.dart';
 import '../db/app_database.dart';
 import '../utils/format.dart';
+import '../widgets/entry_form_page.dart';
 
 class InventoryScreen extends StatefulWidget {
  const InventoryScreen({super.key});
@@ -60,42 +61,45 @@ class _InventoryScreenState extends State<InventoryScreen>{
    if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('تعذر استيراد Excel: $error')));
   }
  }
- Future<void> edit([Map<String,Object?>? old])async{
-  final name=TextEditingController(text:old==null?'':old['name'].toString());
-  final cat=TextEditingController(text:old==null?'':old['category'].toString());
-  final buy=TextEditingController(text:old==null?'0':old['buy_price'].toString());
-  final sell=TextEditingController(text:old==null?'0':old['sell_price'].toString());
-  final qty=TextEditingController(text:old==null?'0':old['quantity'].toString());
-  final min=TextEditingController(text:old==null?'0':old['min_quantity'].toString());
-  final ok=await showDialog<bool>(context:context,builder:(c)=>AlertDialog(
-   title:Text(old==null?'إضافة منتج':'تعديل منتج'),
-   content:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[
-    TextField(controller:name,decoration:const InputDecoration(labelText:'اسم المنتج')),
-    TextField(controller:cat,decoration:const InputDecoration(labelText:'التصنيف')),
-    TextField(controller:buy,keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'سعر الشراء')),
-    TextField(controller:sell,keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'سعر البيع')),
-    TextField(controller:qty,keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'الكمية')),
-    TextField(controller:min,keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'حد التنبيه')),
-   ])),
-   actions:[TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('إلغاء')),FilledButton(onPressed:()=>Navigator.pop(c,true),child:const Text('حفظ'))]));
-  double val(String s)=>double.tryParse(s.replaceAll(',','.'))??-1;
-  final b=val(buy.text),s=val(sell.text),q=val(qty.text),m=val(min.text);
-  if(ok==true&&name.text.trim().isNotEmpty&&b>=0&&s>=0&&q>=0&&m>=0){
-   await AppDatabase.instance.saveProduct({'id':old==null?null:old['id'],'name':name.text.trim(),'category':cat.text.trim(),'barcode':'','buy_price':b,'sell_price':s,'quantity':q,'min_quantity':m});
-   reload();
-  }else if(ok==true&&mounted){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('تحقق من البيانات')));}
+ Future<void> edit([Map<String,Object?>? old]) async {
+  final name=TextEditingController(text:old?['name']?.toString()??'');
+  final cat=TextEditingController(text:old?['category']?.toString()??'');
+  final buy=TextEditingController(text:old?['buy_price']?.toString()??'0');
+  final sell=TextEditingController(text:old?['sell_price']?.toString()??'0');
+  final qty=TextEditingController(text:old?['quantity']?.toString()??'0');
+  final min=TextEditingController(text:old?['min_quantity']?.toString()??'0');
+  final saved=await Navigator.push<bool>(context,MaterialPageRoute(builder:(_)=>EntryFormPage(
+   title:old==null?'إضافة منتج':'تعديل منتج',subtitle:'بيانات المنتج وأسعاره وكميته المتوفرة في المخزون',icon:Icons.inventory_2_outlined,
+   fields:[
+    TextField(controller:name,decoration:const InputDecoration(labelText:'اسم المنتج *',prefixIcon:Icon(Icons.shopping_bag_outlined),border:OutlineInputBorder())),
+    TextField(controller:cat,decoration:const InputDecoration(labelText:'التصنيف',prefixIcon:Icon(Icons.category_outlined),border:OutlineInputBorder())),
+    TextField(controller:buy,keyboardType:const TextInputType.numberWithOptions(decimal:true),decoration:const InputDecoration(labelText:'سعر الشراء',prefixIcon:Icon(Icons.price_change_outlined),border:OutlineInputBorder())),
+    TextField(controller:sell,keyboardType:const TextInputType.numberWithOptions(decimal:true),decoration:const InputDecoration(labelText:'سعر البيع',prefixIcon:Icon(Icons.sell_outlined),border:OutlineInputBorder())),
+    TextField(controller:qty,keyboardType:const TextInputType.numberWithOptions(decimal:true),decoration:const InputDecoration(labelText:'الكمية الحالية',prefixIcon:Icon(Icons.numbers),border:OutlineInputBorder())),
+    TextField(controller:min,keyboardType:const TextInputType.numberWithOptions(decimal:true),decoration:const InputDecoration(labelText:'حد التنبيه للمخزون',prefixIcon:Icon(Icons.notifications_active_outlined),border:OutlineInputBorder())),
+   ],
+   onSave:() async{
+    double val(String v)=>double.tryParse(v.trim().replaceAll(',','.'))??-1;
+    final b=val(buy.text),sp=val(sell.text),q=val(qty.text),m=val(min.text);
+    if(name.text.trim().isEmpty||b<0||sp<0||q<0||m<0)return false;
+    await AppDatabase.instance.saveProduct({'id':old?['id'],'name':name.text.trim(),'category':cat.text.trim(),'barcode':old?['barcode']??'','buy_price':b,'sell_price':sp,'quantity':q,'min_quantity':m});
+    return true;
+   },
+  )));
   for(final x in [name,cat,buy,sell,qty,min]){x.dispose();}
+  if(saved==true)reload();
  }
- Future<void> move(Map<String,Object?> p,String type)async{
+ Future<void> move(Map<String,Object?> p,String type) async {
   final amount=TextEditingController();
-  final ok=await showDialog<bool>(context:context,builder:(c)=>AlertDialog(
-   title:Text(type=='in'?'إدخال مخزون':'إخراج مخزون'),
-   content:TextField(controller:amount,keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'الكمية')),
-   actions:[TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('إلغاء')),FilledButton(onPressed:()=>Navigator.pop(c,true),child:const Text('تأكيد'))]));
-  final n=double.tryParse(amount.text.replaceAll(',','.'));
-  if(ok==true&&n!=null&&n>0){try{await AppDatabase.instance.adjustStock(p['id'] as int,type,n,'');reload();}catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));}}
+  final saved=await Navigator.push<bool>(context,MaterialPageRoute(builder:(_)=>EntryFormPage(
+   title:type=='in'?'إدخال مخزون':'إخراج مخزون',subtitle:'المنتج: ${p['name']} — تحديث الكمية المتوفرة',icon:type=='in'?Icons.add_box_outlined:Icons.outbox_outlined,
+   fields:[TextField(controller:amount,keyboardType:const TextInputType.numberWithOptions(decimal:true),decoration:const InputDecoration(labelText:'الكمية *',prefixIcon:Icon(Icons.numbers),border:OutlineInputBorder()))],
+   onSave:() async{final n=double.tryParse(amount.text.trim().replaceAll(',','.'));if(n==null||n<=0)return false;await AppDatabase.instance.adjustStock(p['id'] as int,type,n,'');return true;},
+  )));
   amount.dispose();
+  if(saved==true)reload();
  }
+
  @override Widget build(BuildContext context)=>Scaffold(
   appBar:AppBar(title:const Text('إدارة المخزون'),actions:[IconButton(tooltip:'استيراد منتجات Excel',onPressed:importExcel,icon:const Icon(Icons.file_upload_outlined))]),
   floatingActionButton:FloatingActionButton.extended(onPressed:()=>edit(),icon:const Icon(Icons.add),label:const Text('منتج جديد')),
