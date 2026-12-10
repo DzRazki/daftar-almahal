@@ -49,9 +49,9 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFF073F32),
+      backgroundColor: const Color(0xFF063D2E),
       appBar: AppBar(
-        backgroundColor: const Color(0xFF064B3B),
+        backgroundColor: const Color(0xFF003D2B),
         foregroundColor: Colors.white,
         elevation: 0,
         centerTitle: true,
@@ -92,29 +92,49 @@ class _HomeScreenState extends State<HomeScreen> {
         ]))),
       ),
       body: Stack(children: [
-        Positioned.fill(
+        const Positioned.fill(
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [Color(0xFF07533B), Color(0xFF003D2B), Color(0xFF002F23)],
+              ),
+            ),
+          ),
+        ),
+        Positioned(
+          top: 0, left: 0, right: 0, height: 205,
           child: Image.asset(
             'assets/images/matjari_supermarket_bg.webp',
             fit: BoxFit.cover,
             alignment: Alignment.center,
             errorBuilder: (context, error, stackTrace) =>
-                const ColoredBox(color: Color(0xFF073F32)),
+                const ColoredBox(color: Color(0xFF07533B)),
           ),
         ),
-        Positioned.fill(
-          child: ColoredBox(color: const Color(0xFF063E31).withOpacity(.32)),
+        Positioned(
+          top: 0, left: 0, right: 0, height: 205,
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter, end: Alignment.bottomCenter,
+                colors: [Color(0x33002D20), Color(0xCC003D2B)],
+              ),
+            ),
+          ),
         ),
         RefreshIndicator(
           onRefresh: _refreshStats,
           child: ListView(
-            padding: const EdgeInsets.fromLTRB(16, 18, 16, 28),
+            padding: const EdgeInsets.fromLTRB(15, 14, 15, 28),
             children: [
-              Row(children: [
-                Expanded(child: _StatCard(title: 'الأرباح الصافية', value: formatMoney(_profit), icon: Icons.trending_up_rounded, color: const Color(0xFFC99A3B))),
+              Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                Expanded(child: _StatCard(title: 'الأرباح الصافية', value: formatMoney(_profit), icon: Icons.trending_up_rounded, color: const Color(0xFFFFD36F))),
                 const SizedBox(width: 8),
-                Expanded(child: _StatCard(title: 'إجمالي المبيعات', value: formatMoney(_sales), icon: Icons.shopping_cart_rounded, color: const Color(0xFF0B7655))),
+                Expanded(child: _StatCard(title: 'إجمالي المبيعات', value: formatMoney(_sales), icon: Icons.shopping_cart_rounded, color: const Color(0xFFFFD36F))),
                 const SizedBox(width: 8),
-                Expanded(child: _StatCard(title: 'عدد الفواتير', value: '$_invoiceCount', icon: Icons.receipt_long_rounded, color: const Color(0xFFB78A32))),
+                Expanded(child: _StatCard(title: 'عدد الفواتير', value: '$_invoiceCount', icon: Icons.receipt_long_rounded, color: const Color(0xFFFFD36F))),
               ]),
               if (_lowStockCount > 0) ...[
                 const SizedBox(height: 12),
@@ -150,9 +170,9 @@ class _HomeScreenState extends State<HomeScreen> {
                   _QuickActionCard(title: 'الزبائن', subtitle: 'إدارة الزبائن والديون', icon: Icons.groups_rounded, colors: const [Color(0xFF087044), Color(0xFF003D29)], onTap: () => _open(const CustomersScreen())),
                   _QuickActionCard(title: 'نقطة البيع', subtitle: 'بيع سريع وسهل', icon: Icons.point_of_sale_rounded, colors: const [Color(0xFF087044), Color(0xFF003D29)], onTap: () => _open(const SalesScreen())),
                   _QuickActionCard(title: 'المخزون', subtitle: 'إدارة المنتجات', icon: Icons.inventory_2_rounded, colors: const [Color(0xFF087044), Color(0xFF003D29)], onTap: () => _open(const InventoryScreen())),
-                  _QuickActionCard(title: 'التقارير', subtitle: 'تقارير مفصلة', icon: Icons.query_stats_rounded, colors: const [Color(0xFF087044), Color(0xFF003D29)], onTap: () => _open(const ReportsScreen())),
-                  _QuickActionCard(title: 'المصاريف', subtitle: 'إدارة المصاريف', icon: Icons.account_balance_wallet_rounded, colors: const [Color(0xFF087044), Color(0xFF003D29)], onTap: () => _open(const ExpensesScreen())),
                   _QuickActionCard(title: 'الموردون', subtitle: 'إدارة الموردين', icon: Icons.handshake_rounded, colors: const [Color(0xFF087044), Color(0xFF003D29)], onTap: () => _open(const SuppliersScreen())),
+                  _QuickActionCard(title: 'المصاريف', subtitle: 'إدارة المصاريف', icon: Icons.account_balance_wallet_rounded, colors: const [Color(0xFF087044), Color(0xFF003D29)], onTap: () => _open(const ExpensesScreen())),
+                  _QuickActionCard(title: 'التقارير', subtitle: 'تقارير مفصلة', icon: Icons.query_stats_rounded, colors: const [Color(0xFF087044), Color(0xFF003D29)], onTap: () => _open(const ReportsScreen())),
                 ],
               ),
               const SizedBox(height: 14),
@@ -183,7 +203,7 @@ class _QuickActionCard extends StatelessWidget {
       borderRadius: BorderRadius.circular(20),
       child: Ink(
         decoration: BoxDecoration(
-          gradient: LinearGradient(colors: colors, begin: Alignment.topRight, end: Alignment.bottomLeft),
+          gradient: const LinearGradient(colors: [Color(0xFF087044), Color(0xFF003D29)], begin: Alignment.topRight, end: Alignment.bottomLeft),
           borderRadius: BorderRadius.circular(20),
           border: Border.all(color: const Color(0xFFFFD77D), width: 2),
         ),
@@ -191,7 +211,7 @@ class _QuickActionCard extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 11),
           child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
             Container(
-              width: 64, height: 64,
+              width: 60, height: 60,
               decoration: BoxDecoration(
                 color: const Color(0xFFFFD77D).withOpacity(.18),
                 shape: BoxShape.circle,
@@ -232,10 +252,10 @@ class _StatCard extends StatelessWidget {
       ),
       const SizedBox(height: 9),
       Text(title, textAlign: TextAlign.center, maxLines: 1, overflow: TextOverflow.ellipsis,
-        style: const TextStyle(color: Color(0xFF53665D), fontSize: 10.5, fontWeight: FontWeight.w700)),
+        style: const TextStyle(color: Color(0xFFFFF2D6), fontSize: 11.5, fontWeight: FontWeight.w800)),
       const SizedBox(height: 5),
       FittedBox(fit: BoxFit.scaleDown, child: Text(value,
-        style: const TextStyle(color: Color(0xFF064B3B), fontWeight: FontWeight.w900, fontSize: 17))),
+        style: const TextStyle(color: Color(0xFFFFD77D), fontWeight: FontWeight.w900, fontSize: 16))),
     ]),
   );
 }
