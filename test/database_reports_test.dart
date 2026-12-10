@@ -89,13 +89,37 @@ void main() {
     expect((await db.getExpenses()).single['title'], 'كهرباء');
 
     final backup = await db.exportData();
-    expect(backup['version'], 3);
+    expect(backup['version'], 4);
     await raw.delete('expenses');
     await raw.delete('stock_movements');
     await raw.delete('products');
     await db.importData(jsonEncode(backup));
     expect((await db.getProducts()).single['name'], 'منتج اختبار');
     expect(await db.getExpensesTotal(), 1200);
+  });
+
+  test('supplier accounts track purchases, payments and backup restore', () async {
+    final db = AppDatabase.instance;
+    final raw = await db.database;
+    await raw.delete('supplier_entries');
+    await raw.delete('suppliers');
+
+    final id = await db.saveSupplier(name: 'مورد الاختبار', phone: '0550000000', note: '');
+    await db.addSupplierEntry(supplierId: id, type: 'purchase', amount: 2500, note: 'فاتورة توريد');
+    await db.addSupplierEntry(supplierId: id, type: 'payment', amount: 1000, note: 'دفعة نقدية');
+    final suppliers = await db.getSuppliers(query: 'الاختبار');
+    expect(suppliers, hasLength(1));
+    expect((suppliers.single['balance'] as num).toDouble(), 1500);
+    expect(await db.getSupplierEntries(id), hasLength(2));
+
+    final backup = await db.exportData();
+    expect(backup['version'], 4);
+    await raw.delete('supplier_entries');
+    await raw.delete('suppliers');
+    await db.importData(jsonEncode(backup));
+    final restored = await db.getSuppliers();
+    expect(restored, hasLength(1));
+    expect((restored.single['balance'] as num).toDouble(), 1500);
   });
 
   test('sales atomically reduce stock, create customer debt and export invoices', () async {
