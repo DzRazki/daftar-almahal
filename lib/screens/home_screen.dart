@@ -117,7 +117,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 onPressed: () => _open(const SettingsScreen()),
                 icon: const Icon(Icons.settings, color: _gold, size: 30),
               ),
-              Expanded(
+              const Expanded(
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
