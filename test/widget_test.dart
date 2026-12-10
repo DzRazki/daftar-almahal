@@ -22,7 +22,9 @@ void main() {
 
   testWidgets('the app opens without a PIN when none is configured', (tester) async {
     await tester.pumpWidget(const DaftarAlmahalApp());
-    await tester.pump(const Duration(milliseconds: 100));
+    // The branded splash is intentionally shown before the PIN gate/home.
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pump();
     expect(find.text(AppBrand.nameArabic), findsOneWidget);
     expect(find.text(AppBrand.tagline), findsOneWidget);
   });
@@ -33,12 +35,14 @@ void main() {
     SharedPreferences.setMockInitialValues({'app_pin_hash': hash});
 
     await tester.pumpWidget(const DaftarAlmahalApp());
-    await tester.pump(const Duration(milliseconds: 100));
+    // Wait for the splash screen to hand off to the PIN gate.
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pump();
     expect(find.text('أدخل رمز PIN لفتح التطبيق'), findsOneWidget);
 
     await tester.enterText(find.byType(TextField), pin);
     await tester.tap(find.text('فتح التطبيق'));
-    await tester.pump(const Duration(milliseconds: 100));
+    await tester.pump();
     expect(find.text('أدخل رمز PIN لفتح التطبيق'), findsNothing);
 
     // Simulate Android's valid lifecycle sequence:
@@ -49,7 +53,7 @@ void main() {
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
-    await tester.pump(const Duration(milliseconds: 100));
+    await tester.pump();
 
     expect(find.text('أدخل رمز PIN لفتح التطبيق'), findsOneWidget);
   });
