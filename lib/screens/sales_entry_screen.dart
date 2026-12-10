@@ -1,0 +1,143 @@
+import 'package:flutter/material.dart';
+import '../db/app_database.dart';
+import '../models/customer.dart';
+import '../utils/format.dart';
+
+class SalesEntryScreen extends StatefulWidget {
+  const SalesEntryScreen({super.key});
+  @override
+  State<SalesEntryScreen> createState() => _SalesEntryScreenState();
+}
+class _SalesEntryScreenState extends State<SalesEntryScreen> {
+  List<Map<String, Object?>> products = [];
+  List<Customer> customers = [];
+  final quantity = TextEditingController(text: '1');
+  final price = TextEditingController();
+  final paid = TextEditingController();
+  final focus = FocusNode();
+  final cart = <Map<String, Object?>>[];
+  int? productId, customerId;
+  String? error;
+  bool loading = true, saving = false;
+
+  @override
+  void initState() { super.initState(); _load(); }
+  Future<void> _load() async {
+    try {
+      final data = await Future.wait([AppDatabase.instance.getProducts(), AppDatabase.instance.getCustomers()]);
+      if (!mounted) return;
+      setState(() {
+        products = data[0] as List<Map<String, Object?>>;
+        customers = data[1] as List<Customer>;
+        if (products.isNotEmpty) {
+          productId = products.first['id'] as int;
+          price.text = (products.first['sell_price'] as num).toString();
+        }
+        loading = false;
+      });
+    } catch (e) {
+      if (mounted) setState(() { loading = false; error = 'تعذر تحميل البيانات: ' + e.toString(); });
+    }
+  }
+  double get total => cart.fold(0, (s, x) => s + (x['quantity'] as num).toDouble() * (x['unit_price'] as num).toDouble());
+
+  void _add() {
+    final q = double.tryParse(quantity.text.trim().replaceAll(',', '.'));
+    final p = double.tryParse(price.text.trim().replaceAll(',', '.'));
+    if (productId == null || q == null || q <= 0 || p == null || p < 0) {
+      setState(() => error = 'أدخل كمية وسعر وحدة صحيحين'); return;
+    }
+    final product = products.firstWhere((x) => x['id'] == productId);
+    final used = cart.where((x) => x['product_id'] == productId).fold<double>(0, (s, x) => s + (x['quantity'] as num).toDouble());
+    final available = (product['quantity'] as num).toDouble();
+    if (used + q > available) { setState(() => error = 'الكمية المتاحة ' + (available-used).toString() + ' فقط'); return; }
+    setState(() {
+      final i = cart.indexWhere((x) => x['product_id'] == productId);
+      if (i >= 0) {
+        final old = cart[i];
+        cart[i] = {...old, 'quantity': (old['quantity'] as num).toDouble() + q, 'unit_price': p};
+      } else {
+        cart.add({'product_id': productId!, 'product_name': product['name'], 'quantity': q, 'unit_price': p});
+      }
+      quantity.clear(); error = null;
+    });
+    focus.requestFocus();
+  }
+  Future<void> _save() async {
+    if (cart.isEmpty || saving) return;
+    final cash = paid.text.trim().isEmpty ? 0.0 : double.tryParse(paid.text.trim().replaceAll(',', '.'));
+    if (cash == null || cash < 0) { setState(() => error = 'أدخل مبلغاً مدفوعاً صحيحاً'); return; }
+    setState(() { saving = true; error = null; });
+    try {
+      final id = await AppDatabase.instance.createSaleCart(items: cart, customerId: customerId, paid: cash);
+      if (mounted) Navigator.pop(context, id);
+    } catch (e) {
+      if (mounted) setState(() { saving = false; error = 'تعذر تسجيل البيع: ' + e.toString(); });
+    }
+  }
+  @override
+  void dispose() { quantity.dispose(); price.dispose(); paid.dispose(); focus.dispose(); super.dispose(); }
+
+  @override
+  Widget build(BuildContext context) {
+    if (loading) return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    return Scaffold(
+      backgroundColor: const Color(0xFFF3F5F2),
+      appBar: AppBar(title: const Text('فاتورة بيع جديدة'), backgroundColor: const Color(0xFF064B3B), foregroundColor: Colors.white),
+      body: products.isEmpty ? const Center(child: Text('أضف منتجات إلى المخزون أولاً')) :
+      ListView(padding: const EdgeInsets.all(16), children: [
+        _card('إضافة المنتجات', Icons.add_shopping_cart, [
+          DropdownButtonFormField<int>(value: productId, isExpanded: true, decoration: const InputDecoration(labelText: 'المنتج'),
+            items: products.map((p) => DropdownMenuItem<int>(value: p['id'] as int, child: Text(p['name'].toString() + ' (المتوفر: ' + p['quantity'].toString() + ')', overflow: TextOverflow.ellipsis))).toList(),
+            onChanged: (v) => setState(() { productId = v; final p = products.firstWhere((x) => x['id'] == v); price.text = (p['sell_price'] as num).toString(); error = null; })),
+          const SizedBox(height: 12),
+          Row(children: [
+            Expanded(child: TextField(controller: quantity, focusNode: focus, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'الكمية'))),
+            const SizedBox(width: 10),
+            Expanded(child: TextField(controller: price, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'سعر الوحدة'))),
+          ]),
+          const SizedBox(height: 10),
+          SizedBox(width: double.infinity, child: OutlinedButton.icon(onPressed: _add, icon: const Icon(Icons.add), label: const Text('إضافة إلى الفاتورة'))),
+        ]),
+        const SizedBox(height: 14),
+        _card('محتويات الفاتورة', Icons.receipt_long, [
+          if (cart.isEmpty) const Text('لم تتم إضافة منتجات بعد', textAlign: TextAlign.center)
+          else ...cart.asMap().entries.map((e) {
+            final x = e.value;
+            final line = (x['quantity'] as num).toDouble() * (x['unit_price'] as num).toDouble();
+            return ListTile(contentPadding: EdgeInsets.zero, title: Text(x['product_name'].toString()),
+              subtitle: Text(x['quantity'].toString() + ' × ' + formatMoney((x['unit_price'] as num).toDouble())),
+              trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                Text(formatMoney(line), style: const TextStyle(fontWeight: FontWeight.bold)),
+                IconButton(onPressed: () => setState(() => cart.removeAt(e.key)), icon: const Icon(Icons.delete_outline)),
+              ]));
+          }),
+          const Divider(),
+          Row(children: [const Expanded(child: Text('الإجمالي', style: TextStyle(fontWeight: FontWeight.w900))), Text(formatMoney(total), style: const TextStyle(fontWeight: FontWeight.w900, color: Color(0xFF08764F)))]),
+        ]),
+        const SizedBox(height: 14),
+        _card('بيانات الدفع', Icons.payments_outlined, [
+          DropdownButtonFormField<int?>(value: customerId, isExpanded: true, decoration: const InputDecoration(labelText: 'الزبون (اختياري)'),
+            items: [const DropdownMenuItem<int?>(value: null, child: Text('بيع نقدي / بدون زبون')), ...customers.map((c) => DropdownMenuItem<int?>(value: c.id, child: Text(c.name)))],
+            onChanged: (v) => setState(() => customerId = v)),
+          const SizedBox(height: 12),
+          TextField(controller: paid, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'المبلغ المدفوع', helperText: 'اتركه فارغاً إذا لم يُدفع شيء')),
+        ]),
+        if (error != null) Padding(padding: const EdgeInsets.only(top: 12), child: Text(error!, style: const TextStyle(color: Colors.red))),
+        const SizedBox(height: 18),
+        SizedBox(height: 54, child: FilledButton.icon(onPressed: saving || cart.isEmpty ? null : _save,
+          icon: saving ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white)) : const Icon(Icons.check_circle),
+          label: Text(saving ? 'جارٍ تسجيل البيع...' : 'تأكيد البيع وحفظ الفاتورة'))),
+      ]),
+    );
+  }
+  Widget _card(String title, IconData icon, List<Widget> children) => Container(
+    padding: const EdgeInsets.all(16),
+    decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20),
+      boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: .05), blurRadius: 12, offset: const Offset(0, 4))]),
+    child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Row(children: [Icon(icon, color: const Color(0xFF08764F)), const SizedBox(width: 8), Text(title, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w900))]),
+      const SizedBox(height: 14), ...children,
+    ]),
+  );
+}
