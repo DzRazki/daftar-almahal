@@ -121,10 +121,10 @@ class _HomeScreenState extends State<HomeScreen> {
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    const Icon(Icons.shopping_cart_rounded,
+                    Icon(Icons.shopping_cart_rounded,
                         color: _gold, size: 43),
-                    const SizedBox(width: 10),
-                    const Flexible(
+                    SizedBox(width: 10),
+                    Flexible(
                       child: FittedBox(
                         fit: BoxFit.scaleDown,
                         child: Text(
