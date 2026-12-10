@@ -3,6 +3,7 @@
 import 'package:flutter/material.dart';
 import '../db/app_database.dart';
 import '../utils/format.dart';
+import '../widgets/entry_form_page.dart';
 
 class ExpensesScreen extends StatefulWidget {
  const ExpensesScreen({super.key});
@@ -16,22 +17,27 @@ class _ExpensesScreenState extends State<ExpensesScreen>{
   final list=AppDatabase.instance.getExpenses();final sum=await AppDatabase.instance.getExpensesTotal();
   if(mounted)setState((){items=list;total=sum;});
  }
- Future<void> add()async{
+ Future<void> add() async {
   final title=TextEditingController(),cat=TextEditingController(),amount=TextEditingController(),note=TextEditingController();
-  final ok=await showDialog<bool>(context:context,builder:(c)=>AlertDialog(
-   title:const Text('تسجيل مصروف'),
-   content:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[
-    TextField(controller:title,decoration:const InputDecoration(labelText:'بيان المصروف')),
-    TextField(controller:cat,decoration:const InputDecoration(labelText:'التصنيف')),
-    TextField(controller:amount,keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'المبلغ')),
-    TextField(controller:note,decoration:const InputDecoration(labelText:'ملاحظة')),
-   ])),
-   actions:[TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('إلغاء')),FilledButton(onPressed:()=>Navigator.pop(c,true),child:const Text('حفظ'))]));
-  final n=double.tryParse(amount.text.replaceAll(',','.'));
-  if(ok==true&&title.text.trim().isNotEmpty&&n!=null&&n>0){await AppDatabase.instance.addExpense(title:title.text.trim(),category:cat.text.trim(),amount:n,note:note.text.trim());await reload();}
-  else if(ok==true&&mounted){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('أدخل بياناً ومبلغاً صحيحاً')));}
+  final saved=await Navigator.push<bool>(context,MaterialPageRoute(builder:(_)=>EntryFormPage(
+   title:'تسجيل مصروف',subtitle:'سجل مصروفات المحل لمتابعة صافي الأرباح',icon:Icons.account_balance_wallet_outlined,
+   fields:[
+    TextField(controller:title,decoration:const InputDecoration(labelText:'بيان المصروف *',prefixIcon:Icon(Icons.description_outlined),border:OutlineInputBorder())),
+    TextField(controller:cat,decoration:const InputDecoration(labelText:'التصنيف',prefixIcon:Icon(Icons.category_outlined),border:OutlineInputBorder())),
+    TextField(controller:amount,keyboardType:const TextInputType.numberWithOptions(decimal:true),decoration:const InputDecoration(labelText:'المبلغ *',prefixIcon:Icon(Icons.payments_outlined),border:OutlineInputBorder())),
+    TextField(controller:note,maxLines:3,decoration:const InputDecoration(labelText:'ملاحظة',prefixIcon:Icon(Icons.notes),border:OutlineInputBorder())),
+   ],
+   onSave:() async{
+    final n=double.tryParse(amount.text.trim().replaceAll(',','.'));
+    if(title.text.trim().isEmpty||n==null||n<=0)return false;
+    await AppDatabase.instance.addExpense(title:title.text.trim(),category:cat.text.trim(),amount:n,note:note.text.trim());
+    return true;
+   },
+  )));
   for(final x in [title,cat,amount,note]){x.dispose();}
+  if(saved==true)await reload();
  }
+
  @override Widget build(BuildContext context)=>Scaffold(
   appBar:AppBar(title:const Text('مصاريف المحل')),
   floatingActionButton:FloatingActionButton.extended(onPressed:add,icon:const Icon(Icons.add),label:const Text('مصروف جديد')),
