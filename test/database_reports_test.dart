@@ -178,7 +178,7 @@ void main() {
     final afterRejectedSale = await db.getProducts();
     expect((afterRejectedSale.firstWhere((p) => p['id'] == productId)['quantity'] as num).toDouble(), 7);
     final backup = await db.exportData();
-    expect(backup['version'], 3);
+    expect(backup['version'], 4);
     await raw.delete('sale_items');
     await raw.delete('sales');
     await db.importData(jsonEncode(backup));
