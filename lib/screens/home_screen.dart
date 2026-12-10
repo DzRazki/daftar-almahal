@@ -81,12 +81,8 @@ class _HomeScreenState extends State<HomeScreen> {
         ]))),
       ),
       body: Stack(children: [
-        Positioned.fill(child: Image.network(
-          'https://images.unsplash.com/photo-1578916171728-46686eac8d58?auto=format&fit=crop&fm=jpg&q=70&w=1200',
-          fit: BoxFit.cover,
-          errorBuilder: (_, __, ___) => const ColoredBox(color: Color(0xFFD8C29F)),
-        )),
-        Positioned.fill(child: ColoredBox(color: const Color(0xFFFFE9C9).withOpacity(.48))),
+        Positioned.fill(child: CustomPaint(painter: _StoreBackdropPainter())),
+        Positioned.fill(child: ColoredBox(color: const Color(0xFFFFE9C9).withOpacity(.20))),
         RefreshIndicator(
           onRefresh: _refreshStats,
           child: ListView(
@@ -140,6 +136,62 @@ class _HomeScreenState extends State<HomeScreen> {
       ]),
     );
   }
+}
+
+
+class _StoreBackdropPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final bg = Paint()..shader = const LinearGradient(
+      begin: Alignment.topCenter, end: Alignment.bottomCenter,
+      colors: [Color(0xFF0A503D), Color(0xFFB58B55), Color(0xFFEBD6B4)],
+      stops: [0, .30, 1],
+    ).createShader(Offset.zero & size);
+    canvas.drawRect(Offset.zero & size, bg);
+
+    final shelfPaint = Paint()..color = const Color(0xFF65452D).withOpacity(.82);
+    final shelfEdge = Paint()..color = const Color(0xFFFFD27A).withOpacity(.72)..strokeWidth = 3;
+    final productColors = <Color>[
+      const Color(0xFFC64A35), const Color(0xFFE6B83E),
+      const Color(0xFF4D8B56), const Color(0xFF477DA6),
+      const Color(0xFFD77C32), const Color(0xFFE8D7B5),
+    ];
+    for (var side = 0; side < 2; side++) {
+      final left = side == 0;
+      final x = left ? 0.0 : size.width * .76;
+      final w = size.width * .24;
+      final shelf = Rect.fromLTWH(x, size.height * .19, w, size.height * .47);
+      canvas.drawRect(shelf, shelfPaint);
+      for (var row = 0; row < 5; row++) {
+        final y = size.height * (.23 + row * .085);
+        canvas.drawLine(Offset(x, y + 25), Offset(x + w, y + 25), shelfEdge);
+        for (var col = 0; col < 4; col++) {
+          final pw = w * .16;
+          final px = x + w * (.05 + col * .23);
+          final ph = size.height * (.035 + ((row + col) % 2) * .012);
+          final rect = RRect.fromRectAndRadius(
+            Rect.fromLTWH(px, y - ph, pw, ph), const Radius.circular(4));
+          canvas.drawRRect(rect, Paint()..color = productColors[(row + col) % productColors.length]);
+        }
+      }
+    }
+    final aisle = Paint()..shader = LinearGradient(
+      begin: Alignment.topCenter, end: Alignment.bottomCenter,
+      colors: [const Color(0xFFFFE8B5).withOpacity(.08), const Color(0xFFE8C99A).withOpacity(.68)],
+    ).createShader(Rect.fromLTWH(size.width*.22, size.height*.35, size.width*.56, size.height*.65));
+    final path = Path()
+      ..moveTo(size.width*.22, size.height*.34)
+      ..lineTo(size.width*.78, size.height*.34)
+      ..lineTo(size.width, size.height)
+      ..lineTo(0, size.height)
+      ..close();
+    canvas.drawPath(path, aisle);
+    final glow = Paint()..color = const Color(0xFFFFE4A5).withOpacity(.20);
+    canvas.drawOval(Rect.fromCenter(center: Offset(size.width*.5, size.height*.39), width: size.width*.45, height: size.height*.12), glow);
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
 
 class _QuickActionCard extends StatelessWidget {
