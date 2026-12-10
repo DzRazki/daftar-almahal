@@ -26,7 +26,9 @@ void main() {
     await tester.pump(const Duration(seconds: 2));
     await tester.pump();
     expect(find.text(AppBrand.nameArabic), findsOneWidget);
-    expect(find.text(AppBrand.tagline), findsOneWidget);
+    // The redesigned dashboard uses the tagline-free branded header.
+    expect(find.text('الخدمات الرئيسية'), findsOneWidget);
+    expect(find.text('المخزون'), findsOneWidget);
   });
 
   testWidgets('the app asks for PIN again after returning from background', (tester) async {
