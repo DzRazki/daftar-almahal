@@ -105,7 +105,8 @@ class _CustomersScreenState extends State<CustomersScreen> {
           if (snapshot.connectionState == ConnectionState.waiting) return const Center(child: CircularProgressIndicator());
           if (snapshot.hasError) return const Center(child: Text('تعذر تحميل قائمة الزبائن'));
           final customers = snapshot.data ?? [];
-          if (customers.isEmpty) return Center(child: Padding(
+          if (customers.isEmpty) {
+             return Center(child: Padding(
             padding: const EdgeInsets.all(28),
             child: Column(mainAxisSize: MainAxisSize.min, children: [
               const Icon(Icons.people_outline, size: 58, color: Colors.black38),
