@@ -36,3 +36,5 @@ flutter:
   uses-material-design: true
   assets:
     - assets/images/matjari_supermarket_bg.webp
+    - assets/images/home_dashboard.png
+    - assets/images/matjari_splash.png
