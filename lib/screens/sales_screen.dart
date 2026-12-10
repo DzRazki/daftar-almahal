@@ -6,6 +6,7 @@ import '../db/app_database.dart';
 import '../models/customer.dart';
 import '../services/report_service.dart';
 import '../utils/format.dart';
+import 'sales_entry_screen.dart';
 
 class SalesScreen extends StatefulWidget {
   const SalesScreen({super.key});
@@ -47,6 +48,15 @@ class _SalesScreenState extends State<SalesScreen> {
   }
 
   Future<void> _newSale() async {
+    final id = await Navigator.push<int>(context, MaterialPageRoute(builder: (_) => const SalesEntryScreen()));
+    if (id == null || !mounted) return;
+    await _reload();
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('تم تسجيل الفاتورة رقم $id وتحديث المخزون')));
+    await _shareInvoice(id);
+  }
+
+  Future<void> _newSaleDialog() async {
     final products = await AppDatabase.instance.getProducts();
     final customers = await AppDatabase.instance.getCustomers();
     if (!mounted) return;
