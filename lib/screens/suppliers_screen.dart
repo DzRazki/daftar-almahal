@@ -3,6 +3,7 @@
 import 'package:flutter/material.dart';
 import '../db/app_database.dart';
 import '../utils/format.dart';
+import '../widgets/entry_form_page.dart';
 
 class SuppliersScreen extends StatefulWidget {
   const SuppliersScreen({super.key});
@@ -35,30 +36,25 @@ class _SuppliersScreenState extends State<SuppliersScreen> {
     final name = TextEditingController(text: old?['name']?.toString() ?? '');
     final phone = TextEditingController(text: old?['phone']?.toString() ?? '');
     final note = TextEditingController(text: old?['note']?.toString() ?? '');
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (c) => AlertDialog(
-        title: Text(old == null ? 'إضافة مورد' : 'تعديل بيانات المورد'),
-        content: Column(mainAxisSize: MainAxisSize.min, children: [
-          TextField(controller: name, autofocus: true, decoration: const InputDecoration(labelText: 'اسم المورد *')),
-          TextField(controller: phone, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'رقم الهاتف')),
-          TextField(controller: note, decoration: const InputDecoration(labelText: 'ملاحظات')),
-        ]),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('إلغاء')),
-          FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('حفظ')),
-        ],
-      ),
-    );
-    if (ok == true && name.text.trim().isNotEmpty) {
-      await AppDatabase.instance.saveSupplier(
-        id: old?['id'] as int?, name: name.text, phone: phone.text, note: note.text,
-      );
-      _reload();
-    } else if (ok == true && mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('اسم المورد مطلوب')));
-    }
+    final saved = await Navigator.push<bool>(context, MaterialPageRoute(builder: (_) => EntryFormPage(
+      title: old == null ? 'إضافة مورد' : 'تعديل بيانات المورد',
+      subtitle: 'بيانات الموردين ومتابعة المشتريات والمستحقات',
+      icon: Icons.handshake_outlined,
+      fields: [
+        TextField(controller: name, autofocus: true, decoration: const InputDecoration(labelText: 'اسم المورد *', prefixIcon: Icon(Icons.person_outline), border: OutlineInputBorder())),
+        TextField(controller: phone, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'رقم الهاتف', prefixIcon: Icon(Icons.phone_outlined), border: OutlineInputBorder())),
+        TextField(controller: note, maxLines: 3, decoration: const InputDecoration(labelText: 'ملاحظات', prefixIcon: Icon(Icons.notes), border: OutlineInputBorder())),
+      ],
+      onSave: () async {
+        if (name.text.trim().isEmpty) return false;
+        await AppDatabase.instance.saveSupplier(
+          id: old?['id'] as int?, name: name.text.trim(), phone: phone.text.trim(), note: note.text.trim(),
+        );
+        return true;
+      },
+    )));
     name.dispose(); phone.dispose(); note.dispose();
+    if (saved == true) _reload();
   }
 
   Future<void> _addMovement(int supplierId, String type) async {
