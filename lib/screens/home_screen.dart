@@ -57,8 +57,8 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   Widget build(BuildContext context) {
     final screenHeight = MediaQuery.sizeOf(context).height;
-    final heroHeight = (screenHeight * .43).clamp(205.0, 340.0).toDouble();
-    final heroSpacer = (screenHeight * .235).clamp(105.0, 185.0).toDouble();
+    final heroHeight = (screenHeight * .41).clamp(220.0, 350.0).toDouble();
+    final heroSpacer = (screenHeight * .215).clamp(105.0, 170.0).toDouble();
 
     return Scaffold(
       backgroundColor: _deepGreen,
@@ -177,6 +177,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   'assets/images/matjari_supermarket_bg.webp',
                   fit: BoxFit.cover,
                   alignment: Alignment.center,
+                  filterQuality: FilterQuality.high,
                   errorBuilder: (_, __, ___) =>
                       const ColoredBox(color: Color(0xFF07533B)),
                 ),
@@ -193,8 +194,8 @@ class _HomeScreenState extends State<HomeScreen> {
                       end: Alignment.bottomCenter,
                       colors: [
                         Color(0x12002D20),
-                        Color(0x33002D20),
-                        Color(0xEE003D2B),
+                        Color(0x22002D20),
+                        Color(0xDD003D2B),
                       ],
                     ),
                   ),
@@ -205,11 +206,11 @@ class _HomeScreenState extends State<HomeScreen> {
                 color: _gold,
                 backgroundColor: _green,
                 child: ListView(
-                  padding: const EdgeInsets.fromLTRB(12, 0, 12, 24),
+                  padding: const EdgeInsets.fromLTRB(12, 0, 12, 40),
                   children: [
                     SizedBox(height: heroSpacer),
                     SizedBox(
-                      height: 126,
+                      height: 132,
                       child: Row(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
@@ -298,7 +299,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       physics: const NeverScrollableScrollPhysics(),
                       crossAxisSpacing: 9,
                       mainAxisSpacing: 10,
-                      childAspectRatio: .88,
+                      childAspectRatio: .92,
                       children: [
                         _QuickActionCard(
                           title: 'المخزون',
