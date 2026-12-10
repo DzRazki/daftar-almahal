@@ -60,28 +60,25 @@ class _SuppliersScreenState extends State<SuppliersScreen> {
   Future<void> _addMovement(int supplierId, String type) async {
     final amount = TextEditingController();
     final note = TextEditingController();
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (c) => AlertDialog(
-        title: Text(type == 'purchase' ? 'تسجيل مشتريات من المورد' : 'تسجيل دفعة للمورد'),
-        content: Column(mainAxisSize: MainAxisSize.min, children: [
-          TextField(controller: amount, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'المبلغ')),
-          TextField(controller: note, decoration: const InputDecoration(labelText: 'البيان / رقم الوصل')),
-        ]),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('إلغاء')),
-          FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('تسجيل')),
-        ],
-      ),
-    );
-    final value = double.tryParse(amount.text.trim().replaceAll(',', '.'));
-    if (ok == true && value != null && value > 0) {
-      await AppDatabase.instance.addSupplierEntry(supplierId: supplierId, type: type, amount: value, note: note.text.trim());
-      _reload();
-    } else if (ok == true && mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('أدخل مبلغاً صحيحاً أكبر من صفر')));
-    }
+    final saved = await Navigator.push<bool>(context, MaterialPageRoute(builder: (_) => EntryFormPage(
+      title: type == 'purchase' ? 'تسجيل مشتريات' : 'تسجيل دفعة للمورد',
+      subtitle: 'تسجيل حركة مالية وربطها بحساب المورد',
+      icon: type == 'purchase' ? Icons.shopping_bag_outlined : Icons.payments_outlined,
+      fields: [
+        TextField(controller: amount, keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          decoration: const InputDecoration(labelText: 'المبلغ *', prefixIcon: Icon(Icons.payments_outlined), border: OutlineInputBorder())),
+        TextField(controller: note, maxLines: 3,
+          decoration: const InputDecoration(labelText: 'البيان / رقم الوصل', prefixIcon: Icon(Icons.notes), border: OutlineInputBorder())),
+      ],
+      onSave: () async {
+        final value = double.tryParse(amount.text.trim().replaceAll(',', '.'));
+        if (value == null || value <= 0) return false;
+        await AppDatabase.instance.addSupplierEntry(supplierId: supplierId, type: type, amount: value, note: note.text.trim());
+        return true;
+      },
+    )));
     amount.dispose(); note.dispose();
+    if (saved == true) _reload();
   }
 
   Future<void> _details(Map<String, Object?> supplier) async {
