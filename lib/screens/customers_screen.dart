@@ -5,6 +5,7 @@ import '../db/app_database.dart';
 import '../models/customer.dart';
 import '../utils/format.dart';
 import 'customer_detail_screen.dart';
+import '../widgets/entry_form_page.dart';
 
 class CustomersScreen extends StatefulWidget {
   const CustomersScreen({super.key});
@@ -36,39 +37,31 @@ class _CustomersScreenState extends State<CustomersScreen> {
     final name = TextEditingController();
     final phone = TextEditingController();
     final note = TextEditingController();
-    final saved = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('إضافة زبون جديد'),
-        content: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
+    final saved = await Navigator.push<bool>(context, MaterialPageRoute(
+      builder: (_) => EntryFormPage(
+        title: 'إضافة زبون جديد',
+        subtitle: 'أدخل بيانات الزبون لحفظ حسابه ومتابعة معاملاته',
+        icon: Icons.person_add_alt_1_rounded,
+        fields: [
           TextField(controller: name, autofocus: true, textInputAction: TextInputAction.next,
-            decoration: const InputDecoration(labelText: 'اسم الزبون *')),
-          const SizedBox(height: 10),
+            decoration: const InputDecoration(labelText: 'اسم الزبون *', prefixIcon: Icon(Icons.person_outline), border: OutlineInputBorder())),
           TextField(controller: phone, keyboardType: TextInputType.phone,
-            decoration: const InputDecoration(labelText: 'رقم الهاتف')),
-          const SizedBox(height: 10),
-          TextField(controller: note, decoration: const InputDecoration(labelText: 'ملاحظة')),
-        ])),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('إلغاء')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('حفظ')),
+            decoration: const InputDecoration(labelText: 'رقم الهاتف', prefixIcon: Icon(Icons.phone_outlined), border: OutlineInputBorder())),
+          TextField(controller: note, maxLines: 3,
+            decoration: const InputDecoration(labelText: 'ملاحظة', prefixIcon: Icon(Icons.notes), border: OutlineInputBorder())),
         ],
+        onSave: () async {
+          if (name.text.trim().isEmpty) return false;
+          await AppDatabase.instance.addCustomer(Customer(
+            id: null, name: name.text.trim(), phone: phone.text.trim(),
+            note: note.text.trim(), createdAt: DateTime.now(),
+          ));
+          return true;
+        },
       ),
-    );
-    if (saved == true) {
-      if (name.text.trim().isEmpty) {
-        if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('اسم الزبون مطلوب')));
-      } else {
-        await AppDatabase.instance.addCustomer(Customer(
-          id: null, name: name.text.trim(), phone: phone.text.trim(),
-          note: note.text.trim(), createdAt: DateTime.now(),
-        ));
-        _reload();
-      }
-    }
-    name.dispose();
-    phone.dispose();
-    note.dispose();
+    ));
+    name.dispose(); phone.dispose(); note.dispose();
+    if (saved == true) _reload();
   }
 
   @override
