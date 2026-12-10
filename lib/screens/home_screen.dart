@@ -115,44 +115,42 @@ class _HomeScreenState extends State<HomeScreen> {
               IconButton(
                 tooltip: 'الإعدادات',
                 onPressed: () => _open(const SettingsScreen()),
-                icon: const Icon(Icons.settings, color: _gold, size: 30),
+                icon: const Icon(Icons.settings, color: _gold, size: 32),
               ),
               const Expanded(
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Icon(Icons.shopping_cart_rounded,
-                        color: _gold, size: 43),
-                    SizedBox(width: 10),
-                    Flexible(
-                      child: FittedBox(
-                        fit: BoxFit.scaleDown,
-                        child: Text(
-                          'متجري',
-                          style: TextStyle(
-                            color: _gold,
-                            fontSize: 35,
-                            fontWeight: FontWeight.w900,
-                            shadows: [
-                              Shadow(
-                                color: Colors.black45,
-                                blurRadius: 5,
-                                offset: Offset(0, 2),
-                              ),
-                            ],
+                child: Directionality(
+                  textDirection: TextDirection.ltr,
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(Icons.shopping_cart_rounded,
+                          color: _gold, size: 48),
+                      SizedBox(width: 10),
+                      Flexible(
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(
+                            'متجري',
+                            style: TextStyle(
+                              color: _gold,
+                              fontSize: 39,
+                              fontWeight: FontWeight.w900,
+                              shadows: [
+                                Shadow(
+                                  color: Colors.black45,
+                                  blurRadius: 5,
+                                  offset: Offset(0, 2),
+                                ),
+                              ],
+                            ),
                           ),
                         ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
-              IconButton(
-                tooltip: 'تحديث البيانات',
-                onPressed: _refreshStats,
-                icon: const Icon(Icons.refresh_rounded,
-                    color: _cream, size: 27),
-              ),
+              const SizedBox(width: 48),
             ]),
           ),
           Expanded(
@@ -302,9 +300,9 @@ class _HomeScreenState extends State<HomeScreen> {
                       childAspectRatio: .92,
                       children: [
                         _QuickActionCard(
-                          title: 'المخزون',
-                          icon: Icons.inventory_2_rounded,
-                          onTap: () => _open(const InventoryScreen()),
+                          title: 'الزبائن',
+                          icon: Icons.groups_rounded,
+                          onTap: () => _open(const CustomersScreen()),
                         ),
                         _QuickActionCard(
                           title: 'نقطة البيع',
@@ -312,14 +310,14 @@ class _HomeScreenState extends State<HomeScreen> {
                           onTap: () => _open(const SalesScreen()),
                         ),
                         _QuickActionCard(
-                          title: 'الزبائن',
-                          icon: Icons.groups_rounded,
-                          onTap: () => _open(const CustomersScreen()),
+                          title: 'المخزون',
+                          icon: Icons.inventory_2_rounded,
+                          onTap: () => _open(const InventoryScreen()),
                         ),
                         _QuickActionCard(
-                          title: 'التقارير',
-                          icon: Icons.query_stats_rounded,
-                          onTap: () => _open(const ReportsScreen()),
+                          title: 'الموردون',
+                          icon: Icons.local_shipping_rounded,
+                          onTap: () => _open(const SuppliersScreen()),
                         ),
                         _QuickActionCard(
                           title: 'المصاريف',
@@ -327,9 +325,9 @@ class _HomeScreenState extends State<HomeScreen> {
                           onTap: () => _open(const ExpensesScreen()),
                         ),
                         _QuickActionCard(
-                          title: 'الموردون',
-                          icon: Icons.local_shipping_rounded,
-                          onTap: () => _open(const SuppliersScreen()),
+                          title: 'التقارير',
+                          icon: Icons.query_stats_rounded,
+                          onTap: () => _open(const ReportsScreen()),
                         ),
                       ],
                     ),
