@@ -129,13 +129,16 @@ class _HomeScreenState extends State<HomeScreen> {
           child: ListView(
             padding: const EdgeInsets.fromLTRB(15, 14, 15, 28),
             children: [
-              Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                Expanded(child: _StatCard(title: 'الأرباح الصافية', value: formatMoney(_profit), icon: Icons.trending_up_rounded, color: const Color(0xFFFFD36F))),
-                const SizedBox(width: 8),
-                Expanded(child: _StatCard(title: 'إجمالي المبيعات', value: formatMoney(_sales), icon: Icons.shopping_cart_rounded, color: const Color(0xFFFFD36F))),
-                const SizedBox(width: 8),
-                Expanded(child: _StatCard(title: 'عدد الفواتير', value: '$_invoiceCount', icon: Icons.receipt_long_rounded, color: const Color(0xFFFFD36F))),
-              ]),
+              SizedBox(
+                height: 150,
+                child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  Expanded(child: _StatCard(title: 'الأرباح الصافية', value: formatMoney(_profit), icon: Icons.trending_up_rounded, color: const Color(0xFFFFD36F))),
+                  const SizedBox(width: 8),
+                  Expanded(child: _StatCard(title: 'إجمالي المبيعات', value: formatMoney(_sales), icon: Icons.shopping_cart_rounded, color: const Color(0xFFFFD36F))),
+                  const SizedBox(width: 8),
+                  Expanded(child: _StatCard(title: 'عدد الفواتير', value: '$_invoiceCount', icon: Icons.receipt_long_rounded, color: const Color(0xFFFFD36F))),
+                ]),
+              ),
               if (_lowStockCount > 0) ...[
                 const SizedBox(height: 12),
                 Material(
