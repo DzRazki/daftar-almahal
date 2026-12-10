@@ -1,3 +1,5 @@
+// ignore_for_file: deprecated_member_use
+
 import 'package:flutter/material.dart';
 
 class EntryFormPage extends StatefulWidget {
@@ -71,7 +73,7 @@ class _EntryFormPageState extends State<EntryFormPage> {
           child: Row(children: [
             CircleAvatar(
               radius: 28,
-              backgroundColor: Colors.white.withOpacity(.16),
+              backgroundColor: Colors.white.withValues(alpha: .16),
               child: Icon(widget.icon, color: const Color(0xFFFFD16D), size: 30),
             ),
             const SizedBox(width: 14),
@@ -85,7 +87,7 @@ class _EntryFormPageState extends State<EntryFormPage> {
           decoration: BoxDecoration(
             color: Colors.white,
             borderRadius: BorderRadius.circular(22),
-            boxShadow: [BoxShadow(color: Colors.black.withOpacity(.05), blurRadius: 14, offset: const Offset(0, 5))],
+            boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: .05), blurRadius: 14, offset: const Offset(0, 5))],
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
