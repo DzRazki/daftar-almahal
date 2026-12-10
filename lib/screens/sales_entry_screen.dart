@@ -1,3 +1,5 @@
+// ignore_for_file: deprecated_member_use, prefer_interpolation_to_compose_strings
+
 import 'package:flutter/material.dart';
 import '../db/app_database.dart';
 import '../models/customer.dart';
@@ -36,7 +38,7 @@ class _SalesEntryScreenState extends State<SalesEntryScreen> {
         loading = false;
       });
     } catch (e) {
-      if (mounted) setState(() { loading = false; error = 'تعذر تحميل البيانات: ' + e.toString(); });
+      if (mounted) setState(() { loading = false; error = 'تعذر تحميل البيانات: $e'; });
     }
   }
   double get total => cart.fold(0, (s, x) => s + (x['quantity'] as num).toDouble() * (x['unit_price'] as num).toDouble());
@@ -50,7 +52,7 @@ class _SalesEntryScreenState extends State<SalesEntryScreen> {
     final product = products.firstWhere((x) => x['id'] == productId);
     final used = cart.where((x) => x['product_id'] == productId).fold<double>(0, (s, x) => s + (x['quantity'] as num).toDouble());
     final available = (product['quantity'] as num).toDouble();
-    if (used + q > available) { setState(() => error = 'الكمية المتاحة ' + (available-used).toString() + ' فقط'); return; }
+    if (used + q > available) { setState(() => error = 'الكمية المتاحة ${available-used} فقط'); return; }
     setState(() {
       final i = cart.indexWhere((x) => x['product_id'] == productId);
       if (i >= 0) {
@@ -72,7 +74,7 @@ class _SalesEntryScreenState extends State<SalesEntryScreen> {
       final id = await AppDatabase.instance.createSaleCart(items: cart, customerId: customerId, paid: cash);
       if (mounted) Navigator.pop(context, id);
     } catch (e) {
-      if (mounted) setState(() { saving = false; error = 'تعذر تسجيل البيع: ' + e.toString(); });
+      if (mounted) setState(() { saving = false; error = 'تعذر تسجيل البيع: $e'; });
     }
   }
   @override
@@ -88,7 +90,7 @@ class _SalesEntryScreenState extends State<SalesEntryScreen> {
       ListView(padding: const EdgeInsets.all(16), children: [
         _card('إضافة المنتجات', Icons.add_shopping_cart, [
           DropdownButtonFormField<int>(value: productId, isExpanded: true, decoration: const InputDecoration(labelText: 'المنتج'),
-            items: products.map((p) => DropdownMenuItem<int>(value: p['id'] as int, child: Text(p['name'].toString() + ' (المتوفر: ' + p['quantity'].toString() + ')', overflow: TextOverflow.ellipsis))).toList(),
+            items: products.map((p) => DropdownMenuItem<int>(value: p['id'] as int, child: Text('${p['name']} (المتوفر: ${p['quantity']})', overflow: TextOverflow.ellipsis))).toList(),
             onChanged: (v) => setState(() { productId = v; final p = products.firstWhere((x) => x['id'] == v); price.text = (p['sell_price'] as num).toString(); error = null; })),
           const SizedBox(height: 12),
           Row(children: [
@@ -106,7 +108,7 @@ class _SalesEntryScreenState extends State<SalesEntryScreen> {
             final x = e.value;
             final line = (x['quantity'] as num).toDouble() * (x['unit_price'] as num).toDouble();
             return ListTile(contentPadding: EdgeInsets.zero, title: Text(x['product_name'].toString()),
-              subtitle: Text(x['quantity'].toString() + ' × ' + formatMoney((x['unit_price'] as num).toDouble())),
+              subtitle: Text('${x['quantity']} × ${formatMoney((x['unit_price'] as num).toDouble())}'),
               trailing: Row(mainAxisSize: MainAxisSize.min, children: [
                 Text(formatMoney(line), style: const TextStyle(fontWeight: FontWeight.bold)),
                 IconButton(onPressed: () => setState(() => cart.removeAt(e.key)), icon: const Icon(Icons.delete_outline)),
