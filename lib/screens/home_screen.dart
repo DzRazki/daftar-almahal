@@ -113,7 +113,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 const ColoredBox(color: Color(0xFF07533B)),
           ),
         ),
-        Positioned(
+        const Positioned(
           top: 0, left: 0, right: 0, height: 205,
           child: DecoratedBox(
             decoration: BoxDecoration(
