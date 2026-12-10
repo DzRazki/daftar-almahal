@@ -14,7 +14,7 @@ class AppDatabase {
     final root = await getDatabasesPath();
     _db = await openDatabase(
       p.join(root, 'daftar_almahal.db'),
-      version: 3,
+      version: 4,
       onCreate: (db, version) async {
         await db.execute('''
           CREATE TABLE customers(
@@ -40,10 +40,12 @@ class AppDatabase {
         await db.execute('CREATE INDEX idx_entries_date ON entries(created_at)');
         await _createBusinessTables(db);
         await _createSalesTables(db);
+        await _createSupplierTables(db);
       },
       onUpgrade: (db, oldVersion, newVersion) async {
         if (oldVersion < 2) await _createBusinessTables(db);
         if (oldVersion < 3) await _createSalesTables(db);
+        if (oldVersion < 4) await _createSupplierTables(db);
       },
       onConfigure: (db) async => db.execute('PRAGMA foreign_keys = ON'),
     );
@@ -96,6 +98,66 @@ class AppDatabase {
     )""");
     await db.execute('CREATE INDEX IF NOT EXISTS idx_sales_date ON sales(created_at)');
     await db.execute('CREATE INDEX IF NOT EXISTS idx_sale_items_sale ON sale_items(sale_id)');
+  }
+
+  Future<void> _createSupplierTables(DatabaseExecutor db) async {
+    await db.execute('''CREATE TABLE IF NOT EXISTS suppliers(
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      name TEXT NOT NULL,
+      phone TEXT NOT NULL DEFAULT '',
+      note TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL
+    )''');
+    await db.execute('''CREATE TABLE IF NOT EXISTS supplier_entries(
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      supplier_id INTEGER NOT NULL,
+      type TEXT NOT NULL CHECK(type IN ('purchase','payment')),
+      amount REAL NOT NULL CHECK(amount > 0),
+      note TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL,
+      FOREIGN KEY(supplier_id) REFERENCES suppliers(id) ON DELETE CASCADE
+    )''');
+    await db.execute('CREATE INDEX IF NOT EXISTS idx_supplier_entries_supplier ON supplier_entries(supplier_id)');
+    await db.execute('CREATE INDEX IF NOT EXISTS idx_supplier_entries_date ON supplier_entries(created_at)');
+  }
+
+  Future<List<Map<String, Object?>>> getSuppliers({String query = ''}) async {
+    final db = await database;
+    return db.rawQuery('''
+      SELECT s.*,
+        COALESCE(SUM(CASE WHEN e.type='purchase' THEN e.amount ELSE -e.amount END),0) AS balance
+      FROM suppliers s LEFT JOIN supplier_entries e ON e.supplier_id=s.id
+      WHERE s.name LIKE ? OR s.phone LIKE ?
+      GROUP BY s.id ORDER BY s.name COLLATE NOCASE
+    ''', ['%$query%', '%$query%']);
+  }
+
+  Future<int> saveSupplier({int? id, required String name, required String phone, required String note}) async {
+    final db = await database;
+    final values = {'name': name.trim(), 'phone': phone.trim(), 'note': note.trim()};
+    if (values['name']!.isEmpty) throw ArgumentError('اسم المورد مطلوب');
+    if (id == null) return db.insert('suppliers', {...values, 'created_at': DateTime.now().toIso8601String()});
+    await db.update('suppliers', values, where: 'id=?', whereArgs: [id]);
+    return id;
+  }
+
+  Future<int> addSupplierEntry({required int supplierId, required String type, required double amount, String note = ''}) async {
+    if ((type != 'purchase' && type != 'payment') || amount <= 0) {
+      throw ArgumentError('بيانات حركة المورد غير صالحة');
+    }
+    final db = await database;
+    final found = await db.query('suppliers', columns: ['id'], where: 'id=?', whereArgs: [supplierId]);
+    if (found.isEmpty) throw StateError('المورد غير موجود');
+    return db.insert('supplier_entries', {
+      'supplier_id': supplierId, 'type': type, 'amount': amount,
+      'note': note, 'created_at': DateTime.now().toIso8601String(),
+    });
+  }
+
+  Future<List<Map<String, Object?>>> getSupplierEntries(int supplierId) async {
+    final db = await database;
+    return db.query('supplier_entries', where: 'supplier_id=?', whereArgs: [supplierId],
+      orderBy: 'created_at DESC, id DESC');
   }
 
   Future<int> createSale({
@@ -438,7 +500,7 @@ class AppDatabase {
     final entries = await db.query('entries', orderBy: 'id');
     return {
       'format': 'daftar-almahal-backup',
-      'version': 3,
+      'version': 4,
       'created_at': DateTime.now().toIso8601String(),
       'customers': customers,
       'entries': entries,
@@ -447,13 +509,15 @@ class AppDatabase {
       'expenses': await db.query('expenses', orderBy: 'id'),
       'sales': await db.query('sales', orderBy: 'id'),
       'sale_items': await db.query('sale_items', orderBy: 'id'),
+      'suppliers': await db.query('suppliers', orderBy: 'id'),
+      'supplier_entries': await db.query('supplier_entries', orderBy: 'id'),
     };
   }
 
   Future<void> importData(String jsonText) async {
     final decoded = jsonDecode(jsonText);
     if (decoded is! Map || decoded['format'] != 'daftar-almahal-backup' ||
-        (decoded['version'] != 1 && decoded['version'] != 2 && decoded['version'] != 3) || decoded['customers'] is! List ||
+        (decoded['version'] != 1 && decoded['version'] != 2 && decoded['version'] != 3 && decoded['version'] != 4) || decoded['customers'] is! List ||
         decoded['entries'] is! List) {
       throw const FormatException('ملف النسخة الاحتياطية غير صالح.');
     }
@@ -474,6 +538,12 @@ class AppDatabase {
         for (final item in (decoded['products'] as List? ?? [])) { await txn.insert('products', Map<String, Object?>.from(item as Map)); }
         for (final item in (decoded['stock_movements'] as List? ?? [])) { await txn.insert('stock_movements', Map<String, Object?>.from(item as Map)); }
         for (final item in (decoded['expenses'] as List? ?? [])) { await txn.insert('expenses', Map<String, Object?>.from(item as Map)); }
+      }
+      await txn.delete('supplier_entries');
+      await txn.delete('suppliers');
+      if ((decoded['version'] as int) >= 4) {
+        for (final item in (decoded['suppliers'] as List? ?? [])) { await txn.insert('suppliers', Map<String, Object?>.from(item as Map)); }
+        for (final item in (decoded['supplier_entries'] as List? ?? [])) { await txn.insert('supplier_entries', Map<String, Object?>.from(item as Map)); }
       }
       await txn.delete('sale_items');
       await txn.delete('sales');
