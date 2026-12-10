@@ -55,12 +55,12 @@ class _HomeScreenState extends State<HomeScreen> {
         foregroundColor: Colors.white,
         elevation: 0,
         centerTitle: true,
-        title: const Column(mainAxisSize: MainAxisSize.min, children: [
+        title: Column(mainAxisSize: MainAxisSize.min, children: [
           Row(mainAxisSize: MainAxisSize.min, children: [
             Container(
               width: 48, height: 48,
               decoration: BoxDecoration(
-                color: const Color(0xFFFFC65C).withOpacity(.14),
+                color: const Color(0xFFFFC65C).withValues(alpha: .14),
                 shape: BoxShape.circle,
                 border: Border.all(color: const Color(0xFFFFC65C), width: 1.4),
               ),
