@@ -1,0 +1,184 @@
+import 'package:flutter/material.dart';
+import '../db/app_database.dart';
+import '../utils/format.dart';
+
+class SuppliersScreen extends StatefulWidget {
+  const SuppliersScreen({super.key});
+  @override
+  State<SuppliersScreen> createState() => _SuppliersScreenState();
+}
+
+class _SuppliersScreenState extends State<SuppliersScreen> {
+  final _search = TextEditingController();
+  late Future<List<Map<String, Object?>>> _suppliers;
+
+  @override
+  void initState() {
+    super.initState();
+    _reload();
+  }
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
+
+  void _reload() {
+    _suppliers = AppDatabase.instance.getSuppliers(query: _search.text);
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _editSupplier([Map<String, Object?>? old]) async {
+    final name = TextEditingController(text: old?['name']?.toString() ?? '');
+    final phone = TextEditingController(text: old?['phone']?.toString() ?? '');
+    final note = TextEditingController(text: old?['note']?.toString() ?? '');
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: Text(old == null ? 'إضافة مورد' : 'تعديل بيانات المورد'),
+        content: Column(mainAxisSize: MainAxisSize.min, children: [
+          TextField(controller: name, autofocus: true, decoration: const InputDecoration(labelText: 'اسم المورد *')),
+          TextField(controller: phone, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'رقم الهاتف')),
+          TextField(controller: note, decoration: const InputDecoration(labelText: 'ملاحظات')),
+        ]),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('إلغاء')),
+          FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('حفظ')),
+        ],
+      ),
+    );
+    if (ok == true && name.text.trim().isNotEmpty) {
+      await AppDatabase.instance.saveSupplier(
+        id: old?['id'] as int?, name: name.text, phone: phone.text, note: note.text,
+      );
+      _reload();
+    } else if (ok == true && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('اسم المورد مطلوب')));
+    }
+    name.dispose(); phone.dispose(); note.dispose();
+  }
+
+  Future<void> _addMovement(int supplierId, String type) async {
+    final amount = TextEditingController();
+    final note = TextEditingController();
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: Text(type == 'purchase' ? 'تسجيل مشتريات من المورد' : 'تسجيل دفعة للمورد'),
+        content: Column(mainAxisSize: MainAxisSize.min, children: [
+          TextField(controller: amount, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'المبلغ')),
+          TextField(controller: note, decoration: const InputDecoration(labelText: 'البيان / رقم الوصل')),
+        ]),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('إلغاء')),
+          FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('تسجيل')),
+        ],
+      ),
+    );
+    final value = double.tryParse(amount.text.trim().replaceAll(',', '.'));
+    if (ok == true && value != null && value > 0) {
+      await AppDatabase.instance.addSupplierEntry(supplierId: supplierId, type: type, amount: value, note: note.text.trim());
+      _reload();
+    } else if (ok == true && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('أدخل مبلغاً صحيحاً أكبر من صفر')));
+    }
+    amount.dispose(); note.dispose();
+  }
+
+  Future<void> _details(Map<String, Object?> supplier) async {
+    final id = supplier['id'] as int;
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      builder: (c) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(18),
+          child: FutureBuilder<List<Map<String, Object?>>>(
+            future: AppDatabase.instance.getSupplierEntries(id),
+            builder: (context, snapshot) {
+              final entries = snapshot.data ?? [];
+              return SizedBox(
+                height: MediaQuery.of(context).size.height * .68,
+                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  Text(supplier['name'].toString(), style: Theme.of(context).textTheme.titleLarge, textAlign: TextAlign.center),
+                  const SizedBox(height: 6),
+                  Text('الرصيد المستحق للمورد: ${formatMoney((supplier['balance'] as num).toDouble())}',
+                    style: const TextStyle(fontWeight: FontWeight.bold, color: Color(0xFFB45309)), textAlign: TextAlign.center),
+                  const SizedBox(height: 14),
+                  Row(children: [
+                    Expanded(child: FilledButton.icon(onPressed: () { Navigator.pop(c); _addMovement(id, 'purchase'); }, icon: const Icon(Icons.add_shopping_cart), label: const Text('مشتريات'))),
+                    const SizedBox(width: 8),
+                    Expanded(child: OutlinedButton.icon(onPressed: () { Navigator.pop(c); _addMovement(id, 'payment'); }, icon: const Icon(Icons.payments_outlined), label: const Text('دفعة'))),
+                  ]),
+                  const Divider(height: 24),
+                  const Text('كشف حساب المورد', style: TextStyle(fontWeight: FontWeight.bold)),
+                  const SizedBox(height: 8),
+                  Expanded(child: snapshot.connectionState == ConnectionState.waiting
+                    ? const Center(child: CircularProgressIndicator())
+                    : entries.isEmpty
+                      ? const Center(child: Text('لا توجد حركات مسجلة'))
+                      : ListView.builder(itemCount: entries.length, itemBuilder: (_, i) {
+                          final e = entries[i];
+                          final purchase = e['type'] == 'purchase';
+                          final date = DateTime.tryParse(e['created_at'] as String? ?? '');
+                          return ListTile(
+                            dense: true,
+                            leading: Icon(purchase ? Icons.shopping_bag_outlined : Icons.payments_outlined, color: purchase ? Colors.deepOrange : Colors.green),
+                            title: Text(purchase ? 'مشتريات' : 'دفعة للمورد'),
+                            subtitle: Text('${e['note']} • ${date == null ? '' : formatDate(date)}'),
+                            trailing: Text(formatMoney((e['amount'] as num).toDouble()), style: const TextStyle(fontWeight: FontWeight.bold)),
+                          );
+                        })),
+                ]),
+              );
+            },
+          ),
+        ),
+      ),
+    );
+    _reload();
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('إدارة الموردين')),
+    floatingActionButton: FloatingActionButton.extended(
+      onPressed: () => _editSupplier(), icon: const Icon(Icons.person_add_alt_1), label: const Text('مورد جديد'),
+    ),
+    body: Column(children: [
+      Padding(
+        padding: const EdgeInsets.all(16),
+        child: TextField(controller: _search, onChanged: (_) => _reload(),
+          decoration: const InputDecoration(prefixIcon: Icon(Icons.search), hintText: 'ابحث عن مورد بالاسم أو الهاتف')),
+      ),
+      Expanded(child: FutureBuilder<List<Map<String, Object?>>>(
+        future: _suppliers,
+        builder: (context, snapshot) {
+          if (snapshot.connectionState == ConnectionState.waiting) return const Center(child: CircularProgressIndicator());
+          if (snapshot.hasError) return const Center(child: Text('تعذر تحميل الموردين'));
+          final rows = snapshot.data ?? [];
+          if (rows.isEmpty) return const Center(child: Text('لا يوجد موردون بعد. أضف أول مورد للبدء.'));
+          return ListView.builder(itemCount: rows.length, itemBuilder: (context, i) {
+            final s = rows[i];
+            final balance = (s['balance'] as num).toDouble();
+            return Card(
+              margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 5),
+              child: ListTile(
+                leading: const CircleAvatar(child: Icon(Icons.handshake_outlined)),
+                title: Text(s['name'].toString(), style: const TextStyle(fontWeight: FontWeight.bold)),
+                subtitle: Text(s['phone'].toString().isEmpty ? 'لا يوجد رقم هاتف' : s['phone'].toString()),
+                trailing: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.end, children: [
+                  Text(formatMoney(balance), style: TextStyle(fontWeight: FontWeight.bold, color: balance > 0 ? Colors.deepOrange : Colors.green)),
+                  const Text('المستحق', style: TextStyle(fontSize: 11, color: Colors.black54)),
+                ]),
+                onTap: () => _details(s),
+                onLongPress: () => _editSupplier(s),
+              ),
+            );
+          });
+        },
+      )),
+    ]),
+  );
+}
