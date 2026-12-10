@@ -12,13 +12,20 @@ class SplashScreen extends StatefulWidget {
 
 class _SplashScreenState extends State<SplashScreen> {
   bool _showApp = false;
+  Timer? _splashTimer;
 
   @override
   void initState() {
     super.initState();
-    Timer(const Duration(milliseconds: 1900), () {
+    _splashTimer = Timer(const Duration(milliseconds: 1900), () {
       if (mounted) setState(() => _showApp = true);
     });
+  }
+
+  @override
+  void dispose() {
+    _splashTimer?.cancel();
+    super.dispose();
   }
 
   @override
