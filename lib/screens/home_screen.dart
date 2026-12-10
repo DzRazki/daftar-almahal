@@ -64,12 +64,12 @@ class _HomeScreenState extends State<HomeScreen> {
                 shape: BoxShape.circle,
                 border: Border.all(color: const Color(0xFFFFC65C), width: 1.4),
               ),
-              child: const Icon(Icons.shopping_cart_rounded, color: Color(0xFFFFC65C), size: 29),
+              child: const Icon(Icons.shopping_cart_rounded, color: Color(0xFFFFC65C), size: 36),
             ),
             const SizedBox(width: 10),
             const Text(AppBrand.nameArabic, style: TextStyle(
               fontWeight: FontWeight.w900, fontSize: 34, letterSpacing: .2,
-              color: Colors.white, shadows: [Shadow(color: Colors.black26, blurRadius: 5, offset: Offset(0, 2))],
+              color: const Color(0xFFFFD77D), shadows: [Shadow(color: Colors.black26, blurRadius: 5, offset: Offset(0, 2))],
             )),
           ]),
           const Text(AppBrand.tagline, style: TextStyle(fontSize: 14, color: Color(0xFFFFE7B5))),
@@ -102,7 +102,7 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         ),
         Positioned.fill(
-          child: ColoredBox(color: const Color(0xFF063E31).withOpacity(.48)),
+          child: ColoredBox(color: const Color(0xFF063E31).withOpacity(.32)),
         ),
         RefreshIndicator(
           onRefresh: _refreshStats,
@@ -130,8 +130,14 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
               ],
               const SizedBox(height: 22),
-              const Text('الخدمات الرئيسية', textAlign: TextAlign.right,
-                style: TextStyle(fontSize: 21, fontWeight: FontWeight.w900, color: Color(0xFF064B3B))),
+              Container(
+                alignment: Alignment.center,
+                padding: const EdgeInsets.symmetric(vertical: 9),
+                decoration: BoxDecoration(color: const Color(0xFF003D2B), borderRadius: BorderRadius.circular(24),
+                  border: Border.all(color: const Color(0xFFFFD77D), width: 1.5)),
+                child: const Text('الخدمات الرئيسية', textAlign: TextAlign.center,
+                  style: TextStyle(fontSize: 21, fontWeight: FontWeight.w900, color: Color(0xFFFFD77D))),
+              ),
               const SizedBox(height: 12),
               GridView.count(
                 crossAxisCount: 3,
@@ -141,12 +147,12 @@ class _HomeScreenState extends State<HomeScreen> {
                 mainAxisSpacing: 10,
                 childAspectRatio: .88,
                 children: [
-                  _QuickActionCard(title: 'الزبائن', subtitle: 'إدارة الزبائن والديون', icon: Icons.groups_rounded, colors: const [Color(0xFF17664E), Color(0xFF0A4938)], onTap: () => _open(const CustomersScreen())),
-                  _QuickActionCard(title: 'نقطة البيع', subtitle: 'بيع سريع وسهل', icon: Icons.point_of_sale_rounded, colors: const [Color(0xFF21805A), Color(0xFF0A513B)], onTap: () => _open(const SalesScreen())),
-                  _QuickActionCard(title: 'المخزون', subtitle: 'إدارة المنتجات', icon: Icons.inventory_2_rounded, colors: const [Color(0xFFC99A3B), Color(0xFF8F6825)], onTap: () => _open(const InventoryScreen())),
-                  _QuickActionCard(title: 'التقارير', subtitle: 'تقارير مفصلة', icon: Icons.query_stats_rounded, colors: const [Color(0xFF287A68), Color(0xFF145646)], onTap: () => _open(const ReportsScreen())),
-                  _QuickActionCard(title: 'المصاريف', subtitle: 'إدارة المصاريف', icon: Icons.account_balance_wallet_rounded, colors: const [Color(0xFF9C7935), Color(0xFF6D5125)], onTap: () => _open(const ExpensesScreen())),
-                  _QuickActionCard(title: 'الموردون', subtitle: 'إدارة الموردين', icon: Icons.handshake_rounded, colors: const [Color(0xFF347A4D), Color(0xFF174B36)], onTap: () => _open(const SuppliersScreen())),
+                  _QuickActionCard(title: 'الزبائن', subtitle: 'إدارة الزبائن والديون', icon: Icons.groups_rounded, colors: const [Color(0xFF087044), Color(0xFF003D29)], onTap: () => _open(const CustomersScreen())),
+                  _QuickActionCard(title: 'نقطة البيع', subtitle: 'بيع سريع وسهل', icon: Icons.point_of_sale_rounded, colors: const [Color(0xFF087044), Color(0xFF003D29)], onTap: () => _open(const SalesScreen())),
+                  _QuickActionCard(title: 'المخزون', subtitle: 'إدارة المنتجات', icon: Icons.inventory_2_rounded, colors: const [Color(0xFF087044), Color(0xFF003D29)], onTap: () => _open(const InventoryScreen())),
+                  _QuickActionCard(title: 'التقارير', subtitle: 'تقارير مفصلة', icon: Icons.query_stats_rounded, colors: const [Color(0xFF087044), Color(0xFF003D29)], onTap: () => _open(const ReportsScreen())),
+                  _QuickActionCard(title: 'المصاريف', subtitle: 'إدارة المصاريف', icon: Icons.account_balance_wallet_rounded, colors: const [Color(0xFF087044), Color(0xFF003D29)], onTap: () => _open(const ExpensesScreen())),
+                  _QuickActionCard(title: 'الموردون', subtitle: 'إدارة الموردين', icon: Icons.handshake_rounded, colors: const [Color(0xFF087044), Color(0xFF003D29)], onTap: () => _open(const SuppliersScreen())),
                 ],
               ),
               const SizedBox(height: 14),
@@ -179,13 +185,13 @@ class _QuickActionCard extends StatelessWidget {
         decoration: BoxDecoration(
           gradient: LinearGradient(colors: colors, begin: Alignment.topRight, end: Alignment.bottomLeft),
           borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: const Color(0xFFFFD77D), width: 1.25),
+          border: Border.all(color: const Color(0xFFFFD77D), width: 2),
         ),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 11),
           child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
             Container(
-              width: 54, height: 54,
+              width: 64, height: 64,
               decoration: BoxDecoration(
                 color: const Color(0xFFFFD77D).withOpacity(.18),
                 shape: BoxShape.circle,
@@ -194,9 +200,9 @@ class _QuickActionCard extends StatelessWidget {
               child: Icon(icon, color: const Color(0xFFFFD77D), size: 29),
             ),
             const SizedBox(height: 9),
-            Text(title, maxLines: 1, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 14)),
+            Text(title, maxLines: 1, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 17)),
             const SizedBox(height: 4),
-            Text(subtitle, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Color(0xFFE7D9B9), fontSize: 9.5)),
+            Text(subtitle, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Color(0xFFE7D9B9), fontSize: 0)),
           ]),
         ),
       ),
@@ -213,16 +219,16 @@ class _StatCard extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 14),
     decoration: BoxDecoration(
-      color: const Color(0xFFFDFBF5),
+      gradient: const LinearGradient(colors: [Color(0xFF087044), Color(0xFF003D29)], begin: Alignment.topLeft, end: Alignment.bottomRight),
       borderRadius: BorderRadius.circular(18),
-      border: Border.all(color: const Color(0xFFD9B96D), width: 1.1),
+      border: Border.all(color: const Color(0xFFFFD77D), width: 1.8),
       boxShadow: [BoxShadow(color: const Color(0xFF002D20).withOpacity(.18), blurRadius: 10, offset: const Offset(0, 4))],
     ),
     child: Column(children: [
       Container(
         width: 42, height: 42,
-        decoration: BoxDecoration(color: color.withOpacity(.12), shape: BoxShape.circle),
-        child: Icon(icon, color: color, size: 24),
+        decoration: BoxDecoration(color: const Color(0xFFFFD77D).withOpacity(.16), shape: BoxShape.circle),
+        child: Icon(icon, color: const Color(0xFFFFD77D), size: 28),
       ),
       const SizedBox(height: 9),
       Text(title, textAlign: TextAlign.center, maxLines: 1, overflow: TextOverflow.ellipsis,
@@ -240,7 +246,7 @@ class _RecentSalesCard extends StatelessWidget {
   final VoidCallback onViewAll;
   @override
   Widget build(BuildContext context) => Container(
-    decoration: BoxDecoration(color: Colors.white.withOpacity(.97), borderRadius: BorderRadius.circular(20)),
+    decoration: BoxDecoration(color: const Color(0xFFFCFBF5).withOpacity(.98), borderRadius: BorderRadius.circular(22), border: Border.all(color: const Color(0xFFFFD77D), width: 1.4)),
     child: Column(children: [
       Padding(
         padding: const EdgeInsets.fromLTRB(14, 8, 14, 3),

@@ -7,6 +7,7 @@ import 'package:flutter_pdf_export/flutter_pdf_export.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'app_brand.dart';
 import 'screens/home_screen.dart';
+import 'screens/splash_screen.dart';
 import 'security/pin_gate.dart';
 
 void main() {
@@ -54,10 +55,10 @@ class DaftarAlmahalApp extends StatelessWidget {
           ),
         ),
       ),
-      home: const PinGate(child: Directionality(
+      home: const SplashScreen(child: PinGate(child: Directionality(
         textDirection: TextDirection.rtl,
         child: HomeScreen(),
-      )),
+      ))),
     );
   }
 }
