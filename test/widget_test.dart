@@ -26,8 +26,18 @@ void main() {
     await tester.pump(const Duration(seconds: 2));
     await tester.pump();
     expect(find.text(AppBrand.nameArabic), findsOneWidget);
-    // The redesigned dashboard uses the tagline-free branded header.
+    // Dashboard sections are below the hero and built lazily as the user scrolls.
+    await tester.scrollUntilVisible(
+      find.text('الخدمات الرئيسية'),
+      250,
+      scrollable: find.byType(Scrollable).last,
+    );
     expect(find.text('الخدمات الرئيسية'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('المخزون'),
+      250,
+      scrollable: find.byType(Scrollable).last,
+    );
     expect(find.text('المخزون'), findsOneWidget);
   });
 
