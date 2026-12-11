@@ -52,9 +52,14 @@ jobs:
 
           for item in temp.iterdir():
               dest = Path(item.name)
+              # Keep repository automation/configuration from the branch.
+              # The archive's .github files are intentionally not imported:
+              # GitHub App tokens cannot update workflow files without
+              # the separate workflows permission.
+              if dest.name in {".git", ".github"}:
+                  print(f"Preserving existing repository directory: {dest}")
+                  continue
               if dest.is_dir():
-                  if dest.name == ".git":
-                      continue
                   shutil.copytree(item, dest, dirs_exist_ok=True)
               else:
                   shutil.copy2(item, dest)
