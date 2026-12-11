@@ -21,6 +21,27 @@ jobs:
           cache: true
       - name: Generate Android platform
         run: flutter create --platforms=android --org com.dzrazki --project-name daftar_almahal .
+      - name: Enable internet for release PDF fonts
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          manifest = Path("android/app/src/main/AndroidManifest.xml")
+          source = manifest.read_text(encoding="utf-8")
+          permission = 'android.permission.INTERNET'
+          if permission not in source:
+              updated, count = re.subn(
+                  r'(<manifest\\b[^>]*>)',
+                  r'\\1\\n    <uses-permission android:name="android.permission.INTERNET"/>',
+                  source,
+                  count=1,
+              )
+              if count != 1:
+                  raise SystemExit("Could not safely add INTERNET permission to AndroidManifest.xml")
+              manifest.write_text(updated, encoding="utf-8")
+          print("INTERNET permission is present in the release manifest.")
+          PY
       - name: Set Android compile SDK
         run: |
           if [ -f android/app/build.gradle.kts ]; then
