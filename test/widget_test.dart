@@ -27,6 +27,7 @@ void main() {
     await tester.pump();
     expect(find.text(AppBrand.nameArabic), findsOneWidget);
     // Dashboard sections are below the hero and built lazily as the user scrolls.
+    // Scroll them into the viewport before asserting that they are rendered.
     await tester.scrollUntilVisible(
       find.text('الخدمات الرئيسية'),
       250,
