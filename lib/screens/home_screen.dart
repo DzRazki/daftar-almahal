@@ -478,7 +478,7 @@ class _StatCard extends StatelessWidget {
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             SizedBox(
-              height: 32,
+              height: 25,
               child: Image.asset('assets/images/$asset.png',
                   fit: BoxFit.contain),
             ),
