@@ -10,7 +10,6 @@ import '../utils/format.dart';
 
 class ReportService {
   static PdfStyle get _pdfStyle => PdfStyle.light.copyWith(
-        accentColor: const PdfColor.fromInt(0xFF176B57),
         bodyFontSize: 11.5,
         bodyLineHeight: 1.4,
         h1FontSize: 20,
