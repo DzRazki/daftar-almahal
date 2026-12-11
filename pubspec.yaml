@@ -35,6 +35,19 @@ dev_dependencies:
 flutter:
   uses-material-design: true
   assets:
-    - assets/images/matjari_supermarket_bg.webp
-    - assets/images/home_dashboard.png
+    - assets/images/matjari_hero.webp
+    - assets/images/gold_home.png
+    - assets/images/gold_invoices.png
+    - assets/images/gold_reports.png
+    - assets/images/gold_settings.png
+    - assets/images/gold_cart.png
+    - assets/images/icon_profit.png
+    - assets/images/icon_sales.png
+    - assets/images/icon_invoices.png
+    - assets/images/icon_customers.png
+    - assets/images/icon_pos.png
+    - assets/images/icon_inventory.png
+    - assets/images/icon_suppliers.png
+    - assets/images/icon_expenses.png
+    - assets/images/icon_reports.png
     - assets/images/matjari_splash.png

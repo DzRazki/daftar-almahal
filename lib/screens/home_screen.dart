@@ -57,8 +57,9 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   Widget build(BuildContext context) {
     final screenHeight = MediaQuery.sizeOf(context).height;
-    final heroHeight = (screenHeight * .41).clamp(220.0, 350.0).toDouble();
-    final heroSpacer = (screenHeight * .215).clamp(105.0, 170.0).toDouble();
+    final width = MediaQuery.sizeOf(context).width;
+    final heroHeight = width * 522 / 941;
+    final heroSpacer = heroHeight - 12;
 
     return Scaffold(
       backgroundColor: _deepGreen,
@@ -75,18 +76,18 @@ class _HomeScreenState extends State<HomeScreen> {
             height: 72,
             child: Row(children: [
               _BottomItem(
-                icon: Icons.home_rounded,
+                asset: 'gold_home',
                 label: 'الرئيسية',
                 selected: true,
                 onTap: () {},
               ),
               _BottomItem(
-                icon: Icons.query_stats_rounded,
+                asset: 'gold_reports',
                 label: 'التقارير',
                 onTap: () => _open(const ReportsScreen()),
               ),
               _BottomItem(
-                icon: Icons.receipt_long_rounded,
+                asset: 'gold_invoices',
                 label: 'الفواتير',
                 onTap: () => _open(const SalesScreen()),
               ),
@@ -115,18 +116,17 @@ class _HomeScreenState extends State<HomeScreen> {
               IconButton(
                 tooltip: 'الإعدادات',
                 onPressed: () => _open(const SettingsScreen()),
-                icon: const Icon(Icons.settings, color: _gold, size: 32),
+                icon: Image.asset('assets/images/gold_settings.png', width: 36, height: 36),
               ),
-              const Expanded(
+              Expanded(
                 child: Directionality(
                   textDirection: TextDirection.ltr,
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Icon(Icons.shopping_cart_rounded,
-                          color: _gold, size: 48),
-                      SizedBox(width: 10),
-                      Flexible(
+                      Image.asset('assets/images/gold_cart.png', width: 56, height: 56),
+                      const SizedBox(width: 10),
+                      const Flexible(
                         child: FittedBox(
                           fit: BoxFit.scaleDown,
                           child: Text(
@@ -172,7 +172,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 right: 0,
                 height: heroHeight,
                 child: Image.asset(
-                  'assets/images/matjari_supermarket_bg.webp',
+                  'assets/images/matjari_hero.webp',
                   fit: BoxFit.cover,
                   alignment: Alignment.center,
                   filterQuality: FilterQuality.high,
@@ -215,16 +215,18 @@ class _HomeScreenState extends State<HomeScreen> {
                           Expanded(
                             child: _StatCard(
                               title: 'الأرباح الصافية',
-                              value: formatMoney(_profit),
-                              icon: Icons.trending_up_rounded,
+                              value: formatDashMoney(_profit),
+                              unit: 'د.ج',
+                              asset: 'icon_profit',
                             ),
                           ),
                           const SizedBox(width: 7),
                           Expanded(
                             child: _StatCard(
                               title: 'إجمالي المبيعات',
-                              value: formatMoney(_sales),
-                              icon: Icons.monetization_on_rounded,
+                              value: formatDashMoney(_sales),
+                              unit: 'د.ج',
+                              asset: 'icon_sales',
                             ),
                           ),
                           const SizedBox(width: 7),
@@ -232,7 +234,7 @@ class _HomeScreenState extends State<HomeScreen> {
                             child: _StatCard(
                               title: 'عدد الفواتير',
                               value: '$_invoiceCount',
-                              icon: Icons.receipt_long_rounded,
+                              asset: 'icon_invoices',
                             ),
                           ),
                         ],
@@ -301,32 +303,32 @@ class _HomeScreenState extends State<HomeScreen> {
                       children: [
                         _QuickActionCard(
                           title: 'الزبائن',
-                          icon: Icons.groups_rounded,
+                          asset: 'icon_customers',
                           onTap: () => _open(const CustomersScreen()),
                         ),
                         _QuickActionCard(
                           title: 'نقطة البيع',
-                          icon: Icons.point_of_sale_rounded,
+                          asset: 'icon_pos',
                           onTap: () => _open(const SalesScreen()),
                         ),
                         _QuickActionCard(
                           title: 'المخزون',
-                          icon: Icons.inventory_2_rounded,
+                          asset: 'icon_inventory',
                           onTap: () => _open(const InventoryScreen()),
                         ),
                         _QuickActionCard(
                           title: 'الموردون',
-                          icon: Icons.local_shipping_rounded,
+                          asset: 'icon_suppliers',
                           onTap: () => _open(const SuppliersScreen()),
                         ),
                         _QuickActionCard(
                           title: 'المصاريف',
-                          icon: Icons.account_balance_wallet_rounded,
+                          asset: 'icon_expenses',
                           onTap: () => _open(const ExpensesScreen()),
                         ),
                         _QuickActionCard(
                           title: 'التقارير',
-                          icon: Icons.query_stats_rounded,
+                          asset: 'icon_reports',
                           onTap: () => _open(const ReportsScreen()),
                         ),
                       ],
@@ -366,11 +368,11 @@ class _GoldRule extends StatelessWidget {
 class _QuickActionCard extends StatelessWidget {
   const _QuickActionCard({
     required this.title,
-    required this.icon,
+    required this.asset,
     required this.onTap,
   });
   final String title;
-  final IconData icon;
+  final String asset;
   final VoidCallback onTap;
 
   @override
@@ -404,7 +406,11 @@ class _QuickActionCard extends StatelessWidget {
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Icon(icon, color: _gold, size: 47),
+                  SizedBox(
+                    height: 62,
+                    child: Image.asset('assets/images/$asset.png',
+                        fit: BoxFit.contain),
+                  ),
                   const SizedBox(height: 10),
                   FittedBox(
                     fit: BoxFit.scaleDown,
@@ -430,10 +436,12 @@ class _StatCard extends StatelessWidget {
   const _StatCard({
     required this.title,
     required this.value,
-    required this.icon,
+    required this.asset,
+    this.unit,
   });
   final String title, value;
-  final IconData icon;
+  final String asset;
+  final String? unit;
 
   @override
   Widget build(BuildContext context) => Container(
@@ -457,7 +465,11 @@ class _StatCard extends StatelessWidget {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(icon, color: _gold, size: 35),
+            SizedBox(
+              height: 38,
+              child: Image.asset('assets/images/$asset.png',
+                  fit: BoxFit.contain),
+            ),
             const SizedBox(height: 7),
             Text(
               title,
@@ -473,13 +485,24 @@ class _StatCard extends StatelessWidget {
             const SizedBox(height: 4),
             FittedBox(
               fit: BoxFit.scaleDown,
-              child: Text(
-                value,
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontWeight: FontWeight.w900,
-                  fontSize: 18,
-                ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                textDirection: TextDirection.ltr,
+                crossAxisAlignment: CrossAxisAlignment.baseline,
+                textBaseline: TextBaseline.alphabetic,
+                children: [
+                  if (unit != null)
+                    Text('$unit ',
+                        style: const TextStyle(
+                            color: _cream,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700)),
+                  Text(value,
+                      style: const TextStyle(
+                          color: Colors.white,
+                          fontWeight: FontWeight.w900,
+                          fontSize: 22)),
+                ],
               ),
             ),
           ],
@@ -564,12 +587,14 @@ class _RecentSalesCard extends StatelessWidget {
 
 class _BottomItem extends StatelessWidget {
   const _BottomItem({
-    required this.icon,
+    this.icon,
+    this.asset,
     required this.label,
     required this.onTap,
     this.selected = false,
   });
-  final IconData icon;
+  final IconData? icon;
+  final String? asset;
   final String label;
   final VoidCallback onTap;
   final bool selected;
@@ -581,11 +606,18 @@ class _BottomItem extends StatelessWidget {
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(
-                icon,
-                color: selected ? _gold : Colors.white70,
-                size: 25,
-              ),
+              if (asset != null)
+                Opacity(
+                  opacity: selected ? 1 : .75,
+                  child: Image.asset('assets/images/$asset.png',
+                      width: 30, height: 30),
+                )
+              else
+                Icon(
+                  icon,
+                  color: selected ? _gold : Colors.white70,
+                  size: 28,
+                ),
               const SizedBox(height: 4),
               Text(
                 label,
