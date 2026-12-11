@@ -56,7 +56,6 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final screenHeight = MediaQuery.sizeOf(context).height;
     final width = MediaQuery.sizeOf(context).width;
     final heroHeight = width * 522 / 941;
     final heroSpacer = heroHeight - 12;
