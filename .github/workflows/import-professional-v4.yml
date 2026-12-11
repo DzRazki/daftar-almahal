@@ -1,0 +1,75 @@
+name: Import professional v4 archive
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout import branch
+        uses: actions/checkout@v4
+        with:
+          ref: import/professional-v4
+          fetch-depth: 0
+
+      - name: Extract project archive into repository root
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          from zipfile import ZipFile
+          import shutil
+
+          archives = sorted(Path(".").glob("daftar-almahal-professional-v4*.zip"))
+          if not archives:
+              raise SystemExit("Upload daftar-almahal-professional-v4.zip to this branch first.")
+
+          archive = archives[0]
+          temp = Path("/tmp/professional-v4")
+          temp.mkdir(parents=True, exist_ok=True)
+
+          with ZipFile(archive) as z:
+              names = [n for n in z.namelist() if n and not n.endswith("/")]
+              if not names:
+                  raise SystemExit("The ZIP archive is empty.")
+              roots = {n.split("/", 1)[0] for n in names if "/" in n}
+              common_root = next(iter(roots)) if len(roots) == 1 and all("/" in n for n in names) else None
+              for name in names:
+                  parts = Path(name).parts
+                  if Path(name).is_absolute() or ".." in parts:
+                      raise SystemExit(f"Unsafe archive path: {name}")
+                  rel = Path(*parts[1:]) if common_root else Path(name)
+                  if not rel.parts:
+                      continue
+                  target = temp / rel
+                  target.parent.mkdir(parents=True, exist_ok=True)
+                  with z.open(name) as src, target.open("wb") as dst:
+                      shutil.copyfileobj(src, dst)
+
+          for item in temp.iterdir():
+              dest = Path(item.name)
+              if dest.is_dir():
+                  if dest.name == ".git":
+                      continue
+                  shutil.copytree(item, dest, dirs_exist_ok=True)
+              else:
+                  shutil.copy2(item, dest)
+
+          archive.unlink()
+          PY
+
+      - name: Commit imported project
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "No changes to commit."
+          else
+            git commit -m "Import professional v4 project archive"
+            git push origin HEAD:import/professional-v4
+          fi
