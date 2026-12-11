@@ -2,7 +2,7 @@ name: Build Android APK
 
 on:
   push:
-    branches: [main, professional-v1]
+    branches: [main, professional-v1, import/professional-v4]
   workflow_dispatch:
 
 permissions:
