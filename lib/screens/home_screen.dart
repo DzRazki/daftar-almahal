@@ -56,10 +56,6 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final width = MediaQuery.sizeOf(context).width;
-    final heroHeight = width * 522 / 941;
-    final heroSpacer = heroHeight - 12;
-
     return Scaffold(
       backgroundColor: _deepGreen,
       bottomNavigationBar: Container(
@@ -153,7 +149,15 @@ class _HomeScreenState extends State<HomeScreen> {
             ]),
           ),
           Expanded(
-            child: Stack(children: [
+            child: LayoutBuilder(builder: (context, box) {
+              // Scale all home blocks so the six service cards fit one screen
+              // (proportions follow the approved reference design).
+              final s = (box.maxHeight / 1355).clamp(.46, .62).toDouble();
+              final heroHeight = 560 * s;
+              final heroSpacer = 527 * s;
+              final cardW = (box.maxWidth - 24 - 18) / 3;
+              final cardH = 204 * s;
+              return Stack(children: [
               const Positioned.fill(
                 child: DecoratedBox(
                   decoration: BoxDecoration(
@@ -207,7 +211,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   children: [
                     SizedBox(height: heroSpacer),
                     SizedBox(
-                      height: 132,
+                      height: 208 * s,
                       child: Row(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
@@ -260,12 +264,12 @@ class _HomeScreenState extends State<HomeScreen> {
                         ),
                       ),
                     ],
-                    const SizedBox(height: 20),
+                    SizedBox(height: 35 * s),
                     Row(children: [
                       const Expanded(child: _GoldRule()),
                       Container(
                         padding: const EdgeInsets.symmetric(
-                            horizontal: 22, vertical: 9),
+                            horizontal: 22, vertical: 6),
                         decoration: BoxDecoration(
                           gradient: const LinearGradient(
                             colors: [Color(0xFF07583C), _green],
@@ -284,50 +288,56 @@ class _HomeScreenState extends State<HomeScreen> {
                           'الخدمات الرئيسية',
                           style: TextStyle(
                             color: _gold,
-                            fontSize: 21,
+                            fontSize: 19,
                             fontWeight: FontWeight.w900,
                           ),
                         ),
                       ),
                       const Expanded(child: _GoldRule()),
                     ]),
-                    const SizedBox(height: 14),
+                    SizedBox(height: 23 * s),
                     GridView.count(
                       crossAxisCount: 3,
                       shrinkWrap: true,
                       physics: const NeverScrollableScrollPhysics(),
                       crossAxisSpacing: 9,
-                      mainAxisSpacing: 10,
-                      childAspectRatio: .92,
+                      mainAxisSpacing: 30 * s,
+                      childAspectRatio: cardW / cardH,
                       children: [
                         _QuickActionCard(
                           title: 'الزبائن',
                           asset: 'icon_customers',
+                          iconHeight: 100 * s,
                           onTap: () => _open(const CustomersScreen()),
                         ),
                         _QuickActionCard(
                           title: 'نقطة البيع',
                           asset: 'icon_pos',
+                          iconHeight: 100 * s,
                           onTap: () => _open(const SalesScreen()),
                         ),
                         _QuickActionCard(
                           title: 'المخزون',
                           asset: 'icon_inventory',
+                          iconHeight: 100 * s,
                           onTap: () => _open(const InventoryScreen()),
                         ),
                         _QuickActionCard(
                           title: 'الموردون',
                           asset: 'icon_suppliers',
+                          iconHeight: 100 * s,
                           onTap: () => _open(const SuppliersScreen()),
                         ),
                         _QuickActionCard(
                           title: 'المصاريف',
                           asset: 'icon_expenses',
+                          iconHeight: 100 * s,
                           onTap: () => _open(const ExpensesScreen()),
                         ),
                         _QuickActionCard(
                           title: 'التقارير',
                           asset: 'icon_reports',
+                          iconHeight: 100 * s,
                           onTap: () => _open(const ReportsScreen()),
                         ),
                       ],
@@ -340,7 +350,8 @@ class _HomeScreenState extends State<HomeScreen> {
                   ],
                 ),
               ),
-            ]),
+              ]);
+            }),
           ),
         ]),
       ),
@@ -369,10 +380,12 @@ class _QuickActionCard extends StatelessWidget {
     required this.title,
     required this.asset,
     required this.onTap,
+    this.iconHeight = 62,
   });
   final String title;
   final String asset;
   final VoidCallback onTap;
+  final double iconHeight;
 
   @override
   Widget build(BuildContext context) => Material(
@@ -401,16 +414,16 @@ class _QuickActionCard extends StatelessWidget {
               ],
             ),
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 8),
+              padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 6),
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   SizedBox(
-                    height: 62,
+                    height: iconHeight,
                     child: Image.asset('assets/images/$asset.png',
                         fit: BoxFit.contain),
                   ),
-                  const SizedBox(height: 10),
+                  const SizedBox(height: 6),
                   FittedBox(
                     fit: BoxFit.scaleDown,
                     child: Text(
@@ -444,7 +457,7 @@ class _StatCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 9),
+        padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 6),
         decoration: BoxDecoration(
           gradient: const LinearGradient(
             colors: [Color(0xFF087044), Color(0xFF003D29)],
@@ -465,11 +478,11 @@ class _StatCard extends StatelessWidget {
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             SizedBox(
-              height: 38,
+              height: 32,
               child: Image.asset('assets/images/$asset.png',
                   fit: BoxFit.contain),
             ),
-            const SizedBox(height: 7),
+            const SizedBox(height: 4),
             Text(
               title,
               textAlign: TextAlign.center,
@@ -481,7 +494,7 @@ class _StatCard extends StatelessWidget {
                 fontWeight: FontWeight.w800,
               ),
             ),
-            const SizedBox(height: 4),
+            const SizedBox(height: 2),
             FittedBox(
               fit: BoxFit.scaleDown,
               child: Row(
