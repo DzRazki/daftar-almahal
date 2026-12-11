@@ -1,0 +1,83 @@
+name: Build Android APK
+
+on:
+  push:
+    branches: [main, professional-v1]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - name: Generate Android platform
+        run: flutter create --platforms=android --org com.dzrazki --project-name daftar_almahal .
+      - name: Enable internet for release PDF fonts
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          manifest = Path("android/app/src/main/AndroidManifest.xml")
+          source = manifest.read_text(encoding="utf-8")
+          permission = 'android.permission.INTERNET'
+          if permission not in source:
+              start = source.find("<manifest")
+              end = source.find(">", start)
+              if start < 0 or end < 0:
+                  raise SystemExit("Could not locate the manifest root element")
+              updated = (
+                  source[:end + 1]
+                  + '\n    <uses-permission android:name="android.permission.INTERNET"/>'
+                  + source[end + 1:]
+              )
+              manifest.write_text(updated, encoding="utf-8")
+          print("INTERNET permission is present in the release manifest.")
+          PY
+      - name: Set Android compile SDK
+        run: |
+          if [ -f android/app/build.gradle.kts ]; then
+            sed -i 's/compileSdk = flutter.compileSdkVersion/compileSdk = 36/' android/app/build.gradle.kts
+          elif [ -f android/app/build.gradle ]; then
+            sed -i 's/compileSdkVersion flutter.compileSdkVersion/compileSdkVersion 36/' android/app/build.gradle
+          else
+            echo 'Android app Gradle file not found' >&2
+            exit 1
+          fi
+      - name: Install dependencies
+        run: flutter pub get
+      - name: Analyze
+        run: flutter analyze
+      - name: Run tests
+        run: flutter test
+      - name: Preinstall Android NDK with retry
+        run: |
+          NDK_VERSION="28.2.13676358"
+          SDKMANAGER="$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
+          for attempt in 1 2 3; do
+            rm -rf "$ANDROID_SDK_ROOT/ndk/$NDK_VERSION"
+            if yes | "$SDKMANAGER" --install "ndk;$NDK_VERSION"; then
+              break
+            fi
+            if [ "$attempt" -eq 3 ]; then
+              echo "NDK installation failed after 3 attempts" >&2
+              exit 1
+            fi
+            sleep 15
+          done
+      - name: Build release APK
+        run: flutter build apk --release
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: daftar-almahal-release
+          path: build/app/outputs/flutter-apk/app-release.apk
+          if-no-files-found: error
