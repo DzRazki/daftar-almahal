@@ -114,7 +114,7 @@ class InvoiceHtmlPdfService {
     final total = (sale['total'] as num).toDouble();
     final paid = (sale['paid'] as num).toDouble();
     final created = DateTime.tryParse(sale['created_at']?.toString() ?? '') ?? DateTime.now();
-    final store = await _store(invoice['store_profile_json']);
+    final store = await _store(sale['store_profile_json']);
     final data = <String, Object?>{
       'store': store,
       'invoice': {
@@ -161,7 +161,7 @@ class InvoiceHtmlPdfService {
       'partial' => 'دفع جزئي',
       _ => 'غير مخلصة',
     };
-    final store = await _store();
+    final store = await _store(invoice['store_profile_json']);
     final data = <String, Object?>{
       'store': store,
       'invoice': {
