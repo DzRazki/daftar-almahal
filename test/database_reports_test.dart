@@ -135,6 +135,7 @@ void main() {
     await raw.delete('purchase_items');
     await raw.delete('purchase_invoices');
     await raw.delete('stock_movements');
+    await raw.delete('expenses');
     await raw.delete('products');
     await raw.delete('supplier_entries');
     await raw.delete('suppliers');
