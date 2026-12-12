@@ -250,4 +250,144 @@ class ReportService {
       fontSamples: fontSamples,
     );
   }
+
+  static String _supplierReturnReason(String reason) => switch (reason) {
+        'damaged' => 'تالف',
+        'expired' => 'منتهي الصلاحية',
+        'order_error' => 'خطأ في الطلب',
+        _ => 'سبب آخر',
+      };
+
+  static String _documentDate(Object? value) {
+    final date = DateTime.tryParse(value?.toString() ?? '');
+    return date == null ? 'غير محدد' : DateFormat('yyyy/MM/dd - HH:mm').format(date);
+  }
+
+  static Future<File> createPurchaseInvoicePdf(int invoiceId) async {
+    final invoice = await AppDatabase.instance.getPurchaseInvoiceDetails(invoiceId);
+    if (invoice == null) throw StateError('فاتورة الشراء غير موجودة');
+    final items = invoice['items'] as List<Map<String, Object?>>;
+    final payments = invoice['payments'] as List<Map<String, Object?>>;
+    final settlements = invoice['settlements'] as List<Map<String, Object?>>;
+    final total = (invoice['total'] as num).toDouble();
+    final paid = (invoice['paid'] as num).toDouble();
+    final remaining = (invoice['remaining'] as num).toDouble();
+    final number = (invoice['invoice_number']?.toString().trim().isNotEmpty ?? false)
+        ? invoice['invoice_number'].toString()
+        : invoiceId.toString();
+    final supplier = invoice['supplier_name']?.toString() ?? 'المورد';
+    final sections = <PdfSection>[
+      PdfSection.h1('فاتورة شراء - دفتر المحل'),
+      PdfSection.h2('رقم الفاتورة: $number'),
+      PdfSection.paragraph('**المورد:** $supplier'),
+      PdfSection.paragraph('**التاريخ:** ${_documentDate(invoice['created_at'])}'),
+      PdfSection.paragraph('**حالة الدفع:** ${invoice['status'] == 'paid' ? 'مخلصة' : invoice['status'] == 'partial' ? 'دفع جزئي' : 'غير مخلصة'}'),
+      PdfSection.divider(),
+      PdfSection.h2('الأصناف المطلوبة'),
+    ];
+    final samples = <String>[supplier];
+    if (items.isEmpty) {
+      sections.add(PdfSection.paragraph('لا توجد أصناف مسجلة في هذه الفاتورة.'));
+    }
+    for (final item in items) {
+      final name = item['product_name']?.toString() ?? 'صنف';
+      final quantity = (item['quantity'] as num).toDouble();
+      final cost = (item['unit_cost'] as num).toDouble();
+      final expiry = item['expiry_date']?.toString();
+      samples.add(name);
+      sections.add(PdfSection.bullet(
+        '**$name** — الكمية: $quantity × ${formatMoney(cost)} = ${formatMoney(quantity * cost)}'
+        '${expiry == null || expiry.isEmpty ? '' : ' • الصلاحية: $expiry'}',
+      ));
+    }
+    sections
+      ..add(PdfSection.divider())
+      ..add(PdfSection.h2('ملخص الفاتورة'));
+    _metric(sections, 'إجمالي الفاتورة', formatMoney(total));
+    _metric(sections, 'المدفوع نقداً', formatMoney(paid));
+    _metric(sections, 'الخصومات الناتجة عن المرتجعات', formatMoney((invoice['settled_by_returns'] as num).toDouble()));
+    _metric(sections, 'المتبقي', formatMoney(remaining));
+    sections.add(PdfSection.h2('سجل التسديد'));
+    if (payments.isEmpty) {
+      sections.add(PdfSection.paragraph('لم يتم تسجيل أي دفعات لهذه الفاتورة.'));
+    } else {
+      for (final payment in payments) {
+        sections.add(PdfSection.bullet(
+          '${formatMoney((payment['amount'] as num).toDouble())} • ${_documentDate(payment['paid_at'])}'
+          '${(payment['note']?.toString().isNotEmpty ?? false) ? ' • ${payment['note']}' : ''}',
+        ));
+      }
+    }
+    if (settlements.isNotEmpty) {
+      sections.add(PdfSection.h2('تسويات المرتجعات المرتبطة'));
+      for (final settlement in settlements) {
+        final target = settlement['target_invoice_number']?.toString();
+        sections.add(PdfSection.bullet(
+          '${formatMoney((settlement['amount'] as num).toDouble())} • فاتورة ${target == null || target.isEmpty ? settlement['invoice_id'] : target}',
+        ));
+      }
+    }
+    return _generate(
+      title: 'فاتورة شراء رقم $number',
+      sections: sections,
+      fontSamples: samples,
+    );
+  }
+
+  static Future<File> createSupplierReturnPdf(int returnId) async {
+    final result = await AppDatabase.instance.getSupplierReturnDetails(returnId);
+    if (result == null) throw StateError('المرتجع غير موجود');
+    final items = result['items'] as List<Map<String, Object?>>;
+    final settlements = result['settlements'] as List<Map<String, Object?>>;
+    final refund = result['cash_refund'] as Map<String, Object?>?;
+    final amount = (result['amount'] as num).toDouble();
+    final supplier = result['supplier_name']?.toString() ?? 'المورد';
+    final sourceNumber = result['source_invoice_number']?.toString();
+    final reason = _supplierReturnReason(result['reason']?.toString() ?? '');
+    final sections = <PdfSection>[
+      PdfSection.h1('إشعار مرتجع إلى المورد'),
+      PdfSection.h2('رقم المرتجع: $returnId'),
+      PdfSection.paragraph('**المورد:** $supplier'),
+      PdfSection.paragraph('**فاتورة الشراء الأصلية:** ${sourceNumber == null || sourceNumber.isEmpty ? result['invoice_id'] : sourceNumber}'),
+      PdfSection.paragraph('**تاريخ المرتجع:** ${_documentDate(result['created_at'])}'),
+      PdfSection.paragraph('**سبب الإرجاع:** $reason'),
+      if ((result['note']?.toString().isNotEmpty ?? false))
+        PdfSection.paragraph('**ملاحظات:** ${result['note']}'),
+      PdfSection.divider(),
+      PdfSection.h2('الأصناف المرتجعة'),
+    ];
+    final samples = <String>[supplier, reason];
+    for (final item in items) {
+      final name = item['product_name']?.toString() ?? 'صنف';
+      final quantity = (item['quantity'] as num).toDouble();
+      final cost = (item['unit_cost'] as num).toDouble();
+      final expiry = item['expiry_date']?.toString();
+      samples.add(name);
+      sections.add(PdfSection.bullet(
+        '**$name** — الكمية: $quantity × ${formatMoney(cost)} = ${formatMoney(quantity * cost)}'
+        '${expiry == null || expiry.isEmpty ? '' : ' • صلاحية الدفعة: $expiry'}',
+      ));
+    }
+    sections
+      ..add(PdfSection.divider())
+      ..add(PdfSection.h2('تسوية قيمة المرتجع'));
+    _metric(sections, 'قيمة المرتجع', formatMoney(amount));
+    final refundAmount = refund == null ? 0.0 : (refund['amount'] as num).toDouble();
+    _metric(sections, 'المبلغ المسترد نقداً', formatMoney(refundAmount));
+    if (settlements.isNotEmpty) {
+      for (final settlement in settlements) {
+        final target = settlement['target_invoice_number']?.toString();
+        sections.add(PdfSection.bullet(
+          'خصم ${formatMoney((settlement['amount'] as num).toDouble())} من فاتورة ${target == null || target.isEmpty ? settlement['invoice_id'] : target}',
+        ));
+      }
+    }
+    _metric(sections, 'حالة التسوية', result['settled'] == 1 ? 'مكتملة' : 'جزئية / غير مكتملة');
+    return _generate(
+      title: 'مرتجع المورد رقم $returnId',
+      sections: sections,
+      fontSamples: samples,
+    );
+  }
+
 }
