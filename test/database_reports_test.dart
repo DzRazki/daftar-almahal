@@ -319,6 +319,24 @@ void main() {
     );
     final batches = await raw.query('stock_batches', where: 'supplier_id=?', whereArgs: [supplierId], orderBy: 'expiry_date');
     expect(batches, hasLength(2));
+    await expectLater(
+      db.adjustStock(productId, 'out', 1, 'اختبار منع إخراج دفعات الشراء'),
+      throwsStateError,
+    );
+    await expectLater(
+      db.saveProduct({
+        'id': productId,
+        'name': 'منتج بصلاحية',
+        'category': 'غذائي',
+        'barcode': '',
+        'buy_price': 16.0,
+        'sell_price': 50.0,
+        'quantity': 4.0,
+        'min_quantity': 0.0,
+      }),
+      throwsStateError,
+    );
+    expect((await db.getProducts()).firstWhere((p) => p['id'] == productId)['quantity'], 5);
     final saleId = await db.createSale(productId: productId, quantity: 3, unitPrice: 50, paid: 150);
     final after = await raw.query('stock_batches', where: 'supplier_id=?', whereArgs: [supplierId], orderBy: 'expiry_date');
     expect((after[0]['remaining_quantity'] as num).toDouble(), 0);
