@@ -597,6 +597,7 @@ void main() {
     expect(customers.single.name, 'عميل النسخة');
     expect(customers.single.balance, 450);
     expect(await db.getEntries(customerId), hasLength(1));
+    expect(await raw.query('supplier_return_cash_refunds'), hasLength(1));
 
     final legacyBackup = Map<String, dynamic>.from(backup)
       ..['version'] = 7
