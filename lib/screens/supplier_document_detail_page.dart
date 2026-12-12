@@ -43,6 +43,28 @@ class _SupplierDocumentDetailPageState
         _ => 'غير مخلصة',
       };
 
+  Future<void> _editInvoiceNumber(String currentNumber) async {
+    final controller = TextEditingController(text: currentNumber);
+    final saved = await showDialog<bool>(context: context, builder: (dialogContext) => AlertDialog(
+      title: const Text('تعديل رقم الفاتورة'),
+      content: TextField(controller: controller, autofocus: true,
+        decoration: const InputDecoration(labelText: 'رقم الفاتورة', border: OutlineInputBorder())),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('إلغاء')),
+        FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('حفظ')),
+      ],
+    ));
+    if (saved == true) {
+      try {
+        await AppDatabase.instance.updatePurchaseInvoiceNumber(invoiceId: widget.documentId, invoiceNumber: controller.text);
+        if (mounted) setState(() {});
+      } catch (error) {
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.toString().replaceFirst('Exception: ', ''))));
+      }
+    }
+    controller.dispose();
+  }
+
   Future<void> _pdf({required bool preview}) async {
     if (_pdfBusy) return;
     setState(() => _pdfBusy = true);
@@ -92,6 +114,16 @@ class _SupplierDocumentDetailPageState
         appBar: AppBar(
           title: Text(widget.isReturn ? 'تفاصيل المرتجع' : 'تفاصيل فاتورة الشراء'),
           actions: [
+            if (!widget.isReturn)
+              IconButton(
+                tooltip: 'تعديل رقم الفاتورة',
+                onPressed: () async {
+                  final current = await _load();
+                  if (!mounted || current == null) return;
+                  await _editInvoiceNumber(current['invoice_number']?.toString() ?? '');
+                },
+                icon: const Icon(Icons.edit_note),
+              ),
             IconButton(
               tooltip: 'مشاركة PDF',
               onPressed: _pdfBusy ? null : () => _pdf(preview: false),
