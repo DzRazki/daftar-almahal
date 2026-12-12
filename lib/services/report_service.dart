@@ -4,6 +4,7 @@ import 'package:flutter_pdf_export/flutter_pdf_export.dart';
 import 'package:intl/intl.dart';
 
 import '../db/app_database.dart';
+import 'invoice_html_pdf_service.dart';
 import '../models/customer.dart';
 import '../models/ledger_entry.dart';
 import '../utils/format.dart';
@@ -203,53 +204,11 @@ class ReportService {
     );
   }
 
-  static Future<File> createSaleInvoicePdf(int saleId) async {
-    final sales = await AppDatabase.instance.getSales();
-    final matches = sales.where((row) => row['id'] == saleId);
-    if (matches.isEmpty) throw StateError('الفاتورة غير موجودة');
+  static Future<File> createSaleInvoicePdf(int saleId) =>
+      InvoiceHtmlPdfService.saleA4(saleId);
 
-    final sale = matches.first;
-    final items = await AppDatabase.instance.getSaleItems(saleId);
-    final total = (sale['total'] as num).toDouble();
-    final paid = (sale['paid'] as num).toDouble();
-    final customerName = sale['customer_name'] as String? ?? 'زبون نقدي';
-    final createdAt = sale['created_at']?.toString() ?? '';
-
-    final sections = <PdfSection>[
-      PdfSection.h1('فاتورة بيع - دفتر المحل'),
-      PdfSection.h2('رقم الفاتورة: $saleId'),
-      PdfSection.paragraph('**التاريخ:** ${_documentDate(createdAt)}'),
-      PdfSection.paragraph('**الزبون:** $customerName'),
-      PdfSection.divider(),
-      PdfSection.h2('تفاصيل البيع'),
-    ];
-
-    final fontSamples = <String>[customerName];
-    for (final item in items) {
-      final name = item['product_name'] as String? ?? 'منتج';
-      final quantity = (item['quantity'] as num).toDouble();
-      final price = (item['unit_price'] as num).toDouble();
-      final lineTotal = (item['line_total'] as num).toDouble();
-      fontSamples.add(name);
-      sections.add(PdfSection.bullet(
-        '**$name**  —  الكمية: $quantity × ${formatMoney(price)} = ${formatMoney(lineTotal)}',
-      ));
-    }
-
-    sections
-      ..add(PdfSection.divider())
-      ..add(PdfSection.h2('ملخص الفاتورة'));
-    _metric(sections, 'الإجمالي', formatMoney(total));
-    _metric(sections, 'المدفوع', formatMoney(paid));
-    _metric(sections, 'المتبقي', formatMoney(total - paid));
-    sections.add(PdfSection.paragraph('شكراً لثقتكم.'));
-
-    return _generate(
-      title: 'فاتورة البيع رقم $saleId',
-      sections: sections,
-      fontSamples: fontSamples,
-    );
-  }
+  static Future<File> createSaleReceiptPdf(int saleId, {int widthMm = 80}) =>
+      InvoiceHtmlPdfService.saleThermal(saleId, widthMm: widthMm);
 
   static String _supplierReturnReason(String reason) => switch (reason) {
         'damaged' => 'تالف',
@@ -263,76 +222,8 @@ class ReportService {
     return date == null ? 'غير محدد' : DateFormat('dd-MM-yyyy   HH:mm').format(date);
   }
 
-  static Future<File> createPurchaseInvoicePdf(int invoiceId) async {
-    final invoice = await AppDatabase.instance.getPurchaseInvoiceDetails(invoiceId);
-    if (invoice == null) throw StateError('فاتورة الشراء غير موجودة');
-    final items = invoice['items'] as List<Map<String, Object?>>;
-    final payments = invoice['payments'] as List<Map<String, Object?>>;
-    final settlements = invoice['settlements'] as List<Map<String, Object?>>;
-    final total = (invoice['total'] as num).toDouble();
-    final paid = (invoice['paid'] as num).toDouble();
-    final remaining = (invoice['remaining'] as num).toDouble();
-    final number = (invoice['invoice_number']?.toString().trim().isNotEmpty ?? false)
-        ? invoice['invoice_number'].toString()
-        : invoiceId.toString();
-    final supplier = invoice['supplier_name']?.toString() ?? 'المورد';
-    final sections = <PdfSection>[
-      PdfSection.h1('فاتورة شراء - دفتر المحل'),
-      PdfSection.h2('رقم الفاتورة: $number'),
-      PdfSection.paragraph('**المورد:** $supplier'),
-      PdfSection.paragraph('**التاريخ:** ${_documentDate(invoice['created_at'])}'),
-      PdfSection.paragraph('**حالة الدفع:** ${invoice['status'] == 'paid' ? 'مخلصة' : invoice['status'] == 'partial' ? 'دفع جزئي' : 'غير مخلصة'}'),
-      PdfSection.divider(),
-      PdfSection.h2('الأصناف المطلوبة'),
-    ];
-    final samples = <String>[supplier];
-    if (items.isEmpty) {
-      sections.add(PdfSection.paragraph('لا توجد أصناف مسجلة في هذه الفاتورة.'));
-    }
-    for (final item in items) {
-      final name = item['product_name']?.toString() ?? 'صنف';
-      final quantity = (item['quantity'] as num).toDouble();
-      final cost = (item['unit_cost'] as num).toDouble();
-      final expiry = item['expiry_date']?.toString();
-      samples.add(name);
-      sections.add(PdfSection.bullet(
-        '**$name** — الكمية: $quantity × ${formatMoney(cost)} = ${formatMoney(quantity * cost)}'
-        '${expiry == null || expiry.isEmpty ? '' : ' • الصلاحية: $expiry'}',
-      ));
-    }
-    sections
-      ..add(PdfSection.divider())
-      ..add(PdfSection.h2('ملخص الفاتورة'));
-    _metric(sections, 'إجمالي الفاتورة', formatMoney(total));
-    _metric(sections, 'المدفوع نقداً', formatMoney(paid));
-    _metric(sections, 'الخصومات الناتجة عن المرتجعات', formatMoney((invoice['settled_by_returns'] as num).toDouble()));
-    _metric(sections, 'المتبقي', formatMoney(remaining));
-    sections.add(PdfSection.h2('سجل التسديد'));
-    if (payments.isEmpty) {
-      sections.add(PdfSection.paragraph('لم يتم تسجيل أي دفعات لهذه الفاتورة.'));
-    } else {
-      for (final payment in payments) {
-        sections.add(PdfSection.bullet(
-          '${formatMoney((payment['amount'] as num).toDouble())} • ${_documentDate(payment['paid_at'])}'
-          '${(payment['note']?.toString().isNotEmpty ?? false) ? ' • ${payment['note']}' : ''}',
-        ));
-      }
-    }
-    if (settlements.isNotEmpty) {
-      sections.add(PdfSection.h2('تسويات المرتجعات المرتبطة'));
-      for (final settlement in settlements) {
-        final target = settlement['target_invoice_number']?.toString();
-        sections.add(PdfSection.bullet(
-          '${formatMoney((settlement['amount'] as num).toDouble())} • فاتورة ${target == null || target.isEmpty ? settlement['invoice_id'] : target}',
-        ));
-      }
-    }
-    return _generate(
-      title: 'فاتورة شراء رقم $number',
-      sections: sections,
-      fontSamples: samples,
-    );
-  }
+  static Future<File> createPurchaseInvoicePdf(int invoiceId) =>
+      InvoiceHtmlPdfService.purchaseA4(invoiceId);
 
   static Future<File> createSupplierReturnPdf(int returnId) async {
     final result = await AppDatabase.instance.getSupplierReturnDetails(returnId);
