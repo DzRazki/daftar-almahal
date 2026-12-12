@@ -1,0 +1,244 @@
+import 'package:flutter/material.dart';
+import '../db/app_database.dart';
+
+class SupplierReturnFormPage extends StatefulWidget {
+  final int supplierId;
+  final String supplierName;
+  const SupplierReturnFormPage({super.key, required this.supplierId, required this.supplierName});
+
+  @override
+  State<SupplierReturnFormPage> createState() => _SupplierReturnFormPageState();
+}
+
+class _SupplierReturnLine {
+  final int purchaseItemId;
+  final String productName;
+  final List<Map<String, Object?>> batches;
+  final TextEditingController quantity = TextEditingController(text: '1');
+  int? batchId;
+  _SupplierReturnLine({required this.purchaseItemId, required this.productName, required this.batches}) {
+    if (batches.isNotEmpty) batchId = batches.first['id'] as int;
+  }
+  void dispose() => quantity.dispose();
+}
+
+class _SupplierReturnFormPageState extends State<SupplierReturnFormPage> {
+  late Future<List<Map<String, Object?>>> _invoices;
+  Future<List<Map<String, Object?>>>? _targetInvoices;
+  int? _invoiceId;
+  Map<String, Object?>? _selectedInvoice;
+  List<_SupplierReturnLine> _lines = [];
+  String _reason = 'damaged';
+  String _settlementMethod = 'cash_refund';
+  int? _targetInvoiceId;
+  bool _loadingItems = false;
+  bool _saving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _invoices = AppDatabase.instance.getPurchaseInvoices(supplierId: widget.supplierId);
+    _loadInitialInvoice();
+  }
+
+  Future<void> _loadInitialInvoice() async {
+    final rows = await _invoices;
+    if (rows.isNotEmpty && mounted) await _selectInvoice(rows.first['id'] as int, rows: rows);
+  }
+
+  Future<void> _selectInvoice(int id, {List<Map<String, Object?>>? rows}) async {
+    setState(() {
+      _invoiceId = id;
+      _selectedInvoice = rows?.firstWhere((row) => row['id'] == id) ?? _selectedInvoice;
+      _loadingItems = true;
+      _targetInvoiceId = null;
+      _targetInvoices = AppDatabase.instance.getSupplierInvoiceBalance(widget.supplierId)
+          .then((list) => list.where((row) => (row['id'] as int) > id).toList());
+    });
+    try {
+      final invoiceRows = rows ?? await _invoices;
+      final invoice = invoiceRows.firstWhere((row) => row['id'] == id);
+      final items = await AppDatabase.instance.getPurchaseInvoiceItems(id);
+      final lines = await Future.wait(items.map((item) async {
+        final batches = await AppDatabase.instance.getStockBatches(productId: item['product_id'] as int);
+        final matching = batches.where((batch) =>
+          batch['purchase_item_id'] == item['id'] &&
+          (batch['remaining_quantity'] as num).toDouble() > 0).toList();
+        return _SupplierReturnLine(
+          purchaseItemId: item['id'] as int,
+          productName: item['product_name'].toString(),
+          batches: matching,
+        );
+      }));
+      if (!mounted) return;
+      for (final line in _lines) { line.dispose(); }
+      setState(() {
+        _selectedInvoice = invoice;
+        _lines = lines;
+        _loadingItems = false;
+      });
+    } catch (_) {
+      if (mounted) setState(() => _loadingItems = false);
+    }
+  }
+
+  double _quantity(_SupplierReturnLine line) =>
+      double.tryParse(line.quantity.text.trim().replaceAll(',', '.')) ?? 0;
+
+  Future<void> _save() async {
+    final selected = _selectedInvoice;
+    if (selected == null) return;
+    final items = _lines.where((line) => line.batchId != null && _quantity(line) > 0).map((line) => {
+      'purchase_item_id': line.purchaseItemId,
+      'batch_id': line.batchId,
+      'quantity': _quantity(line),
+    }).toList();
+    if (items.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('أدخل كمية مرتجعة واحدة على الأقل')));
+      return;
+    }
+    setState(() => _saving = true);
+    try {
+      await AppDatabase.instance.createSupplierReturn(
+        invoiceId: _invoiceId!,
+        items: items,
+        reason: _reason,
+        settlementMethod: _settlementMethod,
+        settlementInvoiceId: _targetInvoiceId,
+        note: 'مرتجع من شاشة المورد',
+      );
+      if (mounted) Navigator.pop(context, true);
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(e.toString().replaceFirst('Exception: ', ''))),
+      );
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  @override
+  void dispose() {
+    for (final line in _lines) { line.dispose(); }
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('مرتجع إلى المورد')),
+    body: FutureBuilder<List<Map<String, Object?>>>(
+      future: _invoices,
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) return const Center(child: CircularProgressIndicator());
+        final invoices = snapshot.data ?? [];
+        if (invoices.isEmpty) return const Center(child: Text('لا توجد فواتير شراء لهذا المورد'));
+        return Column(children: [
+          Expanded(child: ListView(
+            padding: const EdgeInsets.all(16),
+            children: [
+              Text(widget.supplierName, style: Theme.of(context).textTheme.titleMedium),
+              const SizedBox(height: 10),
+              DropdownButtonFormField<int>(
+                initialValue: _invoiceId,
+                isExpanded: true,
+                decoration: const InputDecoration(labelText: 'فاتورة الشراء الأصلية', border: OutlineInputBorder()),
+                items: invoices.map((row) {
+                  final number = row['invoice_number'].toString().isEmpty ? row['id'].toString() : row['invoice_number'].toString();
+                  return DropdownMenuItem<int>(value: row['id'] as int, child: Text('فاتورة $number • ${row['status']}'));
+                }).toList(),
+                onChanged: _loadingItems ? null : (value) { if (value != null) _selectInvoice(value, rows: invoices); },
+              ),
+              const SizedBox(height: 12),
+              DropdownButtonFormField<String>(
+                initialValue: _reason,
+                decoration: const InputDecoration(labelText: 'سبب المرتجع', border: OutlineInputBorder()),
+                items: const [
+                  DropdownMenuItem(value: 'damaged', child: Text('تالف')),
+                  DropdownMenuItem(value: 'expired', child: Text('منتهي الصلاحية')),
+                  DropdownMenuItem(value: 'order_error', child: Text('خطأ في الطلب')),
+                  DropdownMenuItem(value: 'other', child: Text('سبب آخر')),
+                ],
+                onChanged: (value) => setState(() => _reason = value ?? 'other'),
+              ),
+              const SizedBox(height: 14),
+              const Text('الأصناف والكميات المرتجعة', style: TextStyle(fontWeight: FontWeight.bold)),
+              const SizedBox(height: 8),
+              if (_loadingItems) const Center(child: CircularProgressIndicator()),
+              if (!_loadingItems && _lines.isEmpty) const Text('لا توجد أصناف في الفاتورة المحددة'),
+              ..._lines.map((line) => Card(
+                margin: const EdgeInsets.only(bottom: 10),
+                child: Padding(padding: const EdgeInsets.all(12), child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(line.productName, style: const TextStyle(fontWeight: FontWeight.bold)),
+                    const SizedBox(height: 8),
+                    if (line.batches.isEmpty)
+                      const Text('لا توجد كمية متبقية من هذا الصنف في الدفعات المرتبطة بالفاتورة')
+                    else
+                      DropdownButtonFormField<int>(
+                        initialValue: line.batchId,
+                        isExpanded: true,
+                        decoration: const InputDecoration(labelText: 'دفعة المخزون', border: OutlineInputBorder()),
+                        items: line.batches.map((batch) => DropdownMenuItem<int>(
+                          value: batch['id'] as int,
+                          child: Text('المتبقي ${batch['remaining_quantity']} • الصلاحية ${batch['expiry_date'] ?? 'غير محددة'}', overflow: TextOverflow.ellipsis),
+                        )).toList(),
+                        onChanged: (value) => setState(() => line.batchId = value),
+                      ),
+                    const SizedBox(height: 8),
+                    TextField(
+                      controller: line.quantity,
+                      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                      decoration: const InputDecoration(labelText: 'الكمية المرتجعة', border: OutlineInputBorder()),
+                    ),
+                  ],
+                )),
+              )),
+              const SizedBox(height: 10),
+              const Text('تسوية قيمة المرتجع', style: TextStyle(fontWeight: FontWeight.bold)),
+              const SizedBox(height: 6),
+              const Text('يُخصم المرتجع أولاً من مستحقات الفاتورة الأصلية إن وُجدت. وتُسوّى أي زيادة بالطريقة المحددة أدناه.'),
+              const SizedBox(height: 8),
+              DropdownButtonFormField<String>(
+                initialValue: _settlementMethod,
+                decoration: const InputDecoration(labelText: 'طريقة تسوية المبلغ', border: OutlineInputBorder()),
+                items: const [
+                  DropdownMenuItem(value: 'cash_refund', child: Text('استرداد نقدي من المورد')),
+                  DropdownMenuItem(value: 'next_invoice', child: Text('خصم من فاتورة شراء لاحقة')),
+                ],
+                onChanged: (value) => setState(() => _settlementMethod = value ?? 'cash_refund'),
+              ),
+              if (_settlementMethod == 'next_invoice') ...[
+                const SizedBox(height: 8),
+                FutureBuilder<List<Map<String, Object?>>>(
+                  future: _targetInvoices,
+                  builder: (context, targetSnapshot) {
+                    final targets = targetSnapshot.data ?? [];
+                    return DropdownButtonFormField<int>(
+                      initialValue: _targetInvoiceId,
+                      isExpanded: true,
+                      decoration: const InputDecoration(labelText: 'الفاتورة اللاحقة لتطبيق الخصم', border: OutlineInputBorder()),
+                      items: targets.map((row) {
+                        final number = row['invoice_number'].toString().isEmpty ? row['id'].toString() : row['invoice_number'].toString();
+                        return DropdownMenuItem<int>(value: row['id'] as int, child: Text('فاتورة $number • متبقي ${row['remaining']}', overflow: TextOverflow.ellipsis));
+                      }).toList(),
+                      onChanged: targets.isEmpty ? null : (value) => setState(() => _targetInvoiceId = value),
+                    );
+                  },
+                ),
+              ],
+            ],
+          )),
+          SafeArea(child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: SizedBox(width: double.infinity, child: FilledButton.icon(
+              onPressed: _saving || _loadingItems ? null : _save,
+              icon: _saving ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.assignment_return),
+              label: const Text('تأكيد المرتجع'),
+            )),
+          )),
+        ]);
+      },
+    ),
+  );
+}
