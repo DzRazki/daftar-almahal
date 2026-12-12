@@ -1,0 +1,191 @@
+import 'dart:convert';
+import 'package:flutter/services.dart';
+import 'package:flutter_native_html_to_pdf/flutter_native_html_to_pdf.dart';
+import 'package:intl/intl.dart';
+import 'package:path_provider/path_provider.dart';
+
+import '../db/app_database.dart';
+
+class InvoiceHtmlPdfService {
+  static final HtmlToPdfConverter _converter = HtmlToPdfConverter();
+
+  static String _date(Object? value) {
+    final parsed = DateTime.tryParse(value?.toString() ?? '');
+    return parsed == null ? '—' : DateFormat('dd-MM-yyyy').format(parsed);
+  }
+
+  static String _time(Object? value) {
+    final parsed = DateTime.tryParse(value?.toString() ?? '');
+    return parsed == null ? '' : DateFormat('HH:mm').format(parsed);
+  }
+
+  static String _safeJson(Object value) => jsonEncode(value)
+      .replaceAll('<', r'\u003C')
+      .replaceAll('>', r'\u003E')
+      .replaceAll('&', r'\u0026')
+      .replaceAll('\u2028', r'\u2028')
+      .replaceAll('\u2029', r'\u2029');
+
+  static Future<Map<String, Object?>> _store() =>
+      AppDatabase.instance.getStoreProfile();
+
+  static Future<String> _template(String asset, String function, Map<String, Object?> data) async {
+    var html = await rootBundle.loadString(asset);
+    html = html.replaceFirst(
+      RegExp(r'if \(location\.search\.indexOf\("app=1"\) === -1\) render\w+\(SAMPLE\);'),
+      'if (false) render${function == 'renderInvoice' ? 'Invoice' : 'Receipt'}(SAMPLE);',
+    );
+    final script = '<script>$function(${_safeJson(data)});</script>';
+    return html.replaceFirst('</body>', '$script</body>');
+  }
+
+  static Future<dynamic> _convert({
+    required String html,
+    required String name,
+    bool thermal = false,
+    int widthMm = 80,
+    int itemCount = 0,
+  }) async {
+    final directory = await getTemporaryDirectory();
+    final pageSize = thermal
+        ? PdfPageSize.custom(
+            width: widthMm * 72 / 25.4,
+            height: (125 + itemCount * 14) * 72 / 25.4,
+            name: 'Thermal $widthMm mm',
+          )
+        : PdfPageSize.a4;
+    return _converter.convertHtmlToPdf(
+      html: html,
+      targetDirectory: directory.path,
+      targetName: name,
+      pageSize: pageSize,
+    );
+  }
+
+  static Future<dynamic> saleA4(int saleId) async {
+    final sales = await AppDatabase.instance.getSales();
+    final matches = sales.where((row) => row['id'] == saleId);
+    if (matches.isEmpty) throw StateError('فاتورة البيع غير موجودة');
+    final sale = matches.first;
+    final items = await AppDatabase.instance.getSaleItems(saleId);
+    final total = (sale['total'] as num).toDouble();
+    final paid = (sale['paid'] as num).toDouble();
+    final remaining = (total - paid).clamp(0.0, double.infinity);
+    final store = await _store();
+    final data = <String, Object?>{
+      'store': store,
+      'invoice': {
+        'number': saleId.toString(),
+        'date': _date(sale['created_at']),
+        'paymentMethod': remaining <= 0.000001 ? 'نقداً - مخلصة' : 'بيع بالدين / دفع جزئي',
+        'title': 'فاتورة مبيعات إدارية',
+      },
+      'client': {
+        'label': 'الفاتورة موجهة إلى (الزبون):',
+        'name': sale['customer_name']?.toString() ?? 'زبون نقدي',
+      },
+      'items': [
+        for (final item in items)
+          {
+            'name': item['product_name']?.toString() ?? 'منتج',
+            'qty': item['quantity'],
+            'price': item['unit_price'],
+          }
+      ],
+      'totals': {'ht': total, 'tva': 0, 'ttc': total},
+      'paid': paid,
+      'remaining': remaining,
+      'paymentStatus': remaining <= 0.000001 ? 'مخلصة' : paid > 0 ? 'دفع جزئي' : 'غير مخلصة',
+    };
+    final html = await _template('assets/invoices/matjari-invoice-a4.html', 'renderInvoice', data);
+    return _convert(html: html, name: 'sale-invoice-$saleId');
+  }
+
+  static Future<dynamic> saleThermal(int saleId, {int widthMm = 80}) async {
+    if (widthMm != 58 && widthMm != 80) throw ArgumentError('عرض الوصل يجب أن يكون 58 أو 80 مم');
+    final sales = await AppDatabase.instance.getSales();
+    final matches = sales.where((row) => row['id'] == saleId);
+    if (matches.isEmpty) throw StateError('فاتورة البيع غير موجودة');
+    final sale = matches.first;
+    final items = await AppDatabase.instance.getSaleItems(saleId);
+    final total = (sale['total'] as num).toDouble();
+    final paid = (sale['paid'] as num).toDouble();
+    final created = DateTime.tryParse(sale['created_at']?.toString() ?? '') ?? DateTime.now();
+    final store = await _store();
+    final data = <String, Object?>{
+      'store': store,
+      'invoice': {
+        'number': saleId.toString(),
+        'date': DateFormat('dd-MM-yyyy').format(created),
+        'time': DateFormat('HH:mm').format(created),
+        'customer': sale['customer_name']?.toString() ?? 'زبون نقدي',
+        'barcode': saleId.toString().padLeft(8, '0'),
+      },
+      'items': [
+        for (final item in items)
+          {
+            'name': item['product_name']?.toString() ?? 'منتج',
+            'qty': item['quantity'],
+            'price': item['unit_price'],
+          }
+      ],
+      'totals': {'ht': total, 'tva': 0, 'ttc': total},
+      'paid': paid,
+    };
+    var html = await _template('assets/invoices/matjari-receipt-80mm.html', 'renderReceipt', data);
+    html = html.replaceFirst('--paper: 80mm;', '--paper: $widthMm mm;');
+    return _convert(
+      html: html,
+      name: 'sale-receipt-$saleId-$widthMm',
+      thermal: true,
+      widthMm: widthMm,
+      itemCount: items.length,
+    );
+  }
+
+  static Future<dynamic> purchaseA4(int invoiceId) async {
+    final invoice = await AppDatabase.instance.getPurchaseInvoiceDetails(invoiceId);
+    if (invoice == null) throw StateError('فاتورة الشراء غير موجودة');
+    final items = invoice['items'] as List<Map<String, Object?>>;
+    final total = (invoice['total'] as num).toDouble();
+    final paid = (invoice['paid'] as num).toDouble();
+    final remaining = (invoice['remaining'] as num).toDouble();
+    final number = (invoice['invoice_number']?.toString().trim().isNotEmpty ?? false)
+        ? invoice['invoice_number'].toString()
+        : invoiceId.toString();
+    final status = switch (invoice['status']) {
+      'paid' => 'مخلصة',
+      'partial' => 'دفع جزئي',
+      _ => 'غير مخلصة',
+    };
+    final store = await _store();
+    final data = <String, Object?>{
+      'store': store,
+      'invoice': {
+        'number': number,
+        'date': _date(invoice['created_at']),
+        'title': 'فاتورة شراء إدارية',
+        'paymentMethod': status,
+      },
+      'client': {
+        'label': 'الفاتورة موجهة إلى (المورد):',
+        'name': invoice['supplier_name']?.toString() ?? 'المورد',
+        'phone': invoice['supplier_phone']?.toString() ?? '',
+      },
+      'items': [
+        for (final item in items)
+          {
+            'name': item['product_name']?.toString() ?? 'صنف',
+            'qty': item['quantity'],
+            'price': item['unit_cost'],
+          }
+      ],
+      'totals': {'ht': total, 'tva': 0, 'ttc': total},
+      'paid': paid,
+      'remaining': remaining,
+      'paymentStatus': status,
+    };
+    final html = await _template('assets/invoices/matjari-invoice-a4.html', 'renderInvoice', data);
+    return _convert(html: html, name: 'purchase-invoice-$invoiceId');
+  }
+}
