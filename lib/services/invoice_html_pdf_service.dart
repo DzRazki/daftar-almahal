@@ -12,7 +12,7 @@ class InvoiceHtmlPdfService {
 
   static String _date(Object? value) {
     final parsed = DateTime.tryParse(value?.toString() ?? '');
-    return parsed == null ? '—' : DateFormat('dd-MM-yyyy').format(parsed);
+    return parsed == null ? '—' : DateFormat('dd-MM-yyyy   HH:mm').format(parsed);
   }
 
   static String _safeJson(Object value) => jsonEncode(value)
@@ -26,7 +26,7 @@ class InvoiceHtmlPdfService {
     if (snapshot is String && snapshot.isNotEmpty) {
       try {
         final decoded = jsonDecode(snapshot);
-        if (decoded is Map) return Map<String, Object?>.from(decoded);
+        if (decoded is Map && decoded.isNotEmpty) return Map<String, Object?>.from(decoded);
       } catch (_) {}
     }
     return AppDatabase.instance.getStoreProfile();
@@ -183,6 +183,7 @@ class InvoiceHtmlPdfService {
       'paid': paid,
       'remaining': remaining,
       'paymentStatus': status,
+      'returnOffsets': (invoice['settled_by_returns'] as num?)?.toDouble() ?? 0,
     };
     final html = await _template('assets/invoices/matjari-invoice-a4.html', 'renderInvoice', data);
     return _convert(html: html, name: 'purchase-invoice-$invoiceId');
