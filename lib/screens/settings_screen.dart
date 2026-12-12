@@ -12,6 +12,7 @@ import '../db/app_database.dart';
 import '../services/expiry_notification_service.dart';
 import '../models/customer.dart';
 import 'reports_screen.dart';
+import 'store_information_screen.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -201,6 +202,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
       appBar: AppBar(title: const Text('الإعدادات والنسخ الاحتياطي')),
       body: ListView(padding: const EdgeInsets.all(16), children: [
         if (_busy) const LinearProgressIndicator(),
+        Card(child: ListTile(
+          leading: const Icon(Icons.storefront_outlined),
+          title: const Text('معلومات المتجر'),
+          subtitle: const Text('بيانات المتجر والشعار والختم والتوقيع للفواتير'),
+          trailing: const Icon(Icons.chevron_left),
+          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const StoreInformationScreen())),
+        )),
+        const SizedBox(height: 18),
         const Text('النسخ الاحتياطي', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 17)),
         const SizedBox(height: 8),
         Card(child: Column(children: [
