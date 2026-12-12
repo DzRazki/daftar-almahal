@@ -291,7 +291,7 @@ class AppDatabase {
           'quantity': quantity,
           'unit_cost': unitCost,
           'expiry_date': (expiry == null || expiry.isEmpty) ? null : expiry,
-          'barcode': (line['barcode'] ?? product['barcode'] ?? '').toString(),
+          'barcode': ((line['barcode'] ?? '').toString().isEmpty ? (product['barcode'] ?? '').toString() : line['barcode'].toString()),
           'old_quantity': (product['quantity'] as num).toDouble(),
           'old_buy_price': (product['buy_price'] as num).toDouble(),
         });
@@ -326,7 +326,7 @@ class AppDatabase {
         await txn.update('products', {
           'quantity': nextQuantity,
           'buy_price': weightedCost,
-          'barcode': (line['barcode'] as String).isEmpty ? null : line['barcode'],
+          'barcode': line['barcode'],
           'updated_at': now,
         }, where: 'id=?', whereArgs: [productId]);
         final batchId = await txn.insert('stock_batches', {
@@ -367,11 +367,7 @@ class AppDatabase {
   Future<List<Map<String, Object?>>> getSupplierInvoiceBalance(int supplierId) async {
     final db = await database;
     return db.rawQuery("""
-      SELECT i.*,
-        (i.total - i.paid - COALESCE((
-          SELECT SUM(r.amount) FROM supplier_returns r
-          WHERE r.invoice_id=i.id AND r.settlement_method='next_invoice'
-        ),0)) AS remaining
+      SELECT i.*, (i.total - i.paid) AS remaining
       FROM purchase_invoices i
       WHERE i.supplier_id=? AND i.status!='paid'
       ORDER BY i.created_at, i.id
