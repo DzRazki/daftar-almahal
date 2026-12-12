@@ -100,6 +100,99 @@ class _InventoryScreenState extends State<InventoryScreen>{
   if(saved==true)reload();
  }
 
+ Future<bool> _isExpired(Map<String,Object?> batch) {
+  final expiry=DateTime.tryParse(batch['expiry_date']?.toString()??'');
+  if(expiry==null)return Future.value(false);
+  final now=DateTime.now();
+  return Future.value(DateTime(expiry.year,expiry.month,expiry.day).isBefore(DateTime(now.year,now.month,now.day)));
+ }
+
+ Future<double?> _askBatchQuantity(String title,double max) async {
+  final controller=TextEditingController(text:max.toString());
+  final result=await showDialog<double>(context:context,builder:(d)=>AlertDialog(
+   title:Text(title),
+   content:TextField(controller:controller,keyboardType:const TextInputType.numberWithOptions(decimal:true),
+    decoration:InputDecoration(labelText:'الكمية (المتبقي $max)',border:const OutlineInputBorder())),
+   actions:[
+    TextButton(onPressed:()=>Navigator.pop(d),child:const Text('إلغاء')),
+    FilledButton(onPressed:(){
+     final value=double.tryParse(controller.text.trim().replaceAll(',','.'));
+     if(value==null||value<=0||value>max)return;
+     Navigator.pop(d,value);
+    },child:const Text('تأكيد')),
+   ],
+  ));
+  controller.dispose();
+  return result;
+ }
+
+ Future<void> _disposeExpiredBatch(Map<String,Object?> batch) async {
+  final max=(batch['remaining_quantity'] as num).toDouble();
+  final quantity=await _askBatchQuantity('إتلاف المنتج المنتهي',max);
+  if(quantity==null)return;
+  try{
+   await AppDatabase.instance.disposeStockBatch(batchId:batch['id'] as int,quantity:quantity,reason:'expiry',note:'إتلاف من شاشة المخزون');
+   reload();
+   if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('تم تسجيل الإتلاف والخسارة بسعر الشراء')));
+  }catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));}
+ }
+
+ Future<void> _replaceExpiredBatch(Map<String,Object?> batch) async {
+  final max=(batch['remaining_quantity'] as num).toDouble();
+  final quantity=await _askBatchQuantity('كمية الاستبدال',max);
+  if(quantity==null)return;
+  final now=DateTime.now();
+  final date=await showDatePicker(context:context,initialDate:DateTime(now.year+1,now.month,now.day),
+   firstDate:DateTime(now.year,now.month,now.day+1),lastDate:DateTime(now.year+20));
+  if(date==null)return;
+  try{
+   await AppDatabase.instance.replaceExpiredBatch(batchId:batch['id'] as int,quantity:quantity,newExpiryDate:date,note:'استبدال من شاشة المخزون');
+   reload();
+   if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('تم تسجيل الدفعة البديلة وتاريخ صلاحيتها')));
+  }catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));}
+ }
+
+ Future<void> _showBatches(Map<String,Object?> product) async {
+  await showModalBottomSheet<void>(context:context,isScrollControlled:true,builder:(sheetContext)=>SafeArea(
+   child:Padding(padding:const EdgeInsets.all(16),child:SizedBox(height:MediaQuery.of(sheetContext).size.height*.7,
+    child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+     Text('دفعات: ${product['name']}',style:Theme.of(sheetContext).textTheme.titleLarge),
+     const SizedBox(height:10),
+     Expanded(child:FutureBuilder<List<Map<String,Object?>>>(future:AppDatabase.instance.getStockBatches(productId:product['id'] as int),builder:(context,snapshot){
+      if(snapshot.connectionState==ConnectionState.waiting)return const Center(child:CircularProgressIndicator());
+      if(snapshot.hasError)return const Center(child:Text('تعذر تحميل دفعات المنتج'));
+      final batches=snapshot.data??[];
+      if(batches.isEmpty)return const Center(child:Text('لا توجد دفعات شراء مرتبطة بهذا المنتج'));
+      return ListView.builder(itemCount:batches.length,itemBuilder:(context,index){
+       final batch=batches[index];
+       final remaining=(batch['remaining_quantity'] as num).toDouble();
+       final expiry=DateTime.tryParse(batch['expiry_date']?.toString()??'');
+       final now=DateTime.now();
+       final expired=expiry!=null&&DateTime(expiry.year,expiry.month,expiry.day).isBefore(DateTime(now.year,now.month,now.day));
+       final expiryLabel=expiry==null?'غير محددة':'${expiry.year}-${expiry.month.toString().padLeft(2,'0')}-${expiry.day.toString().padLeft(2,'0')}';
+       return Card(child:ListTile(
+        leading:Icon(expired?Icons.error_outline:Icons.inventory_2_outlined,color:expired?Colors.red:Colors.teal),
+        title:Text('المورد: ${batch['supplier_name']}'),
+        subtitle:Text('المتبقي: $remaining • الصلاحية: $expiryLabel • فاتورة: ${batch['invoice_number']}'),
+        trailing:expired&&remaining>0?PopupMenuButton<String>(
+         onSelected:(value){
+          Navigator.pop(sheetContext);
+          if(value=='dispose')_disposeExpiredBatch(batch);
+          if(value=='replace')_replaceExpiredBatch(batch);
+         },
+         itemBuilder:(_)=>const[
+          PopupMenuItem(value:'dispose',child:Text('إتلاف وتسجيل الخسارة')),
+          PopupMenuItem(value:'replace',child:Text('استبدال بكمية جديدة')),
+         ],
+        ):null,
+       ));
+      });
+     })),
+    ]),
+   )),
+  ));
+ }
+
  @override Widget build(BuildContext context)=>Scaffold(
   appBar:AppBar(title:const Text('إدارة المخزون'),actions:[IconButton(tooltip:'استيراد منتجات Excel',onPressed:importExcel,icon:const Icon(Icons.file_upload_outlined))]),
   floatingActionButton:FloatingActionButton.extended(onPressed:()=>edit(),icon:const Icon(Icons.add),label:const Text('منتج جديد')),
@@ -123,6 +216,7 @@ class _InventoryScreenState extends State<InventoryScreen>{
       leading:Icon(Icons.inventory_2_outlined,color:itemColor),
       title:Text(p['name'].toString(),style:const TextStyle(fontWeight:FontWeight.bold)),
       subtitle:Text('الكمية: $q - المخزون: $stockStatus - سعر البيع: $salePrice${expiryText.isEmpty?'':' • $expiryText'}'),
+      onTap:()=>_showBatches(p),
       trailing:PopupMenuButton<String>(onSelected:(v){if(v=='edit')edit(p);if(v=='in')move(p,'in');if(v=='out')move(p,'out');},itemBuilder:(_)=>const [
        PopupMenuItem(value:'in',child:Text('إدخال كمية')),PopupMenuItem(value:'out',child:Text('إخراج كمية')),PopupMenuItem(value:'edit',child:Text('تعديل'))]),
      ));
