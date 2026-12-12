@@ -21,26 +21,38 @@ jobs:
           cache: true
       - name: Generate Android platform
         run: flutter create --platforms=android --org com.dzrazki --project-name daftar_almahal .
-      - name: Enable internet for release PDF fonts
+      - name: Configure internet and scheduled notification receivers
         run: |
           python3 - <<'PY'
           from pathlib import Path
 
           manifest = Path("android/app/src/main/AndroidManifest.xml")
           source = manifest.read_text(encoding="utf-8")
-          permission = 'android.permission.INTERNET'
-          if permission not in source:
-              start = source.find("<manifest")
-              end = source.find(">", start)
-              if start < 0 or end < 0:
-                  raise SystemExit("Could not locate the manifest root element")
-              updated = (
-                  source[:end + 1]
-                  + '\n    <uses-permission android:name="android.permission.INTERNET"/>'
-                  + source[end + 1:]
-              )
-              manifest.write_text(updated, encoding="utf-8")
-          print("INTERNET permission is present in the release manifest.")
+          for permission in ("android.permission.INTERNET", "android.permission.RECEIVE_BOOT_COMPLETED"):
+              declaration = f'<uses-permission android:name="{permission}"/>'
+              if permission not in source:
+                  start = source.find("<manifest")
+                  end = source.find(">", start)
+                  if start < 0 or end < 0:
+                      raise SystemExit("Could not locate the manifest root element")
+                  source = source[:end + 1] + "\\n    " + declaration + source[end + 1:]
+
+          if "com.dexterous.flutterlocalnotifications.ScheduledNotificationReceiver" not in source:
+              receivers = """
+              <receiver android:exported="false" android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationReceiver" />
+              <receiver android:exported="false" android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationBootReceiver">
+                  <intent-filter>
+                      <action android:name="android.intent.action.BOOT_COMPLETED"/>
+                      <action android:name="android.intent.action.MY_PACKAGE_REPLACED"/>
+                      <action android:name="android.intent.action.QUICKBOOT_POWERON" />
+                      <action android:name="com.htc.intent.action.QUICKBOOT_POWERON"/>
+                  </intent-filter>
+              </receiver>
+              """
+              source = source.replace("</application>", receivers + "\\n</application>")
+
+          manifest.write_text(source, encoding="utf-8")
+          print("Internet and scheduled notification manifest entries are configured.")
           PY
       - name: Set Android compile SDK
         run: |
