@@ -400,6 +400,7 @@ function renderInvoice(data) {
   $("tTTC").innerHTML = "المجموع الإجمالي المتضمن الرسم (TTC): <span class='num'>" + fmt(TTC) + "</span> د.ج";
   $("words").innerHTML = "<b>المبلغ بالأحرف:</b> " + esc(data.amountWords || tafqeet(TTC));
   $("payment").innerHTML = (data.paid != null ? "<div><b>المدفوع:</b> " + fmt(data.paid) + " د.ج</div>" : "") +
+    (data.returnOffsets ? "<div><b>خصومات المرتجعات:</b> " + fmt(data.returnOffsets) + " د.ج</div>" : "") +
     (data.remaining != null ? "<div><b>المتبقي:</b> " + fmt(data.remaining) + " د.ج</div>" : "") +
     (data.paymentStatus ? "<div><b>حالة التسديد:</b> " + esc(data.paymentStatus) + "</div>" : "");
 
