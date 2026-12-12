@@ -239,6 +239,145 @@ class AppDatabase {
     await db.execute('CREATE INDEX IF NOT EXISTS idx_return_settlements_invoice ON supplier_return_settlements(invoice_id)');
   }
 
+  /// Creates an unpaid purchase invoice and one independent stock batch per line.
+  /// Each invoice, item, batch and stock movement is committed atomically.
+  Future<int> createPurchaseInvoice({
+    required int supplierId,
+    required List<Map<String, Object?>> items,
+    String invoiceNumber = '',
+    DateTime? receivedAt,
+  }) async {
+    if (items.isEmpty) throw ArgumentError('أضف صنفاً واحداً على الأقل');
+    final db = await database;
+    return db.transaction((txn) async {
+      final supplier = await txn.query('suppliers', columns: ['id'], where: 'id=?', whereArgs: [supplierId]);
+      if (supplier.isEmpty) throw StateError('المورد غير موجود');
+      final now = (receivedAt ?? DateTime.now()).toIso8601String();
+      final prepared = <Map<String, Object?>>[];
+      var total = 0.0;
+      for (final line in items) {
+        final quantity = (line['quantity'] as num?)?.toDouble() ?? 0;
+        final unitCost = (line['unit_cost'] as num?)?.toDouble() ?? -1;
+        if (quantity <= 0 || unitCost < 0) throw ArgumentError('كمية أو سعر شراء غير صالح');
+        int productId;
+        final requestedId = line['product_id'] as int?;
+        if (requestedId != null) {
+          final rows = await txn.query('products', where: 'id=?', whereArgs: [requestedId]);
+          if (rows.isEmpty) throw StateError('الصنف المحدد غير موجود');
+          productId = requestedId;
+        } else {
+          final name = (line['product_name'] ?? line['name'] ?? '').toString().trim();
+          if (name.isEmpty) throw ArgumentError('اسم الصنف الجديد مطلوب');
+          productId = await txn.insert('products', {
+            'name': name,
+            'category': (line['category'] ?? '').toString(),
+            'barcode': (line['barcode'] ?? '').toString(),
+            'buy_price': unitCost,
+            'sell_price': (line['sell_price'] as num?)?.toDouble() ?? 0,
+            'quantity': 0.0,
+            'min_quantity': 0.0,
+            'created_at': now,
+            'updated_at': now,
+          });
+        }
+        final product = (await txn.query('products', where: 'id=?', whereArgs: [productId])).first;
+        final expiry = line['expiry_date']?.toString();
+        if (expiry != null && expiry.isNotEmpty && DateTime.tryParse(expiry) == null) {
+          throw ArgumentError('تاريخ الصلاحية غير صالح');
+        }
+        prepared.add({
+          'product_id': productId,
+          'product_name': product['name'],
+          'quantity': quantity,
+          'unit_cost': unitCost,
+          'expiry_date': (expiry == null || expiry.isEmpty) ? null : expiry,
+          'barcode': (line['barcode'] ?? product['barcode'] ?? '').toString(),
+          'old_quantity': (product['quantity'] as num).toDouble(),
+          'old_buy_price': (product['buy_price'] as num).toDouble(),
+        });
+        total += quantity * unitCost;
+      }
+      if (total <= 0) throw ArgumentError('قيمة الفاتورة يجب أن تكون أكبر من صفر');
+      final invoiceId = await txn.insert('purchase_invoices', {
+        'supplier_id': supplierId,
+        'invoice_number': invoiceNumber.trim(),
+        'total': total,
+        'paid': 0.0,
+        'status': 'unpaid',
+        'created_at': now,
+      });
+      for (final line in prepared) {
+        final itemId = await txn.insert('purchase_items', {
+          'invoice_id': invoiceId,
+          'product_id': line['product_id'],
+          'product_name': line['product_name'],
+          'quantity': line['quantity'],
+          'unit_cost': line['unit_cost'],
+          'expiry_date': line['expiry_date'],
+          'barcode': line['barcode'],
+        });
+        final productId = line['product_id'] as int;
+        final quantity = line['quantity'] as double;
+        final oldQuantity = line['old_quantity'] as double;
+        final oldCost = line['old_buy_price'] as double;
+        final cost = line['unit_cost'] as double;
+        final nextQuantity = oldQuantity + quantity;
+        final weightedCost = nextQuantity == 0 ? cost : ((oldQuantity * oldCost) + (quantity * cost)) / nextQuantity;
+        await txn.update('products', {
+          'quantity': nextQuantity,
+          'buy_price': weightedCost,
+          'barcode': (line['barcode'] as String).isEmpty ? null : line['barcode'],
+          'updated_at': now,
+        }, where: 'id=?', whereArgs: [productId]);
+        final batchId = await txn.insert('stock_batches', {
+          'purchase_item_id': itemId,
+          'supplier_id': supplierId,
+          'product_id': productId,
+          'received_at': now,
+          'expiry_date': line['expiry_date'],
+          'original_quantity': quantity,
+          'remaining_quantity': quantity,
+          'unit_cost': cost,
+        });
+        await txn.insert('stock_movements', {
+          'product_id': productId,
+          'type': 'in',
+          'quantity': quantity,
+          'note': 'فاتورة شراء رقم $invoiceId - دفعة مخزون $batchId',
+          'created_at': now,
+        });
+      }
+      return invoiceId;
+    });
+  }
+
+  Future<List<Map<String, Object?>>> getPurchaseInvoices({int? supplierId}) async {
+    final db = await database;
+    return db.query('purchase_invoices',
+      where: supplierId == null ? null : 'supplier_id=?',
+      whereArgs: supplierId == null ? null : [supplierId],
+      orderBy: 'created_at DESC, id DESC');
+  }
+
+  Future<List<Map<String, Object?>>> getPurchaseInvoiceItems(int invoiceId) async {
+    final db = await database;
+    return db.query('purchase_items', where: 'invoice_id=?', whereArgs: [invoiceId], orderBy: 'id');
+  }
+
+  Future<List<Map<String, Object?>>> getSupplierInvoiceBalance(int supplierId) async {
+    final db = await database;
+    return db.rawQuery("""
+      SELECT i.*,
+        (i.total - i.paid - COALESCE((
+          SELECT SUM(r.amount) FROM supplier_returns r
+          WHERE r.invoice_id=i.id AND r.settlement_method='next_invoice'
+        ),0)) AS remaining
+      FROM purchase_invoices i
+      WHERE i.supplier_id=? AND i.status!='paid'
+      ORDER BY i.created_at, i.id
+    """, [supplierId]);
+  }
+
   Future<List<Map<String, Object?>>> getSuppliers({String query = ''}) async {
     final db = await database;
     return db.rawQuery('''
