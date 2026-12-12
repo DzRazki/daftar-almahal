@@ -805,7 +805,7 @@ class AppDatabase {
     final db = await database;
     return db.rawQuery("""
       SELECT b.*, p.name AS product_name, s.name AS supplier_name,
-        inv.invoice_number
+        inv.invoice_number, inv.id AS invoice_id
       FROM stock_batches b
       INNER JOIN products p ON p.id=b.product_id
       INNER JOIN suppliers s ON s.id=b.supplier_id
