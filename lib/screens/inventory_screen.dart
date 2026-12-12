@@ -7,6 +7,7 @@ import '../db/app_database.dart';
 import '../utils/format.dart';
 import '../widgets/entry_form_page.dart';
 import 'barcode_scanner_page.dart';
+import 'supplier_return_form_page.dart';
 
 class InventoryScreen extends StatefulWidget {
  const InventoryScreen({super.key});
@@ -152,6 +153,14 @@ class _InventoryScreenState extends State<InventoryScreen>{
   }catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));}
  }
 
+ Future<void> _returnExpiredBatch(Map<String,Object?> batch) async {
+  final saved=await Navigator.push<bool>(context,MaterialPageRoute(builder:(_)=>SupplierReturnFormPage(
+   supplierId:batch['supplier_id'] as int,
+   supplierName:batch['supplier_name'].toString(),
+   initialInvoiceId:batch['invoice_id'] as int?,
+  )));
+  if(saved==true)reload();
+ }
  Future<void> _showBatches(Map<String,Object?> product) async {
   await showModalBottomSheet<void>(context:context,isScrollControlled:true,builder:(sheetContext)=>SafeArea(
    child:Padding(padding:const EdgeInsets.all(16),child:SizedBox(height:MediaQuery.of(sheetContext).size.height*.7,
@@ -179,10 +188,12 @@ class _InventoryScreenState extends State<InventoryScreen>{
           Navigator.pop(sheetContext);
           if(value=='dispose')_disposeExpiredBatch(batch);
           if(value=='replace')_replaceExpiredBatch(batch);
+          if(value=='return')_returnExpiredBatch(batch);
          },
          itemBuilder:(_)=>const[
           PopupMenuItem(value:'dispose',child:Text('إتلاف وتسجيل الخسارة')),
           PopupMenuItem(value:'replace',child:Text('استبدال بكمية جديدة')),
+          PopupMenuItem(value:'return',child:Text('إرجاع للمورد')),
          ],
         ):null,
        ));
