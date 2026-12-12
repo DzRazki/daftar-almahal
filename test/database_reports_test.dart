@@ -126,6 +126,7 @@ void main() {
   test('purchase invoice is unpaid and creates supplier-linked stock batches atomically', () async {
     final db = AppDatabase.instance;
     final raw = await db.database;
+    await raw.delete('supplier_return_cash_refunds');
     await raw.delete('supplier_return_settlements');
     await raw.delete('supplier_return_items');
     await raw.delete('supplier_returns');
@@ -207,6 +208,7 @@ void main() {
     await raw.delete('sale_item_batch_allocations');
     await raw.delete('sale_items');
     await raw.delete('sales');
+    await raw.delete('supplier_return_cash_refunds');
     await raw.delete('supplier_return_settlements');
     await raw.delete('supplier_return_items');
     await raw.delete('supplier_returns');
@@ -283,6 +285,7 @@ void main() {
     await raw.delete('sale_item_batch_allocations');
     await raw.delete('sale_items');
     await raw.delete('sales');
+    await raw.delete('supplier_return_cash_refunds');
     await raw.delete('supplier_return_settlements');
     await raw.delete('supplier_return_items');
     await raw.delete('supplier_returns');
@@ -355,6 +358,7 @@ void main() {
     await raw.delete('sale_item_batch_allocations');
     await raw.delete('sale_items');
     await raw.delete('sales');
+    await raw.delete('supplier_return_cash_refunds');
     await raw.delete('supplier_return_settlements');
     await raw.delete('supplier_return_items');
     await raw.delete('supplier_returns');
@@ -435,6 +439,7 @@ void main() {
     await raw.delete('sale_item_batch_allocations');
     await raw.delete('sale_items');
     await raw.delete('sales');
+    await raw.delete('supplier_return_cash_refunds');
     await raw.delete('supplier_return_settlements');
     await raw.delete('supplier_return_items');
     await raw.delete('supplier_returns');
@@ -488,6 +493,11 @@ void main() {
       settlementMethod: 'cash_refund',
     );
     expect((await raw.query('supplier_returns', where: 'id=?', whereArgs: [cashRefund])).single['settlement_method'], 'cash_refund');
+    final refundRows = await raw.query('supplier_return_cash_refunds', where: 'return_id=?', whereArgs: [cashRefund]);
+    expect(refundRows, hasLength(1));
+    expect((refundRows.single['amount'] as num).toDouble(), 10);
+    final supplierLedger = await db.getSupplierEntries(supplierId);
+    expect(supplierLedger.any((row) => row['type'] == 'refund' && (row['amount'] as num).toDouble() == 10), isTrue);
 
     final futureCredit = await db.createSupplierReturn(
       invoiceId: firstInvoice,
@@ -535,6 +545,8 @@ void main() {
     ));
 
     final backup = await db.exportData();
+    expect(backup['version'], 8);
+    expect(backup.containsKey('supplier_return_cash_refunds'), isTrue);
     await raw.delete('entries');
     await raw.delete('customers');
     await db.importData(jsonEncode(backup));
@@ -544,6 +556,12 @@ void main() {
     expect(customers.single.name, 'عميل النسخة');
     expect(customers.single.balance, 450);
     expect(await db.getEntries(customerId), hasLength(1));
+
+    final legacyBackup = Map<String, dynamic>.from(backup)
+      ..['version'] = 7
+      ..remove('supplier_return_cash_refunds');
+    await db.importData(jsonEncode(legacyBackup));
+    expect(await raw.query('supplier_return_cash_refunds'), isEmpty);
 
     expect(() => db.importData('{"format":"wrong"}'), throwsFormatException);
   });
