@@ -204,7 +204,17 @@ void main() {
     final raw = await db.database;
     await raw.delete('sale_items');
     await raw.delete('sales');
+    await raw.delete('supplier_return_settlements');
+    await raw.delete('supplier_return_items');
+    await raw.delete('supplier_returns');
+    await raw.delete('purchase_payments');
+    await raw.delete('inventory_adjustments');
+    await raw.delete('stock_batches');
+    await raw.delete('purchase_items');
+    await raw.delete('purchase_invoices');
     await raw.delete('stock_movements');
+    await raw.delete('supplier_entries');
+    await raw.delete('suppliers');
     await raw.delete('products');
     await raw.delete('entries');
     await raw.delete('customers');
