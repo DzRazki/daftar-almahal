@@ -6,7 +6,8 @@ import '../db/app_database.dart';
 class SupplierReturnFormPage extends StatefulWidget {
   final int supplierId;
   final String supplierName;
-  const SupplierReturnFormPage({super.key, required this.supplierId, required this.supplierName});
+  final int? initialInvoiceId;
+  const SupplierReturnFormPage({super.key, required this.supplierId, required this.supplierName, this.initialInvoiceId});
 
   @override
   State<SupplierReturnFormPage> createState() => _SupplierReturnFormPageState();
@@ -45,7 +46,10 @@ class _SupplierReturnFormPageState extends State<SupplierReturnFormPage> {
 
   Future<void> _loadInitialInvoice() async {
     final rows = await _invoices;
-    if (rows.isNotEmpty && mounted) await _selectInvoice(rows.first['id'] as int, rows: rows);
+    if (rows.isNotEmpty && mounted) {
+      final preferred = rows.where((row) => row['id'] == widget.initialInvoiceId).toList();
+      await _selectInvoice((preferred.isNotEmpty ? preferred.first : rows.first)['id'] as int, rows: rows);
+    }
   }
 
   Future<void> _selectInvoice(int id, {List<Map<String, Object?>>? rows}) async {
