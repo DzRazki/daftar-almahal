@@ -13,6 +13,19 @@ void main() {
     databaseFactory = databaseFactoryFfi;
   });
 
+  test('store profile is backed up and restored without changing invoice snapshots', () async {
+    final db = AppDatabase.instance;
+    final raw = await db.database;
+    await raw.delete('store_profile');
+    await db.saveStoreProfile({'name': 'متجر النسخة', 'phone': '0550000000'});
+    final backup = await db.exportData();
+    expect(backup['version'], 11);
+    expect(await db.getStoreProfile(), containsPair('name', 'متجر النسخة'));
+    await db.saveStoreProfile({'name': 'اسم جديد'});
+    await db.importData(jsonEncode(backup));
+    expect(await db.getStoreProfile(), containsPair('name', 'متجر النسخة'));
+  });
+
   test('monthly totals include only entries inside the selected month', () async {
     final db = AppDatabase.instance;
     final raw = await db.database;
@@ -89,7 +102,7 @@ void main() {
     expect((await db.getExpenses()).single['title'], 'كهرباء');
 
     final backup = await db.exportData();
-    expect(backup['version'], 9);
+    expect(backup['version'], 11);
     await raw.delete('expenses');
     await raw.delete('stock_movements');
     await raw.delete('products');
@@ -114,7 +127,7 @@ void main() {
     expect(await db.getSupplierEntries(id), hasLength(2));
 
     final backup = await db.exportData();
-    expect(backup['version'], 9);
+    expect(backup['version'], 11);
     await raw.delete('supplier_entries');
     await raw.delete('suppliers');
     await db.importData(jsonEncode(backup));
@@ -337,7 +350,7 @@ void main() {
     final afterRejectedSale = await db.getProducts();
     expect((afterRejectedSale.firstWhere((p) => p['id'] == productId)['quantity'] as num).toDouble(), 7);
     final backup = await db.exportData();
-    expect(backup['version'], 9);
+    expect(backup['version'], 11);
     await raw.delete('sale_item_batch_allocations');
     await raw.delete('sale_items');
     await raw.delete('sales');
@@ -669,7 +682,7 @@ void main() {
     ));
 
     final backup = await db.exportData();
-    expect(backup['version'], 9);
+    expect(backup['version'], 11);
     expect(backup.containsKey('supplier_return_cash_refunds'), isTrue);
     await raw.delete('entries');
     await raw.delete('customers');
