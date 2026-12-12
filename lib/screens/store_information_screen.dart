@@ -136,7 +136,7 @@ class _StoreInformationScreenState extends State<StoreInformationScreen> {
                 const SizedBox(height: 12),
                 const Text('البيانات القانونية والبنكية (اختيارية)', style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
                 const SizedBox(height: 10),
-                for (final field in _fields.skip(8).take(7))
+                for (final field in _fields.skip(8).take(6))
                   Padding(
                     padding: const EdgeInsets.only(bottom: 10),
                     child: TextFormField(controller: _controllers[field.$1], decoration: InputDecoration(labelText: field.$2, border: const OutlineInputBorder())),
@@ -144,7 +144,7 @@ class _StoreInformationScreenState extends State<StoreInformationScreen> {
                 const SizedBox(height: 12),
                 const Text('العبارات التي تظهر في الفواتير', style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
                 const SizedBox(height: 10),
-                for (final field in _fields.skip(15))
+                for (final field in _fields.skip(14))
                   Padding(
                     padding: const EdgeInsets.only(bottom: 10),
                     child: TextFormField(controller: _controllers[field.$1], maxLines: 2, decoration: InputDecoration(labelText: field.$2, border: const OutlineInputBorder())),
