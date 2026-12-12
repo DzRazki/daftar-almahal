@@ -119,7 +119,7 @@ class _ExpensesScreenState extends State<ExpensesScreen>{
        await AppDatabase.instance.payPurchaseInvoice(invoiceId: selectedInvoice!, amount: value, note: note.text.trim());
        if (dialogContext.mounted) Navigator.pop(dialogContext, true);
       } catch (e) {
-       if (dialogContext.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString().replaceFirst('Exception: ', ''))));
+       if (dialogContext.mounted) ScaffoldMessenger.of(dialogContext).showSnackBar(SnackBar(content: Text(e.toString().replaceFirst('Exception: ', ''))));
       }
      }, child: const Text('تأكيد الدفع')),
     ],
