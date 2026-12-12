@@ -9,6 +9,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../db/app_database.dart';
+import '../services/expiry_notification_service.dart';
 import '../models/customer.dart';
 import 'reports_screen.dart';
 
@@ -20,6 +21,15 @@ class SettingsScreen extends StatefulWidget {
 
 class _SettingsScreenState extends State<SettingsScreen> {
   bool _busy = false;
+  int? _expiryAlertDays;
+  bool? _dailyExpiryNotification;
+  late Future<Map<String, Object?>> _expirySettingsFuture;
+
+  @override
+  void initState() {
+    super.initState();
+    _expirySettingsFuture = AppDatabase.instance.getExpirySettings();
+  }
 
   Future<File> _writeTemp(String name, List<int> bytes) async {
     final dir = await getTemporaryDirectory();
@@ -120,8 +130,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
     if (value != null) {
       await AppDatabase.instance.saveExpirySettings(
         alertDays: value,
-        dailyNotification: (current['daily_notification'] as num).toInt() == 1,
+        dailyNotification: _dailyExpiryNotification ?? (current['daily_notification'] as num).toInt() == 1,
       );
+      if (mounted) setState(() { _expiryAlertDays = value; _expirySettingsFuture = AppDatabase.instance.getExpirySettings(); });
+      await ExpiryNotificationService.refreshSchedule();
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('تم ضبط تنبيه الصلاحية قبل $value يوم')),
       );
@@ -216,12 +228,38 @@ class _SettingsScreenState extends State<SettingsScreen> {
         const SizedBox(height: 22),
         const Text('إدارة الصلاحية', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 17)),
         const SizedBox(height: 8),
-        Card(child: ListTile(
-          leading: const Icon(Icons.event_available_outlined),
-          title: const Text('مدة التنبيه قبل انتهاء الصلاحية'),
-          subtitle: const Text('تحديد عدد الأيام لعرض المنتجات القريبة من الانتهاء في الرئيسية والمخزون'),
-          onTap: _setExpiryAlertDays,
-        )),
+        Card(child: Column(children: [
+          ListTile(
+            leading: const Icon(Icons.event_available_outlined),
+            title: const Text('مدة التنبيه قبل انتهاء الصلاحية'),
+            subtitle: const Text('تحديد عدد الأيام لعرض المنتجات القريبة من الانتهاء في الرئيسية والمخزون'),
+            onTap: _setExpiryAlertDays,
+          ),
+          const Divider(height: 1),
+          FutureBuilder<Map<String, Object?>>(
+            future: _expirySettingsFuture,
+            builder: (context, snapshot) {
+              final values = snapshot.data ?? const <String, Object?>{'alert_days': 30, 'daily_notification': 1};
+              final days = _expiryAlertDays ?? (values['alert_days'] as num).toInt();
+              final enabled = _dailyExpiryNotification ?? (values['daily_notification'] as num).toInt() == 1;
+              return SwitchListTile(
+                secondary: const Icon(Icons.notifications_active_outlined),
+                title: const Text('إشعار يومي بالصلاحية'),
+                subtitle: Text(enabled ? 'مفعّل - مدة التنبيه $days يوم' : 'متوقف'),
+                value: enabled,
+                onChanged: snapshot.connectionState == ConnectionState.waiting ? null : (value) async {
+                  await AppDatabase.instance.saveExpirySettings(alertDays: days, dailyNotification: value);
+                  if (!mounted) return;
+                  setState(() {
+                    _dailyExpiryNotification = value;
+                    _expirySettingsFuture = AppDatabase.instance.getExpirySettings();
+                  });
+                  await ExpiryNotificationService.refreshSchedule();
+                },
+              );
+            },
+          ),
+        ])),
         const SizedBox(height: 22),
         const Text('الحماية', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 17)),
         const SizedBox(height: 8),
