@@ -180,7 +180,7 @@ class _PurchaseInvoiceFormPageState extends State<PurchaseInvoiceFormPage> {
               const DropdownMenuItem(value: -1, child: Text('+ صنف جديد')),
               ...products.map((p) => DropdownMenuItem<int>(
                 value: p['id'] as int,
-                child: Text(p['name'].toString(), overflow: TextOverflow.ellipsis),
+                child: Text('${p['name']} — سعر البيع: ${p['sell_price']} دج', overflow: TextOverflow.ellipsis),
               )),
             ],
             onChanged: (value) => setState(() => line.productId = value == null || value == -1 ? null : value),
