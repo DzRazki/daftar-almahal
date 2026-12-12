@@ -172,7 +172,7 @@ class _SupplierDocumentDetailPageState
                             textAlign: TextAlign.center),
                         const SizedBox(height: 12),
                         _info('المورد', supplier),
-                        _info('التاريخ', data['created_at']?.toString() ?? '—'),
+                        _info('التاريخ', DateTime.tryParse(data['created_at']?.toString() ?? '') == null ? '—' : formatDate(DateTime.parse(data['created_at'].toString()))),
                         if (isReturn) ...[
                           _info('الفاتورة الأصلية',
                               data['source_invoice_number']?.toString().isNotEmpty == true
