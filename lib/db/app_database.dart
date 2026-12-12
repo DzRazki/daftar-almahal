@@ -1165,8 +1165,32 @@ class AppDatabase {
       return db.insert('products', values..remove('id'));
     }
     final id = values.remove('id') as int;
-    await db.update('products', values, where: 'id=?', whereArgs: [id]);
-    return id;
+    return db.transaction((txn) async {
+      final rows = await txn.query('products', where: 'id=?', whereArgs: [id]);
+      if (rows.isEmpty) throw StateError('المنتج غير موجود');
+      final current = (rows.first['quantity'] as num).toDouble();
+      final next = (values['quantity'] as num?)?.toDouble() ?? current;
+      final batchRows = await txn.rawQuery(
+        'SELECT COALESCE(SUM(remaining_quantity),0) AS quantity FROM stock_batches WHERE product_id=?',
+        [id],
+      );
+      final tracked = (batchRows.first['quantity'] as num).toDouble();
+      if (next < tracked - 0.000001) {
+        throw StateError('لا يمكن تخفيض الكمية إلى أقل من مجموع دفعات الشراء المتبقية. استخدم تسوية الدفعة من تفاصيل الصلاحية.');
+      }
+      await txn.update('products', values, where: 'id=?', whereArgs: [id]);
+      final delta = next - current;
+      if (delta.abs() > 0.000001) {
+        await txn.insert('stock_movements', {
+          'product_id': id,
+          'type': delta > 0 ? 'in' : 'out',
+          'quantity': delta.abs(),
+          'note': 'تعديل كمية المنتج من بطاقة المنتج',
+          'created_at': now,
+        });
+      }
+      return id;
+    });
   }
 
   Future<void> adjustStock(int productId, String type, double quantity, String note) async {
@@ -1176,7 +1200,15 @@ class AppDatabase {
       final rows = await txn.query('products', where: 'id=?', whereArgs: [productId]);
       if (rows.isEmpty) throw StateError('المنتج غير موجود');
       final current = (rows.first['quantity'] as num).toDouble();
-      if (type == 'out' && quantity > current) throw StateError('الكمية المطلوبة أكبر من المخزون المتوفر');
+      final batchRows = await txn.rawQuery(
+        'SELECT COALESCE(SUM(remaining_quantity),0) AS quantity FROM stock_batches WHERE product_id=?',
+        [productId],
+      );
+      final batchQuantity = (batchRows.first['quantity'] as num).toDouble();
+      final legacyAvailable = (current - batchQuantity).clamp(0.0, double.infinity).toDouble();
+      if (type == 'out' && quantity > legacyAvailable + 0.000001) {
+        throw StateError('الكمية المطلوبة مرتبطة بدفعات شراء. استخدم تسوية الدفعة من تفاصيل الصلاحية.');
+      }
       final next = type == 'in' ? current + quantity : current - quantity;
       await txn.update('products', {'quantity': next, 'updated_at': DateTime.now().toIso8601String()},
         where: 'id=?', whereArgs: [productId]);
