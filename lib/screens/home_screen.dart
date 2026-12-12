@@ -1,7 +1,10 @@
 // ignore_for_file: deprecated_member_use
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import '../db/app_database.dart';
+import '../services/expiry_notification_service.dart';
 import '../utils/format.dart';
 import 'settings_screen.dart';
 import 'inventory_screen.dart';
@@ -34,6 +37,7 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> _refreshStats() async {
+    unawaited(ExpiryNotificationService.refreshSchedule().catchError((_) {}));
     final values = await Future.wait([
       AppDatabase.instance.getLowStockProducts(),
       AppDatabase.instance.getSalesTotals(DateTime.now()),
