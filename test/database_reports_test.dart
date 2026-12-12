@@ -427,6 +427,91 @@ void main() {
     expect((await db.getExpirySettings())['daily_notification'], 0);
   });
 
+  test('supplier returns reduce invoice balances or settle by refund and next invoice', () async {
+    final db = AppDatabase.instance;
+    final raw = await db.database;
+    await raw.delete('sale_item_batch_allocations');
+    await raw.delete('sale_items');
+    await raw.delete('sales');
+    await raw.delete('supplier_return_settlements');
+    await raw.delete('supplier_return_items');
+    await raw.delete('supplier_returns');
+    await raw.delete('purchase_payments');
+    await raw.delete('inventory_adjustments');
+    await raw.delete('stock_batches');
+    await raw.delete('purchase_items');
+    await raw.delete('purchase_invoices');
+    await raw.delete('stock_movements');
+    await raw.delete('supplier_entries');
+    await raw.delete('suppliers');
+    await raw.delete('products');
+    await raw.delete('entries');
+    await raw.delete('customers');
+    await raw.delete('expenses');
+
+    final supplierId = await db.saveSupplier(name: 'مورد المرتجعات', phone: '', note: '');
+    final productId = await db.saveProduct({
+      'name': 'صنف مرتجع', 'category': 'عام', 'barcode': '',
+      'buy_price': 0.0, 'sell_price': 25.0, 'quantity': 0.0, 'min_quantity': 0.0,
+    });
+    final firstInvoice = await db.createPurchaseInvoice(
+      supplierId: supplierId,
+      invoiceNumber: 'R-1',
+      items: [{'product_id': productId, 'quantity': 4.0, 'unit_cost': 10.0}],
+    );
+    final secondInvoice = await db.createPurchaseInvoice(
+      supplierId: supplierId,
+      invoiceNumber: 'R-2',
+      items: [{'product_id': productId, 'quantity': 3.0, 'unit_cost': 20.0}],
+    );
+    final firstItem = (await db.getPurchaseInvoiceItems(firstInvoice)).single;
+    final firstBatch = (await raw.query('stock_batches', where: 'purchase_item_id=?', whereArgs: [firstItem['id']])).single;
+    final firstReturn = await db.createSupplierReturn(
+      invoiceId: firstInvoice,
+      items: [{'purchase_item_id': firstItem['id'], 'batch_id': firstBatch['id'], 'quantity': 2.0}],
+      reason: 'damaged',
+    );
+    expect((await raw.query('supplier_returns', where: 'id=?', whereArgs: [firstReturn])).single['settled'], 1);
+    final sourceBalance = (await db.getSupplierInvoiceBalance(supplierId)).firstWhere((row) => row['id'] == firstInvoice);
+    expect((sourceBalance['remaining'] as num).toDouble(), 20);
+    expect((await db.getSuppliers(query: 'مورد المرتجعات')).single['balance'], 80);
+
+    await db.payPurchaseInvoice(invoiceId: firstInvoice, amount: 20, note: 'تسديد المتبقي');
+    expect((await db.getPurchaseInvoices(supplierId: supplierId)).firstWhere((row) => row['id'] == firstInvoice)['status'], 'paid');
+
+    final cashRefund = await db.createSupplierReturn(
+      invoiceId: firstInvoice,
+      items: [{'purchase_item_id': firstItem['id'], 'batch_id': firstBatch['id'], 'quantity': 1.0}],
+      reason: 'order_error',
+      settlementMethod: 'cash_refund',
+    );
+    expect((await raw.query('supplier_returns', where: 'id=?', whereArgs: [cashRefund])).single['settlement_method'], 'cash_refund');
+
+    final futureCredit = await db.createSupplierReturn(
+      invoiceId: firstInvoice,
+      items: [{'purchase_item_id': firstItem['id'], 'batch_id': firstBatch['id'], 'quantity': 1.0}],
+      reason: 'other',
+      settlementMethod: 'next_invoice',
+      settlementInvoiceId: secondInvoice,
+    );
+    final creditRows = await raw.query('supplier_return_settlements', where: 'return_id=?', whereArgs: [futureCredit]);
+    expect(creditRows, hasLength(1));
+    expect(creditRows.single['invoice_id'], secondInvoice);
+    final target = (await db.getSupplierInvoiceBalance(supplierId)).single;
+    expect(target['id'], secondInvoice);
+    expect((target['remaining'] as num).toDouble(), 50);
+    expect((await db.getSuppliers(query: 'مورد المرتجعات')).single['balance'], 50);
+    expect((await raw.query('supplier_return_items')).length, 4);
+    await expectLater(
+      db.createSupplierReturn(
+        invoiceId: firstInvoice,
+        items: [{'purchase_item_id': firstItem['id'], 'batch_id': firstBatch['id'], 'quantity': 1.0}],
+        reason: 'other',
+      ),
+      throwsStateError,
+    );
+  });
+
   test('backup export can be restored and invalid backup is rejected', () async {
     final db = AppDatabase.instance;
     final raw = await db.database;
