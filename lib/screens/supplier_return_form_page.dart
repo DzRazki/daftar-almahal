@@ -115,11 +115,11 @@ class _SupplierReturnFormPageState extends State<SupplierReturnFormPage> {
       );
       if (mounted) { Navigator.pop(context, true); }
     } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+      if (mounted) { ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(e.toString().replaceFirst('Exception: ', ''))),
-      );
+      ); }
     } finally {
-      if (mounted) setState(() => _saving = false);
+      if (mounted) { setState(() => _saving = false); }
     }
   }
 
