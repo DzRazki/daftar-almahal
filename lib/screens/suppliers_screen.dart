@@ -6,6 +6,7 @@ import '../utils/format.dart';
 import '../widgets/entry_form_page.dart';
 import 'purchase_invoice_form_page.dart';
 import 'supplier_return_form_page.dart';
+import 'supplier_document_detail_page.dart';
 
 class SuppliersScreen extends StatefulWidget {
   const SuppliersScreen({super.key});
@@ -119,6 +120,17 @@ class _SuppliersScreenState extends State<SuppliersScreen> {
                           final date = DateTime.tryParse(e['created_at'] as String? ?? '');
                           return ListTile(
                             dense: true,
+                            onTap: purchase || returned
+                                ? () {
+                                    Navigator.pop(c);
+                                    Navigator.push(context, MaterialPageRoute(
+                                      builder: (_) => SupplierDocumentDetailPage(
+                                        documentId: e['id'] as int,
+                                        isReturn: returned,
+                                      ),
+                                    ));
+                                  }
+                                : null,
                             leading: Icon(
                               purchase ? Icons.shopping_bag_outlined
                                 : returned ? Icons.assignment_return_outlined
