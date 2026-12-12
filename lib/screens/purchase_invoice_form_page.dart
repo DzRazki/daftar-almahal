@@ -52,25 +52,40 @@ class _PurchaseInvoiceFormPageState extends State<PurchaseInvoiceFormPage> {
     final value = await Navigator.push<String>(context, MaterialPageRoute(builder: (_) => const BarcodeScannerPage()));
     if (value == null || !mounted) return;
     final products = await _products;
-    Map<String, Object?>? match;
-    for (final product in products) {
-      if ((product['barcode'] ?? '').toString().trim() == value) {
-        match = product;
-        break;
-      }
+    final matches = products.where(
+      (product) => (product['barcode'] ?? '').toString().trim() == value,
+    ).toList();
+    Map<String, Object?>? matchedProduct;
+    if (matches.length == 1) {
+      matchedProduct = matches.single;
+    } else if (matches.length > 1) {
+      if (!mounted) return;
+      matchedProduct = await showDialog<Map<String, Object?>>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('اختر الصنف حسب سعر البيع'),
+          content: SizedBox(
+            width: double.maxFinite,
+            child: ListView(
+              shrinkWrap: true,
+              children: matches.map((product) => ListTile(
+                title: Text(product['name'].toString()),
+                subtitle: Text('سعر البيع: ${product['sell_price']}'),
+                onTap: () => Navigator.pop(dialogContext, product),
+              )).toList(),
+            ),
+          ),
+        ),
+      );
+      if (matchedProduct == null) return;
     }
-    final matchedProduct = match;
     setState(() {
       line.barcode.text = value;
       if (matchedProduct != null) {
-        line.productId = matchedProduct['id'] as int;
-        line.name.text = matchedProduct['name'].toString();
-        if (line.unitCost.text.trim().isEmpty) {
-          line.unitCost.text = (matchedProduct['buy_price'] as num).toString();
-        }
-        if (line.sellPrice.text.trim().isEmpty) {
-          line.sellPrice.text = (matchedProduct['sell_price'] as num).toString();
-        }
+        line.productId = matchedProduct!['id'] as int;
+        line.name.text = matchedProduct!['name'].toString();
+        line.unitCost.text = (matchedProduct!['buy_price'] as num).toString();
+        line.sellPrice.text = (matchedProduct!['sell_price'] as num).toString();
       } else {
         line.productId = null;
         line.name.clear();
