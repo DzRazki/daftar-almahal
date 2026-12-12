@@ -395,6 +395,7 @@ function renderInvoice(data) {
   var TTC = t.ttc != null ? t.ttc : round2(HT + TVA);
 
   $("tHT").innerHTML = "المجموع خارج الرسم (HT): <span class='num'>" + fmt(HT) + "</span> د.ج";
+  $("tTVA").style.display = rate > 0 ? "" : "none";
   $("tTVA").innerHTML = rate > 0 ? "الرسم على القيمة المضافة (TVA " + esc(rate) + "%): <span class='num'>" + fmt(TVA) + "</span> د.ج" : "";
   $("tTTC").innerHTML = "المجموع الإجمالي المتضمن الرسم (TTC): <span class='num'>" + fmt(TTC) + "</span> د.ج";
   $("words").innerHTML = "<b>المبلغ بالأحرف:</b> " + esc(data.amountWords || tafqeet(TTC));
