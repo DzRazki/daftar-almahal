@@ -471,6 +471,77 @@ class AppDatabase {
     return db.query('purchase_items', where: 'invoice_id=?', whereArgs: [invoiceId], orderBy: 'id');
   }
 
+  Future<Map<String, Object?>?> getPurchaseInvoiceDetails(int invoiceId) async {
+    final db = await database;
+    final invoices = await db.rawQuery('''
+      SELECT i.*, s.name AS supplier_name, s.phone AS supplier_phone
+      FROM purchase_invoices i
+      INNER JOIN suppliers s ON s.id=i.supplier_id
+      WHERE i.id=?
+    ''', [invoiceId]);
+    if (invoices.isEmpty) return null;
+    final items = await db.query('purchase_items',
+      where: 'invoice_id=?', whereArgs: [invoiceId], orderBy: 'id');
+    final payments = await db.query('purchase_payments',
+      where: 'invoice_id=?', whereArgs: [invoiceId], orderBy: 'paid_at, id');
+    final settlements = await db.rawQuery('''
+      SELECT rs.*, i.invoice_number AS target_invoice_number
+      FROM supplier_return_settlements rs
+      INNER JOIN purchase_invoices i ON i.id=rs.invoice_id
+      WHERE rs.invoice_id=?
+      ORDER BY rs.created_at, rs.id
+    ''', [invoiceId]);
+    final invoice = invoices.first;
+    final settled = settlements.fold<double>(0, (sum, row) =>
+      sum + (row['amount'] as num).toDouble());
+    final total = (invoice['total'] as num).toDouble();
+    final paid = (invoice['paid'] as num).toDouble();
+    return {
+      ...invoice,
+      'items': items,
+      'payments': payments,
+      'settlements': settlements,
+      'settled_by_returns': settled,
+      'remaining': (total - paid - settled).clamp(0.0, double.infinity),
+    };
+  }
+
+  Future<Map<String, Object?>?> getSupplierReturnDetails(int returnId) async {
+    final db = await database;
+    final returns = await db.rawQuery('''
+      SELECT r.*, s.name AS supplier_name, s.phone AS supplier_phone,
+        i.invoice_number AS source_invoice_number
+      FROM supplier_returns r
+      INNER JOIN suppliers s ON s.id=r.supplier_id
+      INNER JOIN purchase_invoices i ON i.id=r.invoice_id
+      WHERE r.id=?
+    ''', [returnId]);
+    if (returns.isEmpty) return null;
+    final items = await db.rawQuery('''
+      SELECT ri.*, pi.product_name, pi.barcode, b.expiry_date
+      FROM supplier_return_items ri
+      INNER JOIN purchase_items pi ON pi.id=ri.purchase_item_id
+      LEFT JOIN stock_batches b ON b.id=ri.batch_id
+      WHERE ri.return_id=?
+      ORDER BY ri.id
+    ''', [returnId]);
+    final settlements = await db.rawQuery('''
+      SELECT rs.*, i.invoice_number AS target_invoice_number
+      FROM supplier_return_settlements rs
+      INNER JOIN purchase_invoices i ON i.id=rs.invoice_id
+      WHERE rs.return_id=?
+      ORDER BY rs.created_at, rs.id
+    ''', [returnId]);
+    final refunds = await db.query('supplier_return_cash_refunds',
+      where: 'return_id=?', whereArgs: [returnId], limit: 1);
+    return {
+      ...returns.first,
+      'items': items,
+      'settlements': settlements,
+      'cash_refund': refunds.isEmpty ? null : refunds.first,
+    };
+  }
+
   Future<List<Map<String, Object?>>> getSupplierInvoiceBalance(int supplierId) async {
     final db = await database;
     return db.rawQuery("""
