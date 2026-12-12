@@ -141,6 +141,7 @@ class _SupplierReturnFormPageState extends State<SupplierReturnFormPage> {
               Text(widget.supplierName, style: Theme.of(context).textTheme.titleMedium),
               const SizedBox(height: 10),
               DropdownButtonFormField<int>(
+                key: ValueKey(_invoiceId),
                 initialValue: _invoiceId,
                 isExpanded: true,
                 decoration: const InputDecoration(labelText: 'فاتورة الشراء الأصلية', border: OutlineInputBorder()),
@@ -152,6 +153,7 @@ class _SupplierReturnFormPageState extends State<SupplierReturnFormPage> {
               ),
               const SizedBox(height: 12),
               DropdownButtonFormField<String>(
+                key: ValueKey(_reason),
                 initialValue: _reason,
                 decoration: const InputDecoration(labelText: 'سبب المرتجع', border: OutlineInputBorder()),
                 items: const [
@@ -178,6 +180,7 @@ class _SupplierReturnFormPageState extends State<SupplierReturnFormPage> {
                       const Text('لا توجد كمية متبقية من هذا الصنف في الدفعات المرتبطة بالفاتورة')
                     else
                       DropdownButtonFormField<int>(
+                        key: ValueKey(line.batchId),
                         initialValue: line.batchId,
                         isExpanded: true,
                         decoration: const InputDecoration(labelText: 'دفعة المخزون', border: OutlineInputBorder()),
@@ -202,6 +205,7 @@ class _SupplierReturnFormPageState extends State<SupplierReturnFormPage> {
               const Text('يُخصم المرتجع أولاً من مستحقات الفاتورة الأصلية إن وُجدت. وتُسوّى أي زيادة بالطريقة المحددة أدناه.'),
               const SizedBox(height: 8),
               DropdownButtonFormField<String>(
+                key: ValueKey(_settlementMethod),
                 initialValue: _settlementMethod,
                 decoration: const InputDecoration(labelText: 'طريقة تسوية المبلغ', border: OutlineInputBorder()),
                 items: const [
@@ -217,6 +221,7 @@ class _SupplierReturnFormPageState extends State<SupplierReturnFormPage> {
                   builder: (context, targetSnapshot) {
                     final targets = targetSnapshot.data ?? [];
                     return DropdownButtonFormField<int>(
+                      key: ValueKey(_targetInvoiceId),
                       initialValue: _targetInvoiceId,
                       isExpanded: true,
                       decoration: const InputDecoration(labelText: 'الفاتورة اللاحقة لتطبيق الخصم', border: OutlineInputBorder()),
