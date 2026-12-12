@@ -253,6 +253,23 @@ class AppDatabase {
       FOREIGN KEY(return_id) REFERENCES supplier_returns(id) ON DELETE RESTRICT
     )''');
     await db.execute('CREATE INDEX IF NOT EXISTS idx_return_cash_refunds_date ON supplier_return_cash_refunds(refunded_at)');
+    await _backfillLegacySupplierCashRefunds(db);
+  }
+
+  Future<void> _backfillLegacySupplierCashRefunds(DatabaseExecutor db) async {
+    await db.execute('''
+      INSERT OR IGNORE INTO supplier_return_cash_refunds
+        (return_id, amount, refunded_at, note)
+      SELECT sr.id,
+        sr.amount - COALESCE(SUM(rs.amount), 0),
+        sr.created_at,
+        sr.note
+      FROM supplier_returns sr
+      LEFT JOIN supplier_return_settlements rs ON rs.return_id=sr.id
+      WHERE sr.settlement_method='cash_refund'
+      GROUP BY sr.id
+      HAVING sr.amount - COALESCE(SUM(rs.amount), 0) > 0.000001
+    ''');
   }
 
   /// Creates an unpaid purchase invoice and one independent stock batch per line.
@@ -1451,6 +1468,9 @@ class AppDatabase {
         for (final item in (decoded['supplier_return_items'] as List? ?? [])) { await txn.insert('supplier_return_items', Map<String, Object?>.from(item as Map)); }
         for (final item in (decoded['inventory_adjustments'] as List? ?? [])) { await txn.insert('inventory_adjustments', Map<String, Object?>.from(item as Map)); }
         for (final item in (decoded['expiry_settings'] as List? ?? [])) { await txn.insert('expiry_settings', Map<String, Object?>.from(item as Map)); }
+        if ((decoded['version'] as int) < 8) {
+          await _backfillLegacySupplierCashRefunds(txn);
+        }
       }
       await txn.delete('sale_items');
       await txn.delete('sales');
