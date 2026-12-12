@@ -165,6 +165,11 @@ void main() {
     expect(invoices.single['status'], 'unpaid');
     expect(await raw.query('purchase_payments'), isEmpty);
     expect(await db.getPurchaseInvoiceItems(invoiceId), hasLength(2));
+    final invoiceDetails = await db.getPurchaseInvoiceDetails(invoiceId);
+    expect(invoiceDetails?['supplier_name'], 'مورد الفاتورة');
+    expect(invoiceDetails?['items'], hasLength(2));
+    expect(invoiceDetails?['remaining'], 180);
+
 
     final batches = await raw.query('stock_batches', where: 'supplier_id=?', whereArgs: [supplierId]);
     expect(batches, hasLength(2));
@@ -518,6 +523,11 @@ void main() {
       settlementMethod: 'cash_refund',
     );
     expect((await raw.query('supplier_returns', where: 'id=?', whereArgs: [cashRefund])).single['settlement_method'], 'cash_refund');
+    final returnDetails = await db.getSupplierReturnDetails(cashRefund);
+    expect(returnDetails?['supplier_name'], 'مورد المرتجعات');
+    expect(returnDetails?['reason'], 'order_error');
+    expect(returnDetails?['items'], hasLength(1));
+    expect(returnDetails?['cash_refund'], isNotNull);
     final refundRows = await raw.query('supplier_return_cash_refunds', where: 'return_id=?', whereArgs: [cashRefund]);
     expect(refundRows, hasLength(1));
     expect((refundRows.single['amount'] as num).toDouble(), 10);
