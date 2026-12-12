@@ -28,7 +28,7 @@ jobs:
 
           manifest = Path("android/app/src/main/AndroidManifest.xml")
           source = manifest.read_text(encoding="utf-8")
-          for permission in ("android.permission.INTERNET", "android.permission.RECEIVE_BOOT_COMPLETED", "android.permission.CAMERA"):
+          for permission in ("android.permission.INTERNET", "android.permission.RECEIVE_BOOT_COMPLETED", "android.permission.CAMERA", "android.permission.POST_NOTIFICATIONS"):
               declaration = f'<uses-permission android:name="{permission}"/>'
               if permission not in source:
                   start = source.find("<manifest")
