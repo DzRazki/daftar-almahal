@@ -1,7 +1,7 @@
 import 'package:intl/intl.dart';
 
 final NumberFormat _moneyFormat = NumberFormat('#,##0.00', 'fr_FR');
-final DateFormat _dateFormat = DateFormat('yyyy/MM/dd – HH:mm', 'fr');
+final DateFormat _dateFormat = DateFormat('dd-MM-yyyy   HH:mm', 'fr');
 
 final NumberFormat _wholeFormat = NumberFormat('#,##0', 'en');
 
