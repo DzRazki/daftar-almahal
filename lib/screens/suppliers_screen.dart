@@ -115,11 +115,25 @@ class _SuppliersScreenState extends State<SuppliersScreen> {
                           final e = entries[i];
                           final purchase = e['type'] == 'purchase';
                           final returned = e['type'] == 'return';
+                          final refund = e['type'] == 'refund';
                           final date = DateTime.tryParse(e['created_at'] as String? ?? '');
                           return ListTile(
                             dense: true,
-                            leading: Icon(purchase ? Icons.shopping_bag_outlined : returned ? Icons.assignment_return_outlined : Icons.payments_outlined, color: purchase ? Colors.deepOrange : returned ? Colors.red : Colors.green),
-                            title: Text(purchase ? 'فاتورة شراء' : returned ? 'مرتجع للمورد' : 'دفعة للمورد'),
+                            leading: Icon(
+                              purchase ? Icons.shopping_bag_outlined
+                                : returned ? Icons.assignment_return_outlined
+                                : refund ? Icons.price_check_outlined
+                                : Icons.payments_outlined,
+                              color: purchase ? Colors.deepOrange
+                                : returned ? Colors.red
+                                : Colors.green,
+                            ),
+                            title: Text(
+                              purchase ? 'فاتورة شراء'
+                                : returned ? 'مرتجع للمورد'
+                                : refund ? 'استرداد نقدي من المورد'
+                                : 'دفعة للمورد',
+                            ),
                             subtitle: Text('${e['note']} • ${date == null ? '' : formatDate(date)}'),
                             trailing: Text(formatMoney((e['amount'] as num).toDouble()), style: const TextStyle(fontWeight: FontWeight.bold)),
                           );
