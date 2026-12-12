@@ -361,6 +361,24 @@ class AppDatabase {
       orderBy: 'created_at DESC, id DESC');
   }
 
+  Future<void> _refreshPurchaseInvoiceStatus(DatabaseExecutor txn, int invoiceId) async {
+    final rows = await txn.query('purchase_invoices', where: 'id=?', whereArgs: [invoiceId]);
+    if (rows.isEmpty) throw StateError('فاتورة الشراء غير موجودة');
+    final invoice = rows.first;
+    final allocated = await txn.rawQuery(
+      'SELECT COALESCE(SUM(amount),0) AS amount FROM supplier_return_settlements WHERE invoice_id=?',
+      [invoiceId],
+    );
+    final total = (invoice['total'] as num).toDouble();
+    final paid = (invoice['paid'] as num).toDouble();
+    final settled = (allocated.first['amount'] as num).toDouble();
+    final effective = paid + settled;
+    final status = effective >= total - 0.000001
+        ? 'paid'
+        : effective > 0 ? 'partial' : 'unpaid';
+    await txn.update('purchase_invoices', {'status': status}, where: 'id=?', whereArgs: [invoiceId]);
+  }
+
   /// Pays an existing purchase invoice partially or in full.
   /// Supplier payments are visible in expenses but excluded from operating expenses.
   Future<int> payPurchaseInvoice({
@@ -377,7 +395,12 @@ class AppDatabase {
       final invoice = rows.first;
       final total = (invoice['total'] as num).toDouble();
       final paid = (invoice['paid'] as num).toDouble();
-      final remaining = total - paid;
+      final allocated = await txn.rawQuery(
+        'SELECT COALESCE(SUM(amount),0) AS amount FROM supplier_return_settlements WHERE invoice_id=?',
+        [invoiceId],
+      );
+      final settled = (allocated.first['amount'] as num).toDouble();
+      final remaining = total - paid - settled;
       if (amount > remaining + 0.000001) throw StateError('قيمة الدفعة أكبر من المبلغ المتبقي في الفاتورة');
       final now = (paidAt ?? DateTime.now()).toIso8601String();
       final supplierId = invoice['supplier_id'] as int;
@@ -401,7 +424,7 @@ class AppDatabase {
       final nextPaid = paid + amount;
       await txn.update('purchase_invoices', {
         'paid': nextPaid,
-        'status': nextPaid >= total - 0.000001 ? 'paid' : 'partial',
+        'status': nextPaid + settled >= total - 0.000001 ? 'paid' : 'partial',
       }, where: 'id=?', whereArgs: [invoiceId]);
       return expenseId;
     });
@@ -947,6 +970,8 @@ class AppDatabase {
           'created_at': now,
         });
       }
+      await _refreshPurchaseInvoiceStatus(txn, invoiceId);
+      if (targetInvoiceId != null) await _refreshPurchaseInvoiceStatus(txn, targetInvoiceId);
       return returnId;
     });
   }
