@@ -1,3 +1,5 @@
+// ignore_for_file: deprecated_member_use
+
 import 'package:flutter/material.dart';
 import 'package:printing/printing.dart';
 
@@ -181,7 +183,7 @@ class _SupplierDocumentDetailPageState
                   )),
                 ...items.map((item) {
                   final quantity = (item['quantity'] as num).toDouble();
-                  final price = (item[isReturn ? 'unit_cost' : 'unit_cost'] as num).toDouble();
+                  final price = (item['unit_cost'] as num).toDouble();
                   final lineTotal = quantity * price;
                   return Card(
                     margin: const EdgeInsets.only(bottom: 8),
