@@ -739,6 +739,156 @@ class AppDatabase {
     };
   }
 
+  Future<Map<String, Object?>> getExpirySettings() async {
+    final db = await database;
+    final rows = await db.query('expiry_settings', where: 'id=1', limit: 1);
+    return rows.isEmpty ? {'id': 1, 'alert_days': 30, 'daily_notification': 1} : rows.first;
+  }
+
+  Future<void> saveExpirySettings({required int alertDays, required bool dailyNotification}) async {
+    if (alertDays < 0 || alertDays > 3650) throw ArgumentError('مدة التنبيه غير صالحة');
+    final db = await database;
+    await db.insert('expiry_settings', {
+      'id': 1,
+      'alert_days': alertDays,
+      'daily_notification': dailyNotification ? 1 : 0,
+    }, conflictAlgorithm: ConflictAlgorithm.replace);
+  }
+
+  Future<List<Map<String, Object?>>> getExpiryAlerts({int? alertDays}) async {
+    final db = await database;
+    final days = alertDays ?? ((await getExpirySettings())['alert_days'] as num).toInt();
+    return db.rawQuery("""
+      SELECT b.*, p.name AS product_name, s.name AS supplier_name,
+        pi.invoice_number,
+        CAST(julianday(date(b.expiry_date))-julianday(date('now','localtime')) AS INTEGER) AS days_left
+      FROM stock_batches b
+      INNER JOIN products p ON p.id=b.product_id
+      INNER JOIN suppliers s ON s.id=b.supplier_id
+      INNER JOIN purchase_items pi ON pi.id=b.purchase_item_id
+      WHERE b.remaining_quantity>0 AND b.expiry_date IS NOT NULL
+        AND date(b.expiry_date)<=date('now','localtime','+' || ? || ' days')
+      ORDER BY date(b.expiry_date), b.received_at
+    """, [days]);
+  }
+
+  Future<int> disposeStockBatch({
+    required int batchId,
+    required double quantity,
+    required String reason,
+    String note = '',
+  }) async {
+    if (quantity <= 0 || (reason != 'damage' && reason != 'expiry')) {
+      throw ArgumentError('بيانات تسوية المخزون غير صالحة');
+    }
+    final db = await database;
+    return db.transaction((txn) async {
+      final rows = await txn.query('stock_batches', where: 'id=?', whereArgs: [batchId]);
+      if (rows.isEmpty) throw StateError('دفعة المخزون غير موجودة');
+      final batch = rows.first;
+      final remaining = (batch['remaining_quantity'] as num).toDouble();
+      if (quantity > remaining) throw StateError('الكمية المطلوبة أكبر من المتبقي في الدفعة');
+      if (reason == 'expiry') {
+        final expiry = DateTime.tryParse(batch['expiry_date']?.toString() ?? '');
+        final now = DateTime.now();
+        if (expiry == null || !DateTime(expiry.year, expiry.month, expiry.day).isBefore(DateTime(now.year, now.month, now.day))) {
+          throw StateError('لا يمكن تسجيل إتلاف صلاحية قبل انتهاء المنتج');
+        }
+      }
+      final productId = batch['product_id'] as int;
+      final productRows = await txn.query('products', where: 'id=?', whereArgs: [productId]);
+      if (productRows.isEmpty) throw StateError('الصنف المرتبط بالدفعة غير موجود');
+      final product = productRows.first;
+      final productQuantity = (product['quantity'] as num).toDouble();
+      if (quantity > productQuantity) throw StateError('كمية المخزون الإجمالية غير كافية');
+      final unitCost = (batch['unit_cost'] as num).toDouble();
+      final now = DateTime.now().toIso8601String();
+      await txn.update('stock_batches', {'remaining_quantity': remaining - quantity},
+        where: 'id=?', whereArgs: [batchId]);
+      await txn.update('products', {'quantity': productQuantity - quantity, 'updated_at': now},
+        where: 'id=?', whereArgs: [productId]);
+      await txn.insert('inventory_adjustments', {
+        'product_id': productId, 'batch_id': batchId, 'type': reason,
+        'quantity': quantity, 'unit_cost': unitCost, 'reference_id': batchId,
+        'note': note, 'created_at': now,
+      });
+      await txn.insert('stock_movements', {
+        'product_id': productId, 'type': 'out', 'quantity': quantity,
+        'note': reason == 'expiry' ? 'إتلاف منتج منتهي الصلاحية - $note' : 'إتلاف تالف - $note',
+        'created_at': now,
+      });
+      return txn.insert('expenses', {
+        'title': reason == 'expiry' ? 'خسارة إتلاف منتج منتهي - ${product['name']}' : 'خسارة إتلاف منتج تالف - ${product['name']}',
+        'category': 'inventory_loss',
+        'amount': quantity * unitCost,
+        'note': note,
+        'created_at': now,
+      });
+    });
+  }
+
+  Future<int> replaceExpiredBatch({
+    required int batchId,
+    required double quantity,
+    required DateTime newExpiryDate,
+    String note = '',
+  }) async {
+    if (quantity <= 0) throw ArgumentError('الكمية غير صالحة');
+    final db = await database;
+    return db.transaction((txn) async {
+      final rows = await txn.query('stock_batches', where: 'id=?', whereArgs: [batchId]);
+      if (rows.isEmpty) throw StateError('دفعة المخزون غير موجودة');
+      final old = rows.first;
+      final oldExpiry = DateTime.tryParse(old['expiry_date']?.toString() ?? '');
+      final today = DateTime.now();
+      if (oldExpiry == null || !DateTime(oldExpiry.year, oldExpiry.month, oldExpiry.day).isBefore(DateTime(today.year, today.month, today.day))) {
+        throw StateError('الاستبدال متاح للمنتجات المنتهية الصلاحية فقط');
+      }
+      final remaining = (old['remaining_quantity'] as num).toDouble();
+      if (quantity > remaining) throw StateError('الكمية المطلوبة أكبر من المتبقي في الدفعة');
+      if (!newExpiryDate.isAfter(DateTime(today.year, today.month, today.day))) {
+        throw ArgumentError('تاريخ صلاحية البديل يجب أن يكون في المستقبل');
+      }
+      final productId = old['product_id'] as int;
+      final supplierId = old['supplier_id'] as int;
+      final unitCost = (old['unit_cost'] as num).toDouble();
+      final now = DateTime.now().toIso8601String();
+      final nextBatchId = await txn.insert('stock_batches', {
+        'purchase_item_id': old['purchase_item_id'],
+        'supplier_id': supplierId,
+        'product_id': productId,
+        'received_at': now,
+        'expiry_date': newExpiryDate.toIso8601String().substring(0, 10),
+        'original_quantity': quantity,
+        'remaining_quantity': quantity,
+        'unit_cost': unitCost,
+      });
+      await txn.update('stock_batches', {'remaining_quantity': remaining - quantity},
+        where: 'id=?', whereArgs: [batchId]);
+      for (final type in ['replacement_out', 'replacement_in']) {
+        await txn.insert('inventory_adjustments', {
+          'product_id': productId,
+          'batch_id': type == 'replacement_out' ? batchId : nextBatchId,
+          'type': type,
+          'quantity': quantity,
+          'unit_cost': unitCost,
+          'reference_id': nextBatchId,
+          'note': note,
+          'created_at': now,
+        });
+      }
+      await txn.insert('stock_movements', {
+        'product_id': productId, 'type': 'out', 'quantity': quantity,
+        'note': 'إخراج دفعة منتهية للاستبدال - $note', 'created_at': now,
+      });
+      await txn.insert('stock_movements', {
+        'product_id': productId, 'type': 'in', 'quantity': quantity,
+        'note': 'إدخال دفعة بديلة - $note', 'created_at': now,
+      });
+      return nextBatchId;
+    });
+  }
+
   Future<List<Map<String, Object?>>> getProducts({String query = ''}) async {
     final db = await database;
     return db.query('products',
