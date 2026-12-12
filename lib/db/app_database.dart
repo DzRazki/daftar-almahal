@@ -641,6 +641,7 @@ class AppDatabase {
       for (final item in decoded['entries'] as List) {
         await txn.insert('entries', Map<String, Object?>.from(item as Map));
       }
+      await txn.delete('expiry_settings');
       await txn.delete('supplier_return_items');
       await txn.delete('supplier_returns');
       await txn.delete('purchase_payments');
