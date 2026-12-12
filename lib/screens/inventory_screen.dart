@@ -97,6 +97,7 @@ class _InventoryScreenState extends State<InventoryScreen>{
   final value=await Navigator.push<String>(context,MaterialPageRoute(builder:(_)=>const BarcodeScannerPage()));
   if(value==null||!mounted)return;
   final matches=await AppDatabase.instance.getProducts(query:value);
+  if(!mounted)return;
   final exists=matches.any((product)=>(product['barcode']??'').toString().trim()==value);
   if(exists){
    search.text=value;
