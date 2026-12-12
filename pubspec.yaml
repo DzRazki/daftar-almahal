@@ -37,6 +37,7 @@ dev_dependencies:
 flutter:
   uses-material-design: true
   assets:
+    - assets/logo/
     - assets/images/matjari_hero.webp
     - assets/images/gold_home.png
     - assets/images/gold_invoices.png
