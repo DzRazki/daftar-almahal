@@ -541,6 +541,10 @@ void main() {
     final oversizedBatch = (await raw.query('stock_batches',
       where: 'purchase_item_id=?', whereArgs: [oversizedItem['id']])).single;
     await db.payPurchaseInvoice(invoiceId: oversizedSourceInvoice, amount: 100);
+    final limitedTargetInvoice = await db.createPurchaseInvoice(
+      supplierId: supplierId,
+      items: [{'product_id': productId, 'quantity': 1.0, 'unit_cost': 50.0}],
+    );
     final returnCountBeforeReject = (await raw.query('supplier_returns')).length;
     await expectLater(
       db.createSupplierReturn(
@@ -548,7 +552,7 @@ void main() {
         items: [{'purchase_item_id': oversizedItem['id'], 'batch_id': oversizedBatch['id'], 'quantity': 1.0}],
         reason: 'other',
         settlementMethod: 'next_invoice',
-        settlementInvoiceId: secondInvoice,
+        settlementInvoiceId: limitedTargetInvoice,
       ),
       throwsStateError,
     );
