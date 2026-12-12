@@ -522,6 +522,7 @@ void main() {
     final oversizedItem = (await db.getPurchaseInvoiceItems(oversizedSourceInvoice)).single;
     final oversizedBatch = (await raw.query('stock_batches',
       where: 'purchase_item_id=?', whereArgs: [oversizedItem['id']])).single;
+    await db.payPurchaseInvoice(invoiceId: oversizedSourceInvoice, amount: 100);
     final returnCountBeforeReject = (await raw.query('supplier_returns')).length;
     await expectLater(
       db.createSupplierReturn(
