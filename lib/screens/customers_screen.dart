@@ -16,11 +16,13 @@ class CustomersScreen extends StatefulWidget {
 class _CustomersScreenState extends State<CustomersScreen> {
   final _search = TextEditingController();
   late Future<List<Customer>> _customers;
+  late Future<double> _totalCustomerDebt;
 
   @override
   void initState() {
     super.initState();
     _customers = AppDatabase.instance.getCustomers();
+    _totalCustomerDebt = _loadTotalCustomerDebt();
   }
 
   @override
@@ -29,8 +31,17 @@ class _CustomersScreenState extends State<CustomersScreen> {
     super.dispose();
   }
 
+  Future<double> _loadTotalCustomerDebt() async {
+    final customers = await AppDatabase.instance.getCustomers();
+    return customers.fold<double>(0, (total, customer) =>
+        total + (customer.balance > 0 ? customer.balance : 0));
+  }
+
   void _reload() {
-    setState(() => _customers = AppDatabase.instance.getCustomers(query: _search.text.trim()));
+    setState(() {
+      _customers = AppDatabase.instance.getCustomers(query: _search.text.trim());
+      _totalCustomerDebt = _loadTotalCustomerDebt();
+    });
   }
 
   Future<void> _addCustomer() async {
@@ -90,6 +101,32 @@ class _CustomersScreenState extends State<CustomersScreen> {
             fillColor: const Color(0xFFF0F5F2),
             border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide.none),
           ),
+        ),
+      ),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
+        child: FutureBuilder<double>(
+          future: _totalCustomerDebt,
+          builder: (context, snapshot) {
+            final total = snapshot.data ?? 0;
+            return Card(
+              margin: EdgeInsets.zero,
+              color: const Color(0xFFFFF1DB),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                child: Row(children: [
+                  const Icon(Icons.account_balance_wallet_outlined, color: Color(0xFF9A5B12), size: 28),
+                  const SizedBox(width: 12),
+                  const Expanded(
+                    child: Text('الديون على عاتق الزبائن',
+                      style: TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF75420B))),
+                  ),
+                  Text(snapshot.connectionState == ConnectionState.waiting ? '...' : formatMoney(total),
+                    style: const TextStyle(fontWeight: FontWeight.w900, color: Color(0xFF9A5B12))),
+                ]),
+              ),
+            );
+          },
         ),
       ),
       Expanded(child: FutureBuilder<List<Customer>>(
