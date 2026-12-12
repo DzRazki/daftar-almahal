@@ -156,11 +156,7 @@ class InvoiceHtmlPdfService {
     final number = (invoice['invoice_number']?.toString().trim().isNotEmpty ?? false)
         ? invoice['invoice_number'].toString()
         : invoiceId.toString();
-    final status = switch (invoice['status']) {
-      'paid' => 'مخلصة',
-      'partial' => 'دفع جزئي',
-      _ => 'غير مخلصة',
-    };
+    final status = remaining <= 0.000001 ? 'مخلصة' : paid > 0 ? 'دفع جزئي' : 'غير مخلصة';
     final store = await _store(invoice['store_profile_json']);
     final data = <String, Object?>{
       'store': store,
