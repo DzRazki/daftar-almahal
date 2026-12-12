@@ -320,6 +320,9 @@ void main() {
     );
     final batches = await raw.query('stock_batches', where: 'supplier_id=?', whereArgs: [supplierId], orderBy: 'expiry_date');
     expect(batches, hasLength(2));
+    final productAfterPurchase = (await db.getProducts()).firstWhere((p) => p['id'] == productId);
+    expect((productAfterPurchase['quantity'] as num).toDouble(), 5);
+    expect((productAfterPurchase['buy_price'] as num).toDouble(), 16);
     await expectLater(
       db.adjustStock(productId, 'out', 1, 'اختبار منع إخراج دفعات الشراء'),
       throwsStateError,
@@ -339,6 +342,8 @@ void main() {
     );
     expect((await db.getProducts()).firstWhere((p) => p['id'] == productId)['quantity'], 5);
     final saleId = await db.createSale(productId: productId, quantity: 3, unitPrice: 50, paid: 150);
+    final productAfterSale = (await db.getProducts()).firstWhere((p) => p['id'] == productId);
+    expect((productAfterSale['quantity'] as num).toDouble(), 2);
     final after = await raw.query('stock_batches', where: 'supplier_id=?', whereArgs: [supplierId], orderBy: 'expiry_date');
     expect((after[0]['remaining_quantity'] as num).toDouble(), 0);
     expect((after[1]['remaining_quantity'] as num).toDouble(), 2);
