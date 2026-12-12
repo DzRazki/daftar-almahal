@@ -348,6 +348,85 @@ void main() {
     expect((await raw.query('purchase_invoices', where: 'id=?', whereArgs: [invoiceId])), hasLength(1));
   });
 
+  test('expiry alerts, disposal losses and expired batch replacement are tracked', () async {
+    final db = AppDatabase.instance;
+    final raw = await db.database;
+    await raw.delete('sale_item_batch_allocations');
+    await raw.delete('sale_items');
+    await raw.delete('sales');
+    await raw.delete('supplier_return_settlements');
+    await raw.delete('supplier_return_items');
+    await raw.delete('supplier_returns');
+    await raw.delete('purchase_payments');
+    await raw.delete('inventory_adjustments');
+    await raw.delete('stock_batches');
+    await raw.delete('purchase_items');
+    await raw.delete('purchase_invoices');
+    await raw.delete('stock_movements');
+    await raw.delete('supplier_entries');
+    await raw.delete('suppliers');
+    await raw.delete('products');
+    await raw.delete('entries');
+    await raw.delete('customers');
+    await raw.delete('expenses');
+
+    final supplierId = await db.saveSupplier(name: 'مورد المنتهي', phone: '', note: '');
+    final productId = await db.saveProduct({
+      'name': 'سلعة منتهية', 'category': 'غذائي', 'barcode': '',
+      'buy_price': 0.0, 'sell_price': 40.0, 'quantity': 0.0, 'min_quantity': 0.0,
+    });
+    final today = DateTime.now();
+    final expiredDate = DateTime(today.year, today.month, today.day - 5);
+    await db.createPurchaseInvoice(
+      supplierId: supplierId,
+      items: [{
+        'product_id': productId, 'quantity': 3.0, 'unit_cost': 12.0,
+        'expiry_date': expiredDate.toIso8601String().substring(0, 10),
+      }],
+    );
+    await db.saveExpirySettings(alertDays: 10, dailyNotification: false);
+    final alerts = await db.getExpiryAlerts();
+    expect(alerts, hasLength(1));
+    expect((alerts.single['days_left'] as num).toInt(), lessThan(0));
+
+    final batchId = alerts.single['id'] as int;
+    await db.disposeStockBatch(batchId: batchId, quantity: 1, reason: 'expiry', note: 'إتلاف اختبار');
+    final afterDisposal = (await db.getProducts()).single;
+    expect((afterDisposal['quantity'] as num).toDouble(), 2);
+    expect(await db.getExpensesTotal(), 12);
+    expect((await raw.query('inventory_adjustments', where: "type='expiry'")), hasLength(1));
+    await expectLater(
+      db.disposeStockBatch(batchId: batchId, quantity: 5, reason: 'expiry'),
+      throwsStateError,
+    );
+
+    final replacementId = await db.replaceExpiredBatch(
+      batchId: batchId,
+      quantity: 1,
+      newExpiryDate: DateTime.now().add(const Duration(days: 90)),
+      note: 'استبدال اختبار',
+    );
+    final productAfterReplacement = (await db.getProducts()).single;
+    expect((productAfterReplacement['quantity'] as num).toDouble(), 2);
+    final oldBatch = (await raw.query('stock_batches', where: 'id=?', whereArgs: [batchId])).single;
+    final newBatch = (await raw.query('stock_batches', where: 'id=?', whereArgs: [replacementId])).single;
+    expect((oldBatch['remaining_quantity'] as num).toDouble(), 1);
+    expect((newBatch['remaining_quantity'] as num).toDouble(), 1);
+    expect(await raw.query('inventory_adjustments', where: "type IN ('replacement_out','replacement_in')"), hasLength(2));
+
+    final futureExpiry = DateTime.now().add(const Duration(days: 20));
+    await db.createPurchaseInvoice(
+      supplierId: supplierId,
+      items: [{
+        'product_id': productId, 'quantity': 1.0, 'unit_cost': 12.0,
+        'expiry_date': futureExpiry.toIso8601String().substring(0, 10),
+      }],
+    );
+    final limitedAlerts = await db.getExpiryAlerts();
+    expect(limitedAlerts.any((row) => (row['id'] as int) == replacementId), isFalse);
+    expect((await db.getExpirySettings())['daily_notification'], 0);
+  });
+
   test('backup export can be restored and invalid backup is rejected', () async {
     final db = AppDatabase.instance;
     final raw = await db.database;
