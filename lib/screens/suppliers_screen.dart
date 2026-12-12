@@ -102,11 +102,12 @@ class _SuppliersScreenState extends State<SuppliersScreen> {
                       : ListView.builder(itemCount: entries.length, itemBuilder: (_, i) {
                           final e = entries[i];
                           final purchase = e['type'] == 'purchase';
+                          final returned = e['type'] == 'return';
                           final date = DateTime.tryParse(e['created_at'] as String? ?? '');
                           return ListTile(
                             dense: true,
-                            leading: Icon(purchase ? Icons.shopping_bag_outlined : Icons.payments_outlined, color: purchase ? Colors.deepOrange : Colors.green),
-                            title: Text(purchase ? 'مشتريات' : 'دفعة للمورد'),
+                            leading: Icon(purchase ? Icons.shopping_bag_outlined : returned ? Icons.assignment_return_outlined : Icons.payments_outlined, color: purchase ? Colors.deepOrange : returned ? Colors.red : Colors.green),
+                            title: Text(purchase ? 'فاتورة شراء' : returned ? 'مرتجع للمورد' : 'دفعة للمورد'),
                             subtitle: Text('${e['note']} • ${date == null ? '' : formatDate(date)}'),
                             trailing: Text(formatMoney((e['amount'] as num).toDouble()), style: const TextStyle(fontWeight: FontWeight.bold)),
                           );
