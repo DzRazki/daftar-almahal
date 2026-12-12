@@ -14,7 +14,7 @@ class AppDatabase {
     final root = await getDatabasesPath();
     _db = await openDatabase(
       p.join(root, 'daftar_almahal.db'),
-      version: 5,
+      version: 6,
       onCreate: (db, version) async {
         await db.execute('''
           CREATE TABLE customers(
@@ -42,12 +42,14 @@ class AppDatabase {
         await _createSalesTables(db);
         await _createSupplierTables(db);
         await _createPurchasingTables(db);
+        await _createSupplierReturnSettlements(db);
       },
       onUpgrade: (db, oldVersion, newVersion) async {
         if (oldVersion < 2) await _createBusinessTables(db);
         if (oldVersion < 3) await _createSalesTables(db);
         if (oldVersion < 4) await _createSupplierTables(db);
         if (oldVersion < 5) await _createPurchasingTables(db);
+        if (oldVersion < 6) await _createSupplierReturnSettlements(db);
       },
       onConfigure: (db) async => db.execute('PRAGMA foreign_keys = ON'),
     );
@@ -221,6 +223,20 @@ class AppDatabase {
     await db.execute('CREATE INDEX IF NOT EXISTS idx_stock_batches_product_expiry ON stock_batches(product_id, expiry_date, received_at)');
     await db.execute('CREATE INDEX IF NOT EXISTS idx_purchase_payments_invoice ON purchase_payments(invoice_id)');
     await db.execute('CREATE INDEX IF NOT EXISTS idx_supplier_returns_invoice ON supplier_returns(invoice_id)');
+  }
+
+  Future<void> _createSupplierReturnSettlements(DatabaseExecutor db) async {
+    await db.execute('''CREATE TABLE IF NOT EXISTS supplier_return_settlements(
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      return_id INTEGER NOT NULL,
+      invoice_id INTEGER NOT NULL,
+      amount REAL NOT NULL CHECK(amount > 0),
+      created_at TEXT NOT NULL,
+      FOREIGN KEY(return_id) REFERENCES supplier_returns(id) ON DELETE RESTRICT,
+      FOREIGN KEY(invoice_id) REFERENCES purchase_invoices(id) ON DELETE RESTRICT
+    )''');
+    await db.execute('CREATE INDEX IF NOT EXISTS idx_return_settlements_return ON supplier_return_settlements(return_id)');
+    await db.execute('CREATE INDEX IF NOT EXISTS idx_return_settlements_invoice ON supplier_return_settlements(invoice_id)');
   }
 
   Future<List<Map<String, Object?>>> getSuppliers({String query = ''}) async {
@@ -602,7 +618,7 @@ class AppDatabase {
     final entries = await db.query('entries', orderBy: 'id');
     return {
       'format': 'daftar-almahal-backup',
-      'version': 5,
+      'version': 6,
       'created_at': DateTime.now().toIso8601String(),
       'customers': customers,
       'entries': entries,
@@ -618,6 +634,7 @@ class AppDatabase {
       'stock_batches': await db.query('stock_batches', orderBy: 'id'),
       'purchase_payments': await db.query('purchase_payments', orderBy: 'id'),
       'supplier_returns': await db.query('supplier_returns', orderBy: 'id'),
+      'supplier_return_settlements': await db.query('supplier_return_settlements', orderBy: 'id'),
       'supplier_return_items': await db.query('supplier_return_items', orderBy: 'id'),
       'inventory_adjustments': await db.query('inventory_adjustments', orderBy: 'id'),
       'expiry_settings': await db.query('expiry_settings', orderBy: 'id'),
@@ -627,7 +644,7 @@ class AppDatabase {
   Future<void> importData(String jsonText) async {
     final decoded = jsonDecode(jsonText);
     if (decoded is! Map || decoded['format'] != 'daftar-almahal-backup' ||
-        (decoded['version'] != 1 && decoded['version'] != 2 && decoded['version'] != 3 && decoded['version'] != 4 && decoded['version'] != 5) || decoded['customers'] is! List ||
+        (decoded['version'] != 1 && decoded['version'] != 2 && decoded['version'] != 3 && decoded['version'] != 4 && decoded['version'] != 5 && decoded['version'] != 6) || decoded['customers'] is! List ||
         decoded['entries'] is! List) {
       throw const FormatException('ملف النسخة الاحتياطية غير صالح.');
     }
@@ -642,6 +659,7 @@ class AppDatabase {
         await txn.insert('entries', Map<String, Object?>.from(item as Map));
       }
       await txn.delete('expiry_settings');
+      await txn.delete('supplier_return_settlements');
       await txn.delete('supplier_return_items');
       await txn.delete('supplier_returns');
       await txn.delete('purchase_payments');
@@ -669,6 +687,9 @@ class AppDatabase {
         for (final item in (decoded['stock_batches'] as List? ?? [])) { await txn.insert('stock_batches', Map<String, Object?>.from(item as Map)); }
         for (final item in (decoded['purchase_payments'] as List? ?? [])) { await txn.insert('purchase_payments', Map<String, Object?>.from(item as Map)); }
         for (final item in (decoded['supplier_returns'] as List? ?? [])) { await txn.insert('supplier_returns', Map<String, Object?>.from(item as Map)); }
+        if ((decoded['version'] as int) >= 6) {
+          for (final item in (decoded['supplier_return_settlements'] as List? ?? [])) { await txn.insert('supplier_return_settlements', Map<String, Object?>.from(item as Map)); }
+        }
         for (final item in (decoded['supplier_return_items'] as List? ?? [])) { await txn.insert('supplier_return_items', Map<String, Object?>.from(item as Map)); }
         for (final item in (decoded['inventory_adjustments'] as List? ?? [])) { await txn.insert('inventory_adjustments', Map<String, Object?>.from(item as Map)); }
         for (final item in (decoded['expiry_settings'] as List? ?? [])) { await txn.insert('expiry_settings', Map<String, Object?>.from(item as Map)); }
