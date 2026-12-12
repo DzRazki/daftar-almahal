@@ -12,10 +12,13 @@ class ExpensesScreen extends StatefulWidget {
 class _ExpensesScreenState extends State<ExpensesScreen>{
  late Future<List<Map<String,Object?>>> items;
  double total=0;
+ double supplierPaymentsTotal=0;
  @override void initState(){super.initState();reload();}
  Future<void> reload()async{
-  final list=AppDatabase.instance.getExpenses();final sum=await AppDatabase.instance.getExpensesTotal();
-  if(mounted)setState((){items=list;total=sum;});
+  final list=AppDatabase.instance.getExpenses();
+  final sum=await AppDatabase.instance.getExpensesTotal();
+  final supplierSum=await AppDatabase.instance.getSupplierPaymentsTotal();
+  if(mounted)setState((){items=list;total=sum;supplierPaymentsTotal=supplierSum;});
  }
  Future<void> _addOtherExpense() async {
   final title=TextEditingController(),cat=TextEditingController(),amount=TextEditingController(),note=TextEditingController();
@@ -134,7 +137,16 @@ class _ExpensesScreenState extends State<ExpensesScreen>{
   floatingActionButton:FloatingActionButton.extended(onPressed:add,icon:const Icon(Icons.add),label:const Text('مصروف جديد')),
   body:Column(children:[
    Container(width:double.infinity,margin:const EdgeInsets.all(16),padding:const EdgeInsets.all(18),decoration:BoxDecoration(color:Theme.of(context).colorScheme.primaryContainer,borderRadius:BorderRadius.circular(18)),
-    child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[const Text('إجمالي المصاريف'),const SizedBox(height:6),Text(formatMoney(total),style:Theme.of(context).textTheme.headlineSmall)])),
+    child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+     const Text('مصاريف التشغيل'),
+     const SizedBox(height:6),
+     Text(formatMoney(total),style:Theme.of(context).textTheme.headlineSmall),
+     const Divider(height:20),
+     Row(children:[
+      const Expanded(child:Text('تسديدات الموردين')),
+      Text(formatMoney(supplierPaymentsTotal),style:const TextStyle(fontWeight:FontWeight.bold)),
+     ]),
+    ])),
    Expanded(child:FutureBuilder<List<Map<String,Object?>>>(future:items,builder:(c,s){
     if(s.connectionState==ConnectionState.waiting)return const Center(child:CircularProgressIndicator());
     if(s.hasError)return const Center(child:Text('تعذر تحميل المصاريف'));
