@@ -100,13 +100,6 @@ class _InventoryScreenState extends State<InventoryScreen>{
   if(saved==true)reload();
  }
 
- Future<bool> _isExpired(Map<String,Object?> batch) {
-  final expiry=DateTime.tryParse(batch['expiry_date']?.toString()??'');
-  if(expiry==null)return Future.value(false);
-  final now=DateTime.now();
-  return Future.value(DateTime(expiry.year,expiry.month,expiry.day).isBefore(DateTime(now.year,now.month,now.day)));
- }
-
  Future<double?> _askBatchQuantity(String title,double max) async {
   final controller=TextEditingController(text:max.toString());
   final result=await showDialog<double>(context:context,builder:(d)=>AlertDialog(
