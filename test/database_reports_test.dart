@@ -153,7 +153,7 @@ void main() {
       receivedAt: DateTime(2026, 12, 1),
       items: [
         {'product_id': productId, 'quantity': 5.0, 'unit_cost': 30.0, 'expiry_date': '2027-12-01'},
-        {'product_name': 'صنف جديد', 'category': 'مواد', 'quantity': 2.0, 'unit_cost': 15.0, 'barcode': '123456'},
+        {'product_name': 'صنف جديد', 'category': 'مواد', 'quantity': 2.0, 'unit_cost': 15.0, 'barcode': '123456', 'sell_price': 20.0},
       ],
     );
 
@@ -221,6 +221,7 @@ void main() {
           'barcode': '123456',
           'quantity': 4.0,
           'unit_cost': 18.0,
+          'sell_price': 20.0,
           'expiry_date': '2028-01-01',
         },
       ],
@@ -240,6 +241,32 @@ void main() {
       repeatedBatches.map((b) => (b['original_quantity'] as num).toDouble()).toList(),
       [2.0, 4.0],
     );
+
+    // Same barcode and name but a different selling price is a distinct stock item.
+    await db.createPurchaseInvoice(
+      supplierId: supplierId,
+      invoiceNumber: 'P-102',
+      receivedAt: DateTime(2026, 12, 3),
+      items: [
+        {
+          'product_name': 'صنف جديد',
+          'category': 'مواد',
+          'barcode': '123456',
+          'quantity': 3.0,
+          'unit_cost': 19.0,
+          'sell_price': 25.0,
+          'expiry_date': '2028-02-01',
+        },
+      ],
+    );
+    final productsWithDifferentSellPrice = await db.getProducts(query: 'صنف جديد');
+    expect(productsWithDifferentSellPrice, hasLength(2));
+    final quantitiesBySellPrice = {
+      for (final p in productsWithDifferentSellPrice)
+        (p['sell_price'] as num).toDouble(): (p['quantity'] as num).toDouble(),
+    };
+    expect(quantitiesBySellPrice[20.0], 6.0);
+    expect(quantitiesBySellPrice[25.0], 3.0);
   });
 
   test('sales atomically reduce stock, create customer debt and export invoices', () async {
