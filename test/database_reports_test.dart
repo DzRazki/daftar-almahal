@@ -123,6 +123,67 @@ void main() {
     expect((restored.single['balance'] as num).toDouble(), 1500);
   });
 
+  test('purchase invoice is unpaid and creates supplier-linked stock batches atomically', () async {
+    final db = AppDatabase.instance;
+    final raw = await db.database;
+    await raw.delete('supplier_return_settlements');
+    await raw.delete('supplier_return_items');
+    await raw.delete('supplier_returns');
+    await raw.delete('purchase_payments');
+    await raw.delete('inventory_adjustments');
+    await raw.delete('stock_batches');
+    await raw.delete('purchase_items');
+    await raw.delete('purchase_invoices');
+    await raw.delete('stock_movements');
+    await raw.delete('products');
+    await raw.delete('supplier_entries');
+    await raw.delete('suppliers');
+
+    final supplierId = await db.saveSupplier(name: 'مورد الفاتورة', phone: '', note: '');
+    final productId = await db.saveProduct({
+      'name': 'سلعة مشتراة', 'category': 'مواد', 'barcode': '',
+      'buy_price': 10.0, 'sell_price': 20.0, 'quantity': 2.0, 'min_quantity': 0.0,
+    });
+
+    final invoiceId = await db.createPurchaseInvoice(
+      supplierId: supplierId,
+      invoiceNumber: 'P-100',
+      receivedAt: DateTime(2026, 12, 1),
+      items: [
+        {'product_id': productId, 'quantity': 5.0, 'unit_cost': 30.0, 'expiry_date': '2027-12-01'},
+        {'product_name': 'صنف جديد', 'category': 'مواد', 'quantity': 2.0, 'unit_cost': 15.0, 'barcode': '123456'},
+      ],
+    );
+
+    final invoices = await db.getPurchaseInvoices(supplierId: supplierId);
+    expect(invoices, hasLength(1));
+    expect(invoices.single['id'], invoiceId);
+    expect((invoices.single['total'] as num).toDouble(), 180);
+    expect((invoices.single['paid'] as num).toDouble(), 0);
+    expect(invoices.single['status'], 'unpaid');
+    expect(await raw.query('purchase_payments'), isEmpty);
+    expect(await db.getPurchaseInvoiceItems(invoiceId), hasLength(2));
+
+    final batches = await raw.query('stock_batches', where: 'supplier_id=?', whereArgs: [supplierId]);
+    expect(batches, hasLength(2));
+    expect(batches.every((b) => (b['remaining_quantity'] as num) > 0), isTrue);
+    final updated = (await db.getProducts()).firstWhere((p) => p['id'] == productId);
+    expect((updated['quantity'] as num).toDouble(), 7);
+    expect((updated['buy_price'] as num).toDouble(), closeTo((2 * 10 + 5 * 30) / 7, 0.0001));
+    expect(await raw.query('stock_movements', where: "note LIKE 'فاتورة شراء رقم %'"), hasLength(2));
+
+    final invoiceCount = (await raw.query('purchase_invoices')).length;
+    await expectLater(
+      db.createPurchaseInvoice(
+        supplierId: supplierId,
+        items: [{'product_id': 999999, 'quantity': 1.0, 'unit_cost': 5.0}],
+      ),
+      throwsStateError,
+    );
+    expect((await raw.query('purchase_invoices')).length, invoiceCount);
+    expect((await raw.query('stock_batches')).length, 2);
+  });
+
   test('sales atomically reduce stock, create customer debt and export invoices', () async {
     final db = AppDatabase.instance;
     final raw = await db.database;
