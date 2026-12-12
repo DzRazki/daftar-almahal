@@ -458,8 +458,26 @@ class AppDatabase {
 
   Future<List<Map<String, Object?>>> getSupplierEntries(int supplierId) async {
     final db = await database;
-    return db.query('supplier_entries', where: 'supplier_id=?', whereArgs: [supplierId],
-      orderBy: 'created_at DESC, id DESC');
+    return db.rawQuery("""
+      SELECT * FROM (
+        SELECT id, supplier_id, type, amount, note, created_at
+        FROM supplier_entries WHERE supplier_id=?
+        UNION ALL
+        SELECT id, supplier_id, 'purchase' AS type, total AS amount,
+          CASE WHEN invoice_number='' THEN 'فاتورة شراء رقم ' || id ELSE 'فاتورة شراء ' || invoice_number END AS note,
+          created_at
+        FROM purchase_invoices WHERE supplier_id=?
+        UNION ALL
+        SELECT id, supplier_id, 'payment' AS type, amount,
+          'تسديد فاتورة شراء رقم ' || invoice_id || CASE WHEN note='' THEN '' ELSE ' - ' || note END AS note,
+          paid_at AS created_at
+        FROM purchase_payments WHERE supplier_id=?
+        UNION ALL
+        SELECT id, supplier_id, 'return' AS type, amount,
+          'مرتجع فاتورة شراء رقم ' || invoice_id AS note, created_at
+        FROM supplier_returns WHERE supplier_id=?
+      ) ORDER BY created_at DESC, id DESC
+    """, [supplierId, supplierId, supplierId, supplierId]);
   }
 
   Future<int> createSale({
