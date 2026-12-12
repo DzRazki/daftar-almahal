@@ -23,7 +23,7 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
-  int _lowStockCount = 0, _invoiceCount = 0;
+  int _lowStockCount = 0, _invoiceCount = 0, _expiredCount = 0, _nearExpiryCount = 0;
   double _sales = 0, _profit = 0;
   List<Map<String, Object?>> _recentSales = [];
 
@@ -38,6 +38,7 @@ class _HomeScreenState extends State<HomeScreen> {
       AppDatabase.instance.getLowStockProducts(),
       AppDatabase.instance.getSalesTotals(DateTime.now()),
       AppDatabase.instance.getRecentOperations(),
+      AppDatabase.instance.getExpiryAlerts(),
     ]);
     if (!mounted) return;
     final totals = values[1] as Map<String, Object?>;
@@ -46,7 +47,13 @@ class _HomeScreenState extends State<HomeScreen> {
         ((totals['expenses'] as num?)?.toDouble() ?? 0);
     _invoiceCount = (totals['count'] as num?)?.toInt() ?? 0;
     _recentSales = (values[2] as List<Map<String, Object?>>).take(3).toList();
-    setState(() => _lowStockCount = (values[0] as List).length);
+    final expiryAlerts = values[3] as List<Map<String, Object?>>;
+    final expired = expiryAlerts.where((row) => ((row['days_left'] as num?)?.toInt() ?? 0) < 0).length;
+    setState(() {
+      _lowStockCount = (values[0] as List).length;
+      _expiredCount = expired;
+      _nearExpiryCount = expiryAlerts.length - expired;
+    });
   }
 
   void _open(Widget page) => Navigator.push(
@@ -260,6 +267,38 @@ class _HomeScreenState extends State<HomeScreen> {
                           ),
                           trailing: const Icon(Icons.chevron_left,
                               color: Color(0xFF68400B)),
+                          onTap: () => _open(const InventoryScreen()),
+                        ),
+                      ),
+                    ],
+                    if (_expiredCount > 0) ...[
+                      const SizedBox(height: 10),
+                      Material(
+                        color: const Color(0xFFFFD9DE),
+                        borderRadius: BorderRadius.circular(14),
+                        child: ListTile(
+                          leading: const Icon(Icons.error_outline, color: Color(0xFFB42318), size: 28),
+                          title: Text(
+                            'تحذير: $_expiredCount منتجات منتهية الصلاحية',
+                            style: const TextStyle(fontWeight: FontWeight.w800, color: Color(0xFF8A1C13)),
+                          ),
+                          trailing: const Icon(Icons.chevron_left, color: Color(0xFF8A1C13)),
+                          onTap: () => _open(const InventoryScreen()),
+                        ),
+                      ),
+                    ],
+                    if (_nearExpiryCount > 0) ...[
+                      const SizedBox(height: 10),
+                      Material(
+                        color: const Color(0xFFFFE7C2),
+                        borderRadius: BorderRadius.circular(14),
+                        child: ListTile(
+                          leading: const Icon(Icons.schedule, color: Color(0xFF9B5700), size: 28),
+                          title: Text(
+                            'تنبيه: $_nearExpiryCount منتجات قاربت على الانتهاء',
+                            style: const TextStyle(fontWeight: FontWeight.w800, color: Color(0xFF754000)),
+                          ),
+                          trailing: const Icon(Icons.chevron_left, color: Color(0xFF754000)),
                           onTap: () => _open(const InventoryScreen()),
                         ),
                       ),
