@@ -415,9 +415,13 @@ class AppDatabase {
   Future<List<Map<String, Object?>>> getSupplierInvoiceBalance(int supplierId) async {
     final db = await database;
     return db.rawQuery("""
-      SELECT i.*, (i.total - i.paid) AS remaining
+      SELECT i.*,
+        (i.total-i.paid-COALESCE((SELECT SUM(rs.amount) FROM supplier_return_settlements rs
+          WHERE rs.invoice_id=i.id),0)) AS remaining
       FROM purchase_invoices i
       WHERE i.supplier_id=? AND i.status!='paid'
+        AND (i.total-i.paid-COALESCE((SELECT SUM(rs.amount) FROM supplier_return_settlements rs
+          WHERE rs.invoice_id=i.id),0))>0.000001
       ORDER BY i.created_at, i.id
     """, [supplierId]);
   }
@@ -442,8 +446,9 @@ class AppDatabase {
       SELECT s.*,
         COALESCE((SELECT SUM(CASE WHEN e.type='purchase' THEN e.amount ELSE -e.amount END)
           FROM supplier_entries e WHERE e.supplier_id=s.id),0)
-        + COALESCE((SELECT SUM(i.total-i.paid) FROM purchase_invoices i
-          WHERE i.supplier_id=s.id),0) AS balance
+        + COALESCE((SELECT SUM(i.total-i.paid-COALESCE((
+            SELECT SUM(rs.amount) FROM supplier_return_settlements rs WHERE rs.invoice_id=i.id
+          ),0)) FROM purchase_invoices i WHERE i.supplier_id=s.id),0) AS balance
       FROM suppliers s
       WHERE s.name LIKE ? OR s.phone LIKE ?
       ORDER BY s.name COLLATE NOCASE
@@ -786,6 +791,164 @@ class AppDatabase {
       ${productId == null ? '' : 'WHERE b.product_id=?'}
       ORDER BY date(b.expiry_date) IS NULL, date(b.expiry_date), b.received_at
     """, productId == null ? [] : [productId]);
+  }
+
+  Future<int> createSupplierReturn({
+    required int invoiceId,
+    required List<Map<String, Object?>> items,
+    required String reason,
+    String settlementMethod = 'next_invoice',
+    int? settlementInvoiceId,
+    String note = '',
+  }) async {
+    const allowedReasons = {'damaged', 'expired', 'order_error', 'other'};
+    if (items.isEmpty || !allowedReasons.contains(reason)) {
+      throw ArgumentError('بيانات مرتجع المورد غير صالحة');
+    }
+    if (settlementMethod != 'cash_refund' && settlementMethod != 'next_invoice') {
+      throw ArgumentError('طريقة تسوية المرتجع غير صالحة');
+    }
+    final db = await database;
+    return db.transaction((txn) async {
+      final invoices = await txn.query('purchase_invoices', where: 'id=?', whereArgs: [invoiceId]);
+      if (invoices.isEmpty) throw StateError('فاتورة الشراء غير موجودة');
+      final invoice = invoices.first;
+      final supplierId = invoice['supplier_id'] as int;
+      final prepared = <Map<String, Object?>>[];
+      final batchRemaining = <int, double>{};
+      var total = 0.0;
+
+      for (final line in items) {
+        final purchaseItemId = line['purchase_item_id'] as int?;
+        final batchId = line['batch_id'] as int?;
+        final quantity = (line['quantity'] as num?)?.toDouble() ?? 0;
+        if (purchaseItemId == null || batchId == null || quantity <= 0) {
+          throw ArgumentError('حدد صنفاً ودفعة وكمية صحيحة للمرتجع');
+        }
+        final purchaseItems = await txn.query('purchase_items',
+          where: 'id=? AND invoice_id=?', whereArgs: [purchaseItemId, invoiceId]);
+        if (purchaseItems.isEmpty) throw StateError('الصنف لا يتبع فاتورة الشراء المحددة');
+        final batches = await txn.query('stock_batches',
+          where: 'id=? AND purchase_item_id=? AND supplier_id=?',
+          whereArgs: [batchId, purchaseItemId, supplierId]);
+        if (batches.isEmpty) throw StateError('دفعة المخزون لا تتبع المورد والفاتورة المحددين');
+        final batch = batches.first;
+        final remaining = batchRemaining[batchId] ?? (batch['remaining_quantity'] as num).toDouble();
+        if (quantity > remaining) throw StateError('كمية المرتجع أكبر من المتبقي في الدفعة');
+        batchRemaining[batchId] = remaining - quantity;
+        final unitCost = (batch['unit_cost'] as num).toDouble();
+        prepared.add({
+          'purchase_item_id': purchaseItemId,
+          'batch_id': batchId,
+          'product_id': batch['product_id'],
+          'quantity': quantity,
+          'unit_cost': unitCost,
+        });
+        total += quantity * unitCost;
+      }
+      if (total <= 0) throw StateError('قيمة المرتجع يجب أن تكون أكبر من صفر');
+
+      final alreadyAllocated = await txn.rawQuery(
+        'SELECT COALESCE(SUM(amount),0) AS amount FROM supplier_return_settlements WHERE invoice_id=?',
+        [invoiceId],
+      );
+      final sourceRemaining = ((invoice['total'] as num).toDouble() -
+        (invoice['paid'] as num).toDouble() -
+        ((alreadyAllocated.first['amount'] as num).toDouble())).clamp(0.0, double.infinity).toDouble();
+      final sourceOffset = total < sourceRemaining ? total : sourceRemaining;
+      final excess = total - sourceOffset;
+      int? targetInvoiceId;
+      if (excess > 0.000001 && settlementMethod == 'next_invoice') {
+        if (settlementInvoiceId == null || settlementInvoiceId <= invoiceId) {
+          throw StateError('اختر فاتورة شراء لاحقة لتطبيق رصيد المرتجع عليها');
+        }
+        final targets = await txn.query('purchase_invoices',
+          where: 'id=? AND supplier_id=?', whereArgs: [settlementInvoiceId, supplierId]);
+        if (targets.isEmpty) throw StateError('الفاتورة المستهدفة لا تخص هذا المورد');
+        final target = targets.first;
+        final targetAllocated = await txn.rawQuery(
+          'SELECT COALESCE(SUM(amount),0) AS amount FROM supplier_return_settlements WHERE invoice_id=?',
+          [settlementInvoiceId],
+        );
+        final targetRemaining = (target['total'] as num).toDouble() -
+          (target['paid'] as num).toDouble() -
+          ((targetAllocated.first['amount'] as num).toDouble());
+        if (excess > targetRemaining + 0.000001) {
+          throw StateError('قيمة الخصم أكبر من المبلغ المتبقي في الفاتورة اللاحقة');
+        }
+        targetInvoiceId = settlementInvoiceId;
+      }
+
+      final now = DateTime.now().toIso8601String();
+      final returnId = await txn.insert('supplier_returns', {
+        'invoice_id': invoiceId,
+        'supplier_id': supplierId,
+        'amount': total,
+        'reason': reason,
+        'settlement_method': settlementMethod,
+        'settled': 1,
+        'created_at': now,
+        'note': note,
+      });
+
+      for (final line in prepared) {
+        final productId = line['product_id'] as int;
+        final quantity = line['quantity'] as double;
+        final batchId = line['batch_id'] as int;
+        final batch = (await txn.query('stock_batches', where: 'id=?', whereArgs: [batchId])).first;
+        final productRows = await txn.query('products', where: 'id=?', whereArgs: [productId]);
+        if (productRows.isEmpty) throw StateError('الصنف المرتبط بالدفعة غير موجود');
+        final productQuantity = (productRows.first['quantity'] as num).toDouble();
+        if (quantity > productQuantity) throw StateError('كمية المخزون الإجمالية غير كافية للمرتجع');
+        await txn.update('stock_batches', {'remaining_quantity': batchRemaining[batchId]},
+          where: 'id=?', whereArgs: [batchId]);
+        await txn.update('products', {
+          'quantity': productQuantity - quantity,
+          'updated_at': now,
+        }, where: 'id=?', whereArgs: [productId]);
+        await txn.insert('supplier_return_items', {
+          'return_id': returnId,
+          'purchase_item_id': line['purchase_item_id'],
+          'batch_id': batchId,
+          'quantity': quantity,
+          'unit_cost': line['unit_cost'],
+        });
+        await txn.insert('inventory_adjustments', {
+          'product_id': productId,
+          'batch_id': batchId,
+          'type': 'supplier_return',
+          'quantity': quantity,
+          'unit_cost': line['unit_cost'],
+          'reference_id': returnId,
+          'note': note,
+          'created_at': now,
+        });
+        await txn.insert('stock_movements', {
+          'product_id': productId,
+          'type': 'out',
+          'quantity': quantity,
+          'note': 'مرتجع للمورد رقم $returnId',
+          'created_at': now,
+        });
+      }
+      if (sourceOffset > 0.000001) {
+        await txn.insert('supplier_return_settlements', {
+          'return_id': returnId,
+          'invoice_id': invoiceId,
+          'amount': sourceOffset,
+          'created_at': now,
+        });
+      }
+      if (targetInvoiceId != null && excess > 0.000001) {
+        await txn.insert('supplier_return_settlements', {
+          'return_id': returnId,
+          'invoice_id': targetInvoiceId,
+          'amount': excess,
+          'created_at': now,
+        });
+      }
+      return returnId;
+    });
   }
 
   Future<int> disposeStockBatch({
