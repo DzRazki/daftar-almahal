@@ -654,7 +654,7 @@ class AppDatabase {
 
   Future<double> getExpensesTotal() async {
     final db = await database;
-    final rows = await db.rawQuery('SELECT COALESCE(SUM(amount),0) total FROM expenses WHERE category!='supplier_payment'');
+    final rows = await db.rawQuery("SELECT COALESCE(SUM(amount),0) total FROM expenses WHERE category!='supplier_payment'");
     return (rows.first['total'] as num).toDouble();
   }
 
