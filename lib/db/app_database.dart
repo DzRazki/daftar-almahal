@@ -346,6 +346,15 @@ class AppDatabase {
               [name, unitCost, sellPrice],
             );
           }
+          if (matches.isEmpty) {
+            matches = await txn.rawQuery(
+              '''SELECT id FROM products
+                 WHERE lower(trim(name))=lower(trim(?))
+                   AND buy_price=? AND sell_price=?
+                 ORDER BY id LIMIT 1''',
+              [name, unitCost, sellPrice],
+            );
+          }
           if (matches.isNotEmpty) {
             productId = matches.first['id'] as int;
             await txn.update('products', {'is_archived': 0, 'updated_at': now}, where: 'id=?', whereArgs: [productId]);
