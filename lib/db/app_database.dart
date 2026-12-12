@@ -359,6 +359,52 @@ class AppDatabase {
       orderBy: 'created_at DESC, id DESC');
   }
 
+  /// Pays an existing purchase invoice partially or in full.
+  /// Supplier payments are visible in expenses but excluded from operating expenses.
+  Future<int> payPurchaseInvoice({
+    required int invoiceId,
+    required double amount,
+    String note = '',
+    DateTime? paidAt,
+  }) async {
+    if (amount <= 0) throw ArgumentError('قيمة الدفعة يجب أن تكون أكبر من صفر');
+    final db = await database;
+    return db.transaction((txn) async {
+      final rows = await txn.query('purchase_invoices', where: 'id=?', whereArgs: [invoiceId]);
+      if (rows.isEmpty) throw StateError('فاتورة الشراء غير موجودة');
+      final invoice = rows.first;
+      final total = (invoice['total'] as num).toDouble();
+      final paid = (invoice['paid'] as num).toDouble();
+      final remaining = total - paid;
+      if (amount > remaining + 0.000001) throw StateError('قيمة الدفعة أكبر من المبلغ المتبقي في الفاتورة');
+      final now = (paidAt ?? DateTime.now()).toIso8601String();
+      final supplierId = invoice['supplier_id'] as int;
+      final supplierRows = await txn.query('suppliers', columns: ['name'], where: 'id=?', whereArgs: [supplierId]);
+      final supplierName = supplierRows.isEmpty ? 'المورد' : supplierRows.first['name'].toString();
+      final expenseId = await txn.insert('expenses', {
+        'title': 'تخليص مورد - $supplierName',
+        'category': 'supplier_payment',
+        'amount': amount,
+        'note': note,
+        'created_at': now,
+      });
+      await txn.insert('purchase_payments', {
+        'invoice_id': invoiceId,
+        'supplier_id': supplierId,
+        'amount': amount,
+        'expense_id': expenseId,
+        'paid_at': now,
+        'note': note,
+      });
+      final nextPaid = paid + amount;
+      await txn.update('purchase_invoices', {
+        'paid': nextPaid,
+        'status': nextPaid >= total - 0.000001 ? 'paid' : 'partial',
+      }, where: 'id=?', whereArgs: [invoiceId]);
+      return expenseId;
+    });
+  }
+
   Future<List<Map<String, Object?>>> getPurchaseInvoiceItems(int invoiceId) async {
     final db = await database;
     return db.query('purchase_items', where: 'invoice_id=?', whereArgs: [invoiceId], orderBy: 'id');
@@ -378,10 +424,13 @@ class AppDatabase {
     final db = await database;
     return db.rawQuery('''
       SELECT s.*,
-        COALESCE(SUM(CASE WHEN e.type='purchase' THEN e.amount ELSE -e.amount END),0) AS balance
-      FROM suppliers s LEFT JOIN supplier_entries e ON e.supplier_id=s.id
+        COALESCE((SELECT SUM(CASE WHEN e.type='purchase' THEN e.amount ELSE -e.amount END)
+          FROM supplier_entries e WHERE e.supplier_id=s.id),0)
+        + COALESCE((SELECT SUM(i.total-i.paid) FROM purchase_invoices i
+          WHERE i.supplier_id=s.id),0) AS balance
+      FROM suppliers s
       WHERE s.name LIKE ? OR s.phone LIKE ?
-      GROUP BY s.id ORDER BY s.name COLLATE NOCASE
+      ORDER BY s.name COLLATE NOCASE
     ''', ['%$query%', '%$query%']);
   }
 
@@ -605,7 +654,7 @@ class AppDatabase {
 
   Future<double> getExpensesTotal() async {
     final db = await database;
-    final rows = await db.rawQuery('SELECT COALESCE(SUM(amount),0) total FROM expenses');
+    final rows = await db.rawQuery('SELECT COALESCE(SUM(amount),0) total FROM expenses WHERE category!='supplier_payment'');
     return (rows.first['total'] as num).toDouble();
   }
 
@@ -622,6 +671,8 @@ class AppDatabase {
 
   Future<void> deleteExpense(int id) async {
     final db = await database;
+    final linked = await db.query('purchase_payments', columns: ['id'], where: 'expense_id=?', whereArgs: [id], limit: 1);
+    if (linked.isNotEmpty) throw StateError('لا يمكن حذف دفعة مورد مرتبطة بفاتورة شراء');
     await db.delete('expenses', where: 'id=?', whereArgs: [id]);
   }
 
