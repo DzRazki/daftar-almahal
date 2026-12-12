@@ -59,16 +59,17 @@ class _PurchaseInvoiceFormPageState extends State<PurchaseInvoiceFormPage> {
         break;
       }
     }
+    final matchedProduct = match;
     setState(() {
       line.barcode.text = value;
-      if (match != null) {
-        line.productId = match!['id'] as int;
-        line.name.text = match['name'].toString();
+      if (matchedProduct != null) {
+        line.productId = matchedProduct['id'] as int;
+        line.name.text = matchedProduct['name'].toString();
         if (line.unitCost.text.trim().isEmpty) {
-          line.unitCost.text = (match['buy_price'] as num).toString();
+          line.unitCost.text = (matchedProduct['buy_price'] as num).toString();
         }
         if (line.sellPrice.text.trim().isEmpty) {
-          line.sellPrice.text = (match['sell_price'] as num).toString();
+          line.sellPrice.text = (matchedProduct['sell_price'] as num).toString();
         }
       } else {
         line.productId = null;
