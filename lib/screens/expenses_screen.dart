@@ -140,9 +140,9 @@ class _ExpensesScreenState extends State<ExpensesScreen>{
     if(s.hasError)return const Center(child:Text('تعذر تحميل المصاريف'));
     final rows=s.data??[];if(rows.isEmpty)return const Center(child:Text('لا توجد مصاريف'));
     return ListView.builder(itemCount:rows.length,itemBuilder:(c,i){final e=rows[i];return Card(margin:const EdgeInsets.symmetric(horizontal:16,vertical:4),child:ListTile(
-     leading:const Icon(Icons.receipt_long),title:Text(e['title'].toString()),subtitle:Text('${e['category']} • ${formatDate(DateTime.parse(e['created_at'] as String))}'),
+     leading:const Icon(Icons.receipt_long),title:Text(e['title'].toString()),subtitle:Text('${e['category'] == 'supplier_payment' ? 'تخليص مورد' : e['category']} • ${formatDate(DateTime.parse(e['created_at'] as String))}'),
      trailing:Text(formatMoney((e['amount'] as num).toDouble()),style:const TextStyle(color:Colors.deepOrange,fontWeight:FontWeight.bold)),
-     onLongPress:()async{final yes=await showDialog<bool>(context:context,builder:(d)=>AlertDialog(title:const Text('حذف المصروف؟'),actions:[TextButton(onPressed:()=>Navigator.pop(d,false),child:const Text('إلغاء')),FilledButton(onPressed:()=>Navigator.pop(d,true),child:const Text('حذف'))]));if(yes==true){await AppDatabase.instance.deleteExpense(e['id'] as int);await reload();}}
+     onLongPress:e['category'] == 'supplier_payment' ? null : ()async{final yes=await showDialog<bool>(context:context,builder:(d)=>AlertDialog(title:const Text('حذف المصروف؟'),actions:[TextButton(onPressed:()=>Navigator.pop(d,false),child:const Text('إلغاء')),FilledButton(onPressed:()=>Navigator.pop(d,true),child:const Text('حذف'))]));if(yes==true){await AppDatabase.instance.deleteExpense(e['id'] as int);await reload();}}
     ));});
    }))
   ]));
