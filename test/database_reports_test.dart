@@ -184,6 +184,7 @@ void main() {
     expect(paidInvoice['status'], 'paid');
     expect(await raw.query('purchase_payments'), hasLength(2));
     expect(await db.getExpenses(), hasLength(2));
+    expect(await db.getSupplierPaymentsTotal(), 180);
     await db.addExpense(title: 'كراء المحل', category: 'operating', amount: 25, note: '');
     expect(await db.getExpensesTotal(), 25);
     expect((await db.getSalesTotals(DateTime(2026, 12)))['expenses'], 25);
