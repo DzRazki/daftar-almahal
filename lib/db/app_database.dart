@@ -773,6 +773,21 @@ class AppDatabase {
     """, [days]);
   }
 
+  Future<List<Map<String, Object?>>> getStockBatches({int? productId}) async {
+    final db = await database;
+    return db.rawQuery("""
+      SELECT b.*, p.name AS product_name, s.name AS supplier_name,
+        inv.invoice_number
+      FROM stock_batches b
+      INNER JOIN products p ON p.id=b.product_id
+      INNER JOIN suppliers s ON s.id=b.supplier_id
+      INNER JOIN purchase_items pi ON pi.id=b.purchase_item_id
+      INNER JOIN purchase_invoices inv ON inv.id=pi.invoice_id
+      ${productId == null ? '' : 'WHERE b.product_id=?'}
+      ORDER BY date(b.expiry_date) IS NULL, date(b.expiry_date), b.received_at
+    """, productId == null ? [] : [productId]);
+  }
+
   Future<int> disposeStockBatch({
     required int batchId,
     required double quantity,
