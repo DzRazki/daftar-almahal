@@ -89,7 +89,7 @@ void main() {
     expect((await db.getExpenses()).single['title'], 'كهرباء');
 
     final backup = await db.exportData();
-    expect(backup['version'], 7);
+    expect(backup['version'], 8);
     await raw.delete('expenses');
     await raw.delete('stock_movements');
     await raw.delete('products');
@@ -114,7 +114,7 @@ void main() {
     expect(await db.getSupplierEntries(id), hasLength(2));
 
     final backup = await db.exportData();
-    expect(backup['version'], 7);
+    expect(backup['version'], 8);
     await raw.delete('supplier_entries');
     await raw.delete('suppliers');
     await db.importData(jsonEncode(backup));
@@ -270,7 +270,7 @@ void main() {
     final afterRejectedSale = await db.getProducts();
     expect((afterRejectedSale.firstWhere((p) => p['id'] == productId)['quantity'] as num).toDouble(), 7);
     final backup = await db.exportData();
-    expect(backup['version'], 7);
+    expect(backup['version'], 8);
     await raw.delete('sale_item_batch_allocations');
     await raw.delete('sale_items');
     await raw.delete('sales');
@@ -514,6 +514,28 @@ void main() {
     expect((target['remaining'] as num).toDouble(), 50);
     expect((await db.getSuppliers(query: 'مورد المرتجعات')).single['balance'], 50);
     expect((await raw.query('supplier_return_items')).length, 3);
+
+    final oversizedSourceInvoice = await db.createPurchaseInvoice(
+      supplierId: supplierId,
+      items: [{'product_id': productId, 'quantity': 1.0, 'unit_cost': 100.0}],
+    );
+    final oversizedItem = (await db.getPurchaseInvoiceItems(oversizedSourceInvoice)).single;
+    final oversizedBatch = (await raw.query('stock_batches',
+      where: 'purchase_item_id=?', whereArgs: [oversizedItem['id']])).single;
+    final returnCountBeforeReject = (await raw.query('supplier_returns')).length;
+    await expectLater(
+      db.createSupplierReturn(
+        invoiceId: oversizedSourceInvoice,
+        items: [{'purchase_item_id': oversizedItem['id'], 'batch_id': oversizedBatch['id'], 'quantity': 1.0}],
+        reason: 'other',
+        settlementMethod: 'next_invoice',
+        settlementInvoiceId: secondInvoice,
+      ),
+      throwsStateError,
+    );
+    expect((await raw.query('supplier_returns')).length, returnCountBeforeReject);
+    expect((await raw.query('stock_batches', where: 'id=?', whereArgs: [oversizedBatch['id']])).single['remaining_quantity'], 1);
+
     await expectLater(
       db.createSupplierReturn(
         invoiceId: firstInvoice,
