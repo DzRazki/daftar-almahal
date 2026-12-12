@@ -79,8 +79,8 @@ jobs:
           if gradle.suffix == ".kts":
               if "isCoreLibraryDesugaringEnabled" not in source:
                   source, count = re.subn(
-                      r"(compileOptions\\s*\\{)",
-                      r"\\1\\n        isCoreLibraryDesugaringEnabled = true",
+                      r"(compileOptions\s*\{)",
+                      r"\1\n        isCoreLibraryDesugaringEnabled = true",
                       source, count=1
                   )
                   if count != 1:
@@ -89,8 +89,8 @@ jobs:
           else:
               if "coreLibraryDesugaringEnabled" not in source:
                   source, count = re.subn(
-                      r"(compileOptions\\s*\\{)",
-                      r"\\1\\n        coreLibraryDesugaringEnabled true",
+                      r"(compileOptions\s*\{)",
+                      r"\1\n        coreLibraryDesugaringEnabled true",
                       source, count=1
                   )
                   if count != 1:
@@ -99,8 +99,8 @@ jobs:
 
           if "desugar_jdk_libs" not in source:
               source, count = re.subn(
-                  r"(dependencies\\s*\\{)",
-                  lambda m: m.group(1) + "\\n    " + dependency,
+                  r"(dependencies\s*\{)",
+                  lambda m: m.group(1) + "\n    " + dependency,
                   source, count=1
               )
               if count != 1:
