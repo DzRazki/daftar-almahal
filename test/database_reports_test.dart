@@ -184,6 +184,7 @@ void main() {
     expect(await raw.query('purchase_payments'), hasLength(2));
     expect(await db.getExpenses(), hasLength(2));
     expect(await db.getExpensesTotal(), 0);
+    expect((await db.getSalesTotals(DateTime(2026, 12)))['expenses'], 0);
     final supplierAfterPayment = (await db.getSuppliers(query: 'مورد الفاتورة')).single;
     expect((supplierAfterPayment['balance'] as num).toDouble(), 0);
     await expectLater(db.payPurchaseInvoice(invoiceId: invoiceId, amount: 1), throwsStateError);
@@ -394,6 +395,7 @@ void main() {
     final afterDisposal = (await db.getProducts()).single;
     expect((afterDisposal['quantity'] as num).toDouble(), 2);
     expect(await db.getExpensesTotal(), 12);
+    expect((await db.getSalesTotals(DateTime.now()))['expenses'], 12);
     expect((await raw.query('inventory_adjustments', where: "type='expiry'")), hasLength(1));
     await expectLater(
       db.disposeStockBatch(batchId: batchId, quantity: 5, reason: 'expiry'),
