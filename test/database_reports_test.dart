@@ -89,11 +89,12 @@ void main() {
     expect((await db.getExpenses()).single['title'], 'كهرباء');
 
     final backup = await db.exportData();
-    expect(backup['version'], 5);
+    expect(backup['version'], 6);
     await raw.delete('expenses');
     await raw.delete('stock_movements');
     await raw.delete('products');
     await db.importData(jsonEncode(backup));
+    expect(await raw.query('supplier_return_settlements'), isEmpty);
     expect((await db.getProducts()).single['name'], 'منتج اختبار');
     expect(await db.getExpensesTotal(), 1200);
   });
@@ -113,7 +114,7 @@ void main() {
     expect(await db.getSupplierEntries(id), hasLength(2));
 
     final backup = await db.exportData();
-    expect(backup['version'], 5);
+    expect(backup['version'], 6);
     await raw.delete('supplier_entries');
     await raw.delete('suppliers');
     await db.importData(jsonEncode(backup));
@@ -178,7 +179,7 @@ void main() {
     final afterRejectedSale = await db.getProducts();
     expect((afterRejectedSale.firstWhere((p) => p['id'] == productId)['quantity'] as num).toDouble(), 7);
     final backup = await db.exportData();
-    expect(backup['version'], 5);
+    expect(backup['version'], 6);
     await raw.delete('sale_items');
     await raw.delete('sales');
     await db.importData(jsonEncode(backup));
