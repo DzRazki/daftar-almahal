@@ -89,7 +89,7 @@ void main() {
     expect((await db.getExpenses()).single['title'], 'كهرباء');
 
     final backup = await db.exportData();
-    expect(backup['version'], 6);
+    expect(backup['version'], 7);
     await raw.delete('expenses');
     await raw.delete('stock_movements');
     await raw.delete('products');
@@ -114,7 +114,7 @@ void main() {
     expect(await db.getSupplierEntries(id), hasLength(2));
 
     final backup = await db.exportData();
-    expect(backup['version'], 6);
+    expect(backup['version'], 7);
     await raw.delete('supplier_entries');
     await raw.delete('suppliers');
     await db.importData(jsonEncode(backup));
@@ -203,6 +203,7 @@ void main() {
   test('sales atomically reduce stock, create customer debt and export invoices', () async {
     final db = AppDatabase.instance;
     final raw = await db.database;
+    await raw.delete('sale_item_batch_allocations');
     await raw.delete('sale_items');
     await raw.delete('sales');
     await raw.delete('supplier_return_settlements');
@@ -266,12 +267,85 @@ void main() {
     final afterRejectedSale = await db.getProducts();
     expect((afterRejectedSale.firstWhere((p) => p['id'] == productId)['quantity'] as num).toDouble(), 7);
     final backup = await db.exportData();
-    expect(backup['version'], 6);
+    expect(backup['version'], 7);
+    await raw.delete('sale_item_batch_allocations');
     await raw.delete('sale_items');
     await raw.delete('sales');
     await db.importData(jsonEncode(backup));
     expect(await db.getSales(), hasLength(1));
     expect(await db.getSaleItems(saleId), hasLength(2));
+  });
+
+  test('sales consume the earliest valid expiry batches and reject expired stock', () async {
+    final db = AppDatabase.instance;
+    final raw = await db.database;
+    await raw.delete('sale_item_batch_allocations');
+    await raw.delete('sale_items');
+    await raw.delete('sales');
+    await raw.delete('supplier_return_settlements');
+    await raw.delete('supplier_return_items');
+    await raw.delete('supplier_returns');
+    await raw.delete('purchase_payments');
+    await raw.delete('inventory_adjustments');
+    await raw.delete('stock_batches');
+    await raw.delete('purchase_items');
+    await raw.delete('purchase_invoices');
+    await raw.delete('stock_movements');
+    await raw.delete('supplier_entries');
+    await raw.delete('suppliers');
+    await raw.delete('products');
+    await raw.delete('entries');
+    await raw.delete('customers');
+    await raw.delete('expenses');
+
+    final supplierId = await db.saveSupplier(name: 'مورد الصلاحية', phone: '', note: '');
+    final productId = await db.saveProduct({
+      'name': 'منتج بصلاحية', 'category': 'غذائي', 'barcode': '',
+      'buy_price': 0.0, 'sell_price': 50.0, 'quantity': 0.0, 'min_quantity': 0.0,
+    });
+    final today = DateTime.now();
+    final firstExpiry = DateTime(today.year, today.month, today.day + 10);
+    final secondExpiry = DateTime(today.year, today.month, today.day + 20);
+    final invoiceId = await db.createPurchaseInvoice(
+      supplierId: supplierId,
+      items: [
+        {'product_id': productId, 'quantity': 2.0, 'unit_cost': 10.0, 'expiry_date': firstExpiry.toIso8601String().substring(0, 10)},
+        {'product_id': productId, 'quantity': 3.0, 'unit_cost': 20.0, 'expiry_date': secondExpiry.toIso8601String().substring(0, 10)},
+      ],
+    );
+    final batches = await raw.query('stock_batches', where: 'supplier_id=?', whereArgs: [supplierId], orderBy: 'expiry_date');
+    expect(batches, hasLength(2));
+    final saleId = await db.createSale(productId: productId, quantity: 3, unitPrice: 50, paid: 150);
+    final after = await raw.query('stock_batches', where: 'supplier_id=?', whereArgs: [supplierId], orderBy: 'expiry_date');
+    expect((after[0]['remaining_quantity'] as num).toDouble(), 0);
+    expect((after[1]['remaining_quantity'] as num).toDouble(), 2);
+    final saleItems = await db.getSaleItems(saleId);
+    expect((saleItems.single['unit_cost'] as num).toDouble(), closeTo(40 / 3, 0.0001));
+    final allocations = await raw.query('sale_item_batch_allocations', where: 'sale_item_id=?', whereArgs: [saleItems.single['id']]);
+    expect(allocations, hasLength(2));
+    expect(allocations.first['batch_id'], batches.first['id']);
+    expect(allocations.last['batch_id'], batches.last['id']);
+
+    final expiredProductId = await db.saveProduct({
+      'name': 'منتج منتهي', 'category': 'غذائي', 'barcode': '',
+      'buy_price': 12.0, 'sell_price': 30.0, 'quantity': 0.0, 'min_quantity': 0.0,
+    });
+    await db.createPurchaseInvoice(
+      supplierId: supplierId,
+      items: [{
+        'product_id': expiredProductId,
+        'quantity': 1.0,
+        'unit_cost': 12.0,
+        'expiry_date': DateTime(today.year, today.month, today.day - 2).toIso8601String().substring(0, 10),
+      }],
+    );
+    await expectLater(
+      db.createSale(productId: expiredProductId, quantity: 1, unitPrice: 30, paid: 30),
+      throwsStateError,
+    );
+    final expiredStock = (await db.getProducts()).firstWhere((p) => p['id'] == expiredProductId);
+    expect((expiredStock['quantity'] as num).toDouble(), 1);
+    expect((await raw.query('purchase_invoices', where: 'id=?', whereArgs: [invoiceId])), hasLength(1));
   });
 
   test('backup export can be restored and invalid backup is rejected', () async {
