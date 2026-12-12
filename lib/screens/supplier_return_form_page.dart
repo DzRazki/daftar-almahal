@@ -109,7 +109,7 @@ class _SupplierReturnFormPageState extends State<SupplierReturnFormPage> {
         settlementInvoiceId: _targetInvoiceId,
         note: 'مرتجع من شاشة المورد',
       );
-      if (mounted) Navigator.pop(context, true);
+      if (mounted) { Navigator.pop(context, true); }
     } catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(e.toString().replaceFirst('Exception: ', ''))),
