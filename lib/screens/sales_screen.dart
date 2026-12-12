@@ -56,9 +56,27 @@ class _SalesScreenState extends State<SalesScreen> {
   }
 
   Future<void> _shareInvoice(int id) async {
+    final choice = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('اختر شكل الفاتورة'),
+        content: const Text('يمكنك مشاركة فاتورة A4 أو وصل حراري.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, '58'), child: const Text('وصل 58mm')),
+          TextButton(onPressed: () => Navigator.pop(ctx, '80'), child: const Text('وصل 80mm')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, 'a4'), child: const Text('فاتورة A4')),
+        ],
+      ),
+    );
+    if (choice == null) return;
     try {
-      final file = await ReportService.createSaleInvoicePdf(id);
-      await Share.shareXFiles([XFile(file.path)], text: 'فاتورة بيع رقم $id - دفتر المحل');
+      final file = choice == 'a4'
+          ? await ReportService.createSaleInvoicePdf(id)
+          : await ReportService.createSaleReceiptPdf(id, widthMm: int.parse(choice));
+      await Share.shareXFiles(
+        [XFile(file.path)],
+        text: choice == 'a4' ? 'فاتورة بيع رقم $id - متجري' : 'وصل بيع رقم $id - متجري',
+      );
     } catch (error) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('تم البيع لكن تعذر إنشاء الفاتورة: $error')),
