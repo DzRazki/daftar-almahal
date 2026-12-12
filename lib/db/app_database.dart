@@ -534,8 +534,16 @@ class AppDatabase {
         SELECT id, supplier_id, 'return' AS type, amount,
           'مرتجع فاتورة شراء رقم ' || invoice_id AS note, created_at
         FROM supplier_returns WHERE supplier_id=?
+        UNION ALL
+        SELECT cr.id, sr.supplier_id, 'refund' AS type, cr.amount,
+          'استرداد نقدي من المورد عن مرتجع رقم ' || cr.return_id ||
+            CASE WHEN cr.note='' THEN '' ELSE ' - ' || cr.note END AS note,
+          cr.refunded_at AS created_at
+        FROM supplier_return_cash_refunds cr
+        INNER JOIN supplier_returns sr ON sr.id=cr.return_id
+        WHERE sr.supplier_id=?
       ) ORDER BY created_at DESC, id DESC
-    """, [supplierId, supplierId, supplierId, supplierId]);
+    """, [supplierId, supplierId, supplierId, supplierId, supplierId]);
   }
 
   Future<int> createSale({
