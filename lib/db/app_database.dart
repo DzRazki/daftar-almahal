@@ -300,18 +300,57 @@ class AppDatabase {
           productId = requestedId;
         } else {
           final name = (line['product_name'] ?? line['name'] ?? '').toString().trim();
+          final category = (line['category'] ?? '').toString().trim();
+          final barcode = (line['barcode'] ?? '').toString().trim();
           if (name.isEmpty) throw ArgumentError('اسم الصنف الجديد مطلوب');
-          productId = await txn.insert('products', {
-            'name': name,
-            'category': (line['category'] ?? '').toString(),
-            'barcode': (line['barcode'] ?? '').toString(),
-            'buy_price': unitCost,
-            'sell_price': (line['sell_price'] as num?)?.toDouble() ?? 0,
-            'quantity': 0.0,
-            'min_quantity': 0.0,
-            'created_at': now,
-            'updated_at': now,
-          });
+
+          // A product entered as "new" on a later invoice must reuse the
+          // existing catalogue item when its barcode or exact name/category
+          // matches. The invoice item and stock batch remain independent.
+          List<Map<String, Object?>> matches = [];
+          if (barcode.isNotEmpty) {
+            matches = await txn.query(
+              'products',
+              columns: ['id'],
+              where: 'barcode=?',
+              whereArgs: [barcode],
+              limit: 1,
+            );
+          }
+          if (matches.isEmpty) {
+            matches = await txn.rawQuery(
+              '''SELECT id FROM products
+                 WHERE lower(trim(name))=lower(trim(?))
+                   AND lower(trim(category))=lower(trim(?))
+                 ORDER BY id LIMIT 1''',
+              [name, category],
+            );
+          }
+          if (matches.isNotEmpty) {
+            productId = matches.first['id'] as int;
+            final existing = (await txn.query(
+              'products',
+              columns: ['barcode'],
+              where: 'id=?',
+              whereArgs: [productId],
+            )).first;
+            if ((existing['barcode'] ?? '').toString().trim().isEmpty && barcode.isNotEmpty) {
+              await txn.update('products', {'barcode': barcode, 'updated_at': now},
+                where: 'id=?', whereArgs: [productId]);
+            }
+          } else {
+            productId = await txn.insert('products', {
+              'name': name,
+              'category': category,
+              'barcode': barcode,
+              'buy_price': unitCost,
+              'sell_price': (line['sell_price'] as num?)?.toDouble() ?? 0,
+              'quantity': 0.0,
+              'min_quantity': 0.0,
+              'created_at': now,
+              'updated_at': now,
+            });
+          }
         }
         final product = (await txn.query('products', where: 'id=?', whereArgs: [productId])).first;
         final expiry = line['expiry_date']?.toString();
