@@ -323,8 +323,9 @@ class AppDatabase {
               '''SELECT id FROM products
                  WHERE lower(trim(name))=lower(trim(?))
                    AND lower(trim(category))=lower(trim(?))
+                   AND sell_price=?
                  ORDER BY id LIMIT 1''',
-              [name, category],
+              [name, category, sellPrice],
             );
           }
           if (matches.isNotEmpty) {
