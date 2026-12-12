@@ -14,7 +14,7 @@ class AppDatabase {
     final root = await getDatabasesPath();
     _db = await openDatabase(
       p.join(root, 'daftar_almahal.db'),
-      version: 8,
+      version: 9,
       onCreate: (db, version) async {
         await db.execute('''
           CREATE TABLE customers(
@@ -39,6 +39,7 @@ class AppDatabase {
         await db.execute('CREATE INDEX idx_entries_customer ON entries(customer_id)');
         await db.execute('CREATE INDEX idx_entries_date ON entries(created_at)');
         await _createBusinessTables(db);
+        await _createProductArchive(db);
         await _createSalesTables(db);
         await _createSupplierTables(db);
         await _createPurchasingTables(db);
@@ -54,10 +55,18 @@ class AppDatabase {
         if (oldVersion < 6) await _createSupplierReturnSettlements(db);
         if (oldVersion < 7) await _createSaleBatchAllocations(db);
         if (oldVersion < 8) await _createSupplierReturnCashRefunds(db);
+        if (oldVersion < 9) await _createProductArchive(db);
       },
       onConfigure: (db) async => db.execute('PRAGMA foreign_keys = ON'),
     );
     return _db!;
+  }
+
+  Future<void> _createProductArchive(DatabaseExecutor db) async {
+    final columns = await db.rawQuery('PRAGMA table_info(products)');
+    if (!columns.any((column) => column['name'] == 'is_archived')) {
+      await db.execute('ALTER TABLE products ADD COLUMN is_archived INTEGER NOT NULL DEFAULT 0');
+    }
   }
 
   Future<void> _createBusinessTables(DatabaseExecutor db) async {
@@ -328,8 +337,18 @@ class AppDatabase {
               [name, category, sellPrice],
             );
           }
+          if (matches.isEmpty) {
+            matches = await txn.rawQuery(
+              '''SELECT id FROM products
+                 WHERE lower(trim(name))=lower(trim(?))
+                   AND buy_price=? AND sell_price=?
+                 ORDER BY id LIMIT 1''',
+              [name, unitCost, sellPrice],
+            );
+          }
           if (matches.isNotEmpty) {
             productId = matches.first['id'] as int;
+            await txn.update('products', {'is_archived': 0, 'updated_at': now}, where: 'id=?', whereArgs: [productId]);
             final existing = (await txn.query(
               'products',
               columns: ['barcode'],
@@ -510,6 +529,15 @@ class AppDatabase {
   Future<List<Map<String, Object?>>> getPurchaseInvoiceItems(int invoiceId) async {
     final db = await database;
     return db.query('purchase_items', where: 'invoice_id=?', whereArgs: [invoiceId], orderBy: 'id');
+  }
+
+  Future<void> updatePurchaseInvoiceNumber({required int invoiceId, required String invoiceNumber}) async {
+    final db = await database;
+    await db.transaction((txn) async {
+      final rows = await txn.query('purchase_invoices', columns: ['id'], where: 'id=?', whereArgs: [invoiceId]);
+      if (rows.isEmpty) throw StateError('فاتورة الشراء غير موجودة');
+      await txn.update('purchase_invoices', {'invoice_number': invoiceNumber.trim()}, where: 'id=?', whereArgs: [invoiceId]);
+    });
   }
 
   Future<Map<String, Object?>?> getPurchaseInvoiceDetails(int invoiceId) async {
@@ -1278,7 +1306,8 @@ class AppDatabase {
           ELSE 'ok'
         END AS expiry_status
       FROM products p
-      WHERE p.name LIKE ? OR p.category LIKE ? OR p.barcode LIKE ?
+      WHERE COALESCE(p.is_archived,0)=0
+        AND (p.name LIKE ? OR p.category LIKE ? OR p.barcode LIKE ?)
       ORDER BY p.name COLLATE NOCASE
     """, ['%$query%', '%$query%', '%$query%']);
   }
@@ -1286,7 +1315,7 @@ class AppDatabase {
   Future<List<Map<String, Object?>>> getLowStockProducts() async {
     final db = await database;
     return db.query('products',
-      where: 'quantity <= min_quantity',
+      where: 'COALESCE(is_archived,0)=0 AND quantity <= min_quantity',
       orderBy: 'quantity ASC, name COLLATE NOCASE');
   }
 
@@ -1296,12 +1325,30 @@ class AppDatabase {
     final values = <String, Object?>{...product, 'updated_at': now};
     if (values['id'] == null) {
       values['created_at'] = now;
-      return db.insert('products', values..remove('id'));
+      return db.transaction((txn) async {
+        final duplicates = await txn.rawQuery('''
+          SELECT id FROM products
+          WHERE lower(trim(name))=lower(trim(?)) AND buy_price=? AND sell_price=?
+          LIMIT 1
+        ''', [values['name'], values['buy_price'], values['sell_price']]);
+        if (duplicates.isNotEmpty) {
+          throw StateError('هذا المنتج موجود بالفعل بنفس الاسم وسعر الشراء وسعر البيع');
+        }
+        return txn.insert('products', values..remove('id'));
+      });
     }
     final id = values.remove('id') as int;
     return db.transaction((txn) async {
       final rows = await txn.query('products', where: 'id=?', whereArgs: [id]);
       if (rows.isEmpty) throw StateError('المنتج غير موجود');
+      final duplicates = await txn.rawQuery('''
+        SELECT id FROM products
+        WHERE lower(trim(name))=lower(trim(?)) AND buy_price=? AND sell_price=? AND id!=?
+        LIMIT 1
+      ''', [values['name'], values['buy_price'], values['sell_price'], id]);
+      if (duplicates.isNotEmpty) {
+        throw StateError('يوجد منتج آخر بنفس الاسم وسعر الشراء وسعر البيع');
+      }
       final current = (rows.first['quantity'] as num).toDouble();
       final next = (values['quantity'] as num?)?.toDouble() ?? current;
       final batchRows = await txn.rawQuery(
@@ -1324,6 +1371,25 @@ class AppDatabase {
         });
       }
       return id;
+    });
+  }
+
+  Future<void> archiveProduct(int productId) async {
+    final db = await database;
+    await db.transaction((txn) async {
+      final rows = await txn.query('products', where: 'id=?', whereArgs: [productId]);
+      if (rows.isEmpty) throw StateError('المنتج غير موجود');
+      final quantity = (rows.first['quantity'] as num).toDouble();
+      final batches = await txn.rawQuery(
+        'SELECT COALESCE(SUM(remaining_quantity),0) AS quantity FROM stock_batches WHERE product_id=?',
+        [productId],
+      );
+      final batchQuantity = (batches.first['quantity'] as num).toDouble();
+      if (quantity > 0.000001 || batchQuantity > 0.000001) {
+        throw StateError('لا يمكن إخفاء المنتج قبل أن تصبح كميته ودفعاته المتبقية صفراً');
+      }
+      await txn.update('products', {'is_archived': 1, 'updated_at': DateTime.now().toIso8601String()},
+        where: 'id=?', whereArgs: [productId]);
     });
   }
 
@@ -1509,7 +1575,7 @@ class AppDatabase {
     final entries = await db.query('entries', orderBy: 'id');
     return {
       'format': 'daftar-almahal-backup',
-      'version': 8,
+      'version': 9,
       'created_at': DateTime.now().toIso8601String(),
       'customers': customers,
       'entries': entries,
@@ -1537,7 +1603,7 @@ class AppDatabase {
   Future<void> importData(String jsonText) async {
     final decoded = jsonDecode(jsonText);
     if (decoded is! Map || decoded['format'] != 'daftar-almahal-backup' ||
-        (decoded['version'] != 1 && decoded['version'] != 2 && decoded['version'] != 3 && decoded['version'] != 4 && decoded['version'] != 5 && decoded['version'] != 6 && decoded['version'] != 7 && decoded['version'] != 8) || decoded['customers'] is! List ||
+        (decoded['version'] != 1 && decoded['version'] != 2 && decoded['version'] != 3 && decoded['version'] != 4 && decoded['version'] != 5 && decoded['version'] != 6 && decoded['version'] != 7 && decoded['version'] != 8 && decoded['version'] != 9) || decoded['customers'] is! List ||
         decoded['entries'] is! List) {
       throw const FormatException('ملف النسخة الاحتياطية غير صالح.');
     }
