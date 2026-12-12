@@ -180,7 +180,7 @@ class ReportService {
       sections.add(PdfSection.paragraph('لا توجد عمليات مسجلة لهذا الزبون.'));
     } else {
       for (final entry in entries) {
-        final date = DateFormat('yyyy/MM/dd - HH:mm').format(entry.createdAt);
+        final date = DateFormat('dd-MM-yyyy   HH:mm').format(entry.createdAt);
         final note = entry.note.trim();
         final details = [
           entry.isDebt ? 'دين' : 'دفعة',
@@ -218,7 +218,7 @@ class ReportService {
     final sections = <PdfSection>[
       PdfSection.h1('فاتورة بيع - دفتر المحل'),
       PdfSection.h2('رقم الفاتورة: $saleId'),
-      PdfSection.paragraph('**التاريخ:** $createdAt'),
+      PdfSection.paragraph('**التاريخ:** ${_documentDate(createdAt)}'),
       PdfSection.paragraph('**الزبون:** $customerName'),
       PdfSection.divider(),
       PdfSection.h2('تفاصيل البيع'),
@@ -260,7 +260,7 @@ class ReportService {
 
   static String _documentDate(Object? value) {
     final date = DateTime.tryParse(value?.toString() ?? '');
-    return date == null ? 'غير محدد' : DateFormat('yyyy/MM/dd - HH:mm').format(date);
+    return date == null ? 'غير محدد' : DateFormat('dd-MM-yyyy   HH:mm').format(date);
   }
 
   static Future<File> createPurchaseInvoicePdf(int invoiceId) async {
