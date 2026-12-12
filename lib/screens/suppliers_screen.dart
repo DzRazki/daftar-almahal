@@ -122,7 +122,7 @@ class _SuppliersScreenState extends State<SuppliersScreen> {
                             leading: Icon(
                               purchase ? Icons.shopping_bag_outlined
                                 : returned ? Icons.assignment_return_outlined
-                                : refund ? Icons.price_check_outlined
+                                : refund ? Icons.account_balance_wallet_outlined
                                 : Icons.payments_outlined,
                               color: purchase ? Colors.deepOrange
                                 : returned ? Colors.red
