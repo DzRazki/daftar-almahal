@@ -274,7 +274,7 @@ function renderReceipt(data) {
   $("sum").innerHTML =
     "<div>عدد المواد: " + items.length + " مواد (إجمالي " + pieces + " قطعة)</div>" +
     "<div>المجموع خارج الرسم (HT): <span class='num'>" + fmt(HT) + "</span> د.ج</div>" +
-    "<div>الرسم على القيمة المضافة (TVA " + esc(rate) + "%): <span class='num'>" + fmt(TVA) + "</span> د.ج</div>";
+    (rate > 0 ? "<div>الرسم على القيمة المضافة (TVA " + esc(rate) + "%): <span class='num'>" + fmt(TVA) + "</span> د.ج</div>" : "");
   $("ttc").innerHTML = "المبلغ الإجمالي المستحق (TTC): <span class='num'>" + fmt(TTC) + "</span> د.ج";
 
   var paid = data.paid != null ? Number(data.paid) : TTC;
