@@ -325,8 +325,6 @@ class AppDatabase {
           'unit_cost': unitCost,
           'expiry_date': (expiry == null || expiry.isEmpty) ? null : expiry,
           'barcode': ((line['barcode'] ?? '').toString().isEmpty ? (product['barcode'] ?? '').toString() : line['barcode'].toString()),
-          'old_quantity': (product['quantity'] as num).toDouble(),
-          'old_buy_price': (product['buy_price'] as num).toDouble(),
         });
         total += quantity * unitCost;
       }
@@ -351,9 +349,16 @@ class AppDatabase {
         });
         final productId = line['product_id'] as int;
         final quantity = line['quantity'] as double;
-        final oldQuantity = line['old_quantity'] as double;
-        final oldCost = line['old_buy_price'] as double;
         final cost = line['unit_cost'] as double;
+        final currentRows = await txn.query(
+          'products',
+          columns: ['quantity', 'buy_price'],
+          where: 'id=?',
+          whereArgs: [productId],
+        );
+        if (currentRows.isEmpty) throw StateError('الصنف المرتبط بفاتورة الشراء غير موجود');
+        final oldQuantity = (currentRows.first['quantity'] as num).toDouble();
+        final oldCost = (currentRows.first['buy_price'] as num).toDouble();
         final nextQuantity = oldQuantity + quantity;
         final weightedCost = nextQuantity == 0 ? cost : ((oldQuantity * oldCost) + (quantity * cost)) / nextQuantity;
         await txn.update('products', {
