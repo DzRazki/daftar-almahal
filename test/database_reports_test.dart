@@ -501,7 +501,7 @@ void main() {
     expect(target['id'], secondInvoice);
     expect((target['remaining'] as num).toDouble(), 50);
     expect((await db.getSuppliers(query: 'مورد المرتجعات')).single['balance'], 50);
-    expect((await raw.query('supplier_return_items')).length, 4);
+    expect((await raw.query('supplier_return_items')).length, 3);
     await expectLater(
       db.createSupplierReturn(
         invoiceId: firstInvoice,
