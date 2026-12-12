@@ -758,7 +758,7 @@ class AppDatabase {
     ''', [start, end]);
     final expenseRows = await db.rawQuery('''
       SELECT COALESCE(SUM(amount),0) AS expenses FROM expenses
-      WHERE created_at >= ? AND created_at < ?
+      WHERE created_at >= ? AND created_at < ? AND category!='supplier_payment'
     ''', [start, end]);
     return {
       ...rows.first,
