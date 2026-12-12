@@ -280,7 +280,7 @@ function renderReceipt(data) {
   var paid = data.paid != null ? Number(data.paid) : TTC;
   var rest = round2(TTC - paid);
   $("pay").innerHTML =
-    "<div>المبلغ المدفوع (نقداً): <span class='num'>" + fmt(paid) + "</span> د.ج</div>" +
+    "<div>المبلغ المدفوع: <span class='num'>" + fmt(paid) + "</span> د.ج</div>" +
     "<div>المبلغ المتبقي (الباقي): <span class='num'>" + fmt(Math.max(rest, 0)) + "</span> د.ج</div>" +
     (rest > 0 ? "<div>حالة الدفع: دين / غير مكتملة</div>" : "<div>حالة الدفع: مخلصة</div>");
 
