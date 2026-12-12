@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../db/app_database.dart';
 import '../utils/format.dart';
 import '../widgets/entry_form_page.dart';
+import 'purchase_invoice_form_page.dart';
 
 class SuppliersScreen extends StatefulWidget {
   const SuppliersScreen({super.key});
@@ -57,30 +58,6 @@ class _SuppliersScreenState extends State<SuppliersScreen> {
     if (saved == true) _reload();
   }
 
-  Future<void> _addMovement(int supplierId, String type) async {
-    final amount = TextEditingController();
-    final note = TextEditingController();
-    final saved = await Navigator.push<bool>(context, MaterialPageRoute(builder: (_) => EntryFormPage(
-      title: type == 'purchase' ? 'تسجيل مشتريات' : 'تسجيل دفعة للمورد',
-      subtitle: 'تسجيل حركة مالية وربطها بحساب المورد',
-      icon: type == 'purchase' ? Icons.shopping_bag_outlined : Icons.payments_outlined,
-      fields: [
-        TextField(controller: amount, keyboardType: const TextInputType.numberWithOptions(decimal: true),
-          decoration: const InputDecoration(labelText: 'المبلغ *', prefixIcon: Icon(Icons.payments_outlined), border: OutlineInputBorder())),
-        TextField(controller: note, maxLines: 3,
-          decoration: const InputDecoration(labelText: 'البيان / رقم الوصل', prefixIcon: Icon(Icons.notes), border: OutlineInputBorder())),
-      ],
-      onSave: () async {
-        final value = double.tryParse(amount.text.trim().replaceAll(',', '.'));
-        if (value == null || value <= 0) return false;
-        await AppDatabase.instance.addSupplierEntry(supplierId: supplierId, type: type, amount: value, note: note.text.trim());
-        return true;
-      },
-    )));
-    amount.dispose(); note.dispose();
-    if (saved == true) _reload();
-  }
-
   Future<void> _details(Map<String, Object?> supplier) async {
     final id = supplier['id'] as int;
     await showModalBottomSheet<void>(
@@ -101,11 +78,20 @@ class _SuppliersScreenState extends State<SuppliersScreen> {
                   Text('الرصيد المستحق للمورد: ${formatMoney((supplier['balance'] as num).toDouble())}',
                     style: const TextStyle(fontWeight: FontWeight.bold, color: Color(0xFFB45309)), textAlign: TextAlign.center),
                   const SizedBox(height: 14),
-                  Row(children: [
-                    Expanded(child: FilledButton.icon(onPressed: () { Navigator.pop(c); _addMovement(id, 'purchase'); }, icon: const Icon(Icons.add_shopping_cart), label: const Text('مشتريات'))),
-                    const SizedBox(width: 8),
-                    Expanded(child: OutlinedButton.icon(onPressed: () { Navigator.pop(c); _addMovement(id, 'payment'); }, icon: const Icon(Icons.payments_outlined), label: const Text('دفعة'))),
-                  ]),
+                  SizedBox(
+                    width: double.infinity,
+                    child: FilledButton.icon(
+                      onPressed: () async {
+                        Navigator.pop(c);
+                        final saved = await Navigator.push<bool>(context, MaterialPageRoute(
+                          builder: (_) => PurchaseInvoiceFormPage(supplierId: id, supplierName: supplier['name'].toString()),
+                        ));
+                        if (saved == true) _reload();
+                      },
+                      icon: const Icon(Icons.add_shopping_cart),
+                      label: const Text('إنشاء فاتورة شراء'),
+                    ),
+                  ),
                   const Divider(height: 24),
                   const Text('كشف حساب المورد', style: TextStyle(fontWeight: FontWeight.bold)),
                   const SizedBox(height: 8),
