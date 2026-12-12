@@ -172,6 +172,21 @@ void main() {
     expect((updated['buy_price'] as num).toDouble(), closeTo((2 * 10 + 5 * 30) / 7, 0.0001));
     expect(await raw.query('stock_movements', where: "note LIKE 'فاتورة شراء رقم %'"), hasLength(2));
 
+    await db.payPurchaseInvoice(invoiceId: invoiceId, amount: 50, note: 'دفعة أولى');
+    var paidInvoice = (await db.getPurchaseInvoices(supplierId: supplierId)).single;
+    expect((paidInvoice['paid'] as num).toDouble(), 50);
+    expect(paidInvoice['status'], 'partial');
+    await db.payPurchaseInvoice(invoiceId: invoiceId, amount: 130, note: 'تسديد الباقي');
+    paidInvoice = (await db.getPurchaseInvoices(supplierId: supplierId)).single;
+    expect((paidInvoice['paid'] as num).toDouble(), 180);
+    expect(paidInvoice['status'], 'paid');
+    expect(await raw.query('purchase_payments'), hasLength(2));
+    expect(await db.getExpenses(), hasLength(2));
+    expect(await db.getExpensesTotal(), 0);
+    final supplierAfterPayment = (await db.getSuppliers(query: 'مورد الفاتورة')).single;
+    expect((supplierAfterPayment['balance'] as num).toDouble(), 0);
+    await expectLater(db.payPurchaseInvoice(invoiceId: invoiceId, amount: 1), throwsStateError);
+
     final invoiceCount = (await raw.query('purchase_invoices')).length;
     await expectLater(
       db.createPurchaseInvoice(
