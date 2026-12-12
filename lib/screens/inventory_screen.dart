@@ -178,6 +178,20 @@ class _InventoryScreenState extends State<InventoryScreen>{
   )));
   if(saved==true)reload();
  }
+ Future<void> _archiveProduct(Map<String,Object?> product) async {
+  final confirmed=await showDialog<bool>(context:context,builder:(d)=>AlertDialog(
+   title:const Text('إخفاء المنتج من التصنيفات'),
+   content:Text('هل تريد إزالة «${product['name']}» من قائمة المنتجات؟ ستبقى الفواتير والمبيعات السابقة محفوظة.'),
+   actions:[TextButton(onPressed:()=>Navigator.pop(d,false),child:const Text('إلغاء')),FilledButton(onPressed:()=>Navigator.pop(d,true),child:const Text('إخفاء'))],
+  ));
+  if(confirmed!=true)return;
+  try{
+   await AppDatabase.instance.archiveProduct(product['id'] as int);
+   reload();
+   if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('تم إخفاء المنتج مع الاحتفاظ بسجلاته السابقة')));
+  }catch(error){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(error.toString().replaceFirst('Exception: ',''))));}
+ }
+
  Future<void> _showBatches(Map<String,Object?> product) async {
   await showModalBottomSheet<void>(context:context,isScrollControlled:true,builder:(sheetContext)=>SafeArea(
    child:Padding(padding:const EdgeInsets.all(16),child:SizedBox(height:MediaQuery.of(sheetContext).size.height*.7,
@@ -245,8 +259,11 @@ class _InventoryScreenState extends State<InventoryScreen>{
       title:Text(p['name'].toString(),style:const TextStyle(fontWeight:FontWeight.bold)),
       subtitle:Text('الكمية: $q - المخزون: $stockStatus - سعر البيع: $salePrice${expiryText.isEmpty?'':' • $expiryText'}'),
       onTap:()=>_showBatches(p),
-      trailing:PopupMenuButton<String>(onSelected:(v){if(v=='edit')edit(old:p);if(v=='in')move(p,'in');if(v=='out')move(p,'out');},itemBuilder:(_)=>const [
-       PopupMenuItem(value:'in',child:Text('إدخال كمية')),PopupMenuItem(value:'out',child:Text('إخراج كمية')),PopupMenuItem(value:'edit',child:Text('تعديل'))]),
+      trailing:Row(mainAxisSize:MainAxisSize.min,children:[
+       if(q<=0.000001)IconButton(tooltip:'إزالة من التصنيفات',onPressed:()=>_archiveProduct(p),icon:const Icon(Icons.close,color:Colors.red)),
+       PopupMenuButton<String>(onSelected:(v){if(v=='edit')edit(old:p);if(v=='in')move(p,'in');if(v=='out')move(p,'out');},itemBuilder:(_)=>const [
+        PopupMenuItem(value:'in',child:Text('إدخال كمية')),PopupMenuItem(value:'out',child:Text('إخراج كمية')),PopupMenuItem(value:'edit',child:Text('تعديل'))]),
+      ]),
      ));
     });
    }))
