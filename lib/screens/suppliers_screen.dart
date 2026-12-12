@@ -5,6 +5,7 @@ import '../db/app_database.dart';
 import '../utils/format.dart';
 import '../widgets/entry_form_page.dart';
 import 'purchase_invoice_form_page.dart';
+import 'supplier_return_form_page.dart';
 
 class SuppliersScreen extends StatefulWidget {
   const SuppliersScreen({super.key});
@@ -78,9 +79,8 @@ class _SuppliersScreenState extends State<SuppliersScreen> {
                   Text('الرصيد المستحق للمورد: ${formatMoney((supplier['balance'] as num).toDouble())}',
                     style: const TextStyle(fontWeight: FontWeight.bold, color: Color(0xFFB45309)), textAlign: TextAlign.center),
                   const SizedBox(height: 14),
-                  SizedBox(
-                    width: double.infinity,
-                    child: FilledButton.icon(
+                  Row(children: [
+                    Expanded(child: FilledButton.icon(
                       onPressed: () async {
                         Navigator.pop(c);
                         final saved = await Navigator.push<bool>(context, MaterialPageRoute(
@@ -89,9 +89,21 @@ class _SuppliersScreenState extends State<SuppliersScreen> {
                         if (saved == true) _reload();
                       },
                       icon: const Icon(Icons.add_shopping_cart),
-                      label: const Text('إنشاء فاتورة شراء'),
-                    ),
-                  ),
+                      label: const Text('فاتورة شراء'),
+                    )),
+                    const SizedBox(width: 8),
+                    Expanded(child: OutlinedButton.icon(
+                      onPressed: () async {
+                        Navigator.pop(c);
+                        final saved = await Navigator.push<bool>(context, MaterialPageRoute(
+                          builder: (_) => SupplierReturnFormPage(supplierId: id, supplierName: supplier['name'].toString()),
+                        ));
+                        if (saved == true) _reload();
+                      },
+                      icon: const Icon(Icons.assignment_return),
+                      label: const Text('مرتجع'),
+                    )),
+                  ]),
                   const Divider(height: 24),
                   const Text('كشف حساب المورد', style: TextStyle(fontWeight: FontWeight.bold)),
                   const SizedBox(height: 8),
