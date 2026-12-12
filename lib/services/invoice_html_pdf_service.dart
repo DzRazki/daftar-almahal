@@ -22,8 +22,15 @@ class InvoiceHtmlPdfService {
       .replaceAll('\u2028', r'\u2028')
       .replaceAll('\u2029', r'\u2029');
 
-  static Future<Map<String, Object?>> _store() =>
-      AppDatabase.instance.getStoreProfile();
+  static Future<Map<String, Object?>> _store([Object? snapshot]) async {
+    if (snapshot is String && snapshot.isNotEmpty) {
+      try {
+        final decoded = jsonDecode(snapshot);
+        if (decoded is Map) return Map<String, Object?>.from(decoded);
+      } catch (_) {}
+    }
+    return AppDatabase.instance.getStoreProfile();
+  }
 
   static Future<String> _template(String asset, String function, Map<String, Object?> data) async {
     var html = await rootBundle.loadString(asset);
@@ -67,7 +74,7 @@ class InvoiceHtmlPdfService {
     final total = (sale['total'] as num).toDouble();
     final paid = (sale['paid'] as num).toDouble();
     final remaining = (total - paid).clamp(0.0, double.infinity);
-    final store = await _store();
+    final store = await _store(sale['store_profile_json']);
     final data = <String, Object?>{
       'store': store,
       'invoice': {
@@ -107,7 +114,7 @@ class InvoiceHtmlPdfService {
     final total = (sale['total'] as num).toDouble();
     final paid = (sale['paid'] as num).toDouble();
     final created = DateTime.tryParse(sale['created_at']?.toString() ?? '') ?? DateTime.now();
-    final store = await _store();
+    final store = await _store(invoice['store_profile_json']);
     final data = <String, Object?>{
       'store': store,
       'invoice': {
