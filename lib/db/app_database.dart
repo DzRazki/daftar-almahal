@@ -14,7 +14,7 @@ class AppDatabase {
     final root = await getDatabasesPath();
     _db = await openDatabase(
       p.join(root, 'daftar_almahal.db'),
-      version: 9,
+      version: 10,
       onCreate: (db, version) async {
         await db.execute('''
           CREATE TABLE customers(
@@ -46,6 +46,7 @@ class AppDatabase {
         await _createSupplierReturnSettlements(db);
         await _createSupplierReturnCashRefunds(db);
         await _createSaleBatchAllocations(db);
+        await _createStoreProfile(db);
       },
       onUpgrade: (db, oldVersion, newVersion) async {
         if (oldVersion < 2) await _createBusinessTables(db);
@@ -56,10 +57,38 @@ class AppDatabase {
         if (oldVersion < 7) await _createSaleBatchAllocations(db);
         if (oldVersion < 8) await _createSupplierReturnCashRefunds(db);
         if (oldVersion < 9) await _createProductArchive(db);
+        if (oldVersion < 10) await _createStoreProfile(db);
       },
       onConfigure: (db) async => db.execute('PRAGMA foreign_keys = ON'),
     );
     return _db!;
+  }
+
+  Future<void> _createStoreProfile(DatabaseExecutor db) async {
+    await db.execute('''CREATE TABLE IF NOT EXISTS store_profile(
+      id INTEGER PRIMARY KEY CHECK(id = 1),
+      profile_json TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    )''');
+  }
+
+  Future<Map<String, Object?>> getStoreProfile() async {
+    final db = await database;
+    final rows = await db.query('store_profile', where: 'id=1', limit: 1);
+    if (rows.isEmpty) return <String, Object?>{'name': 'متجري'};
+    final decoded = jsonDecode(rows.first['profile_json'] as String);
+    return Map<String, Object?>.from(decoded as Map);
+  }
+
+  Future<void> saveStoreProfile(Map<String, Object?> profile) async {
+    final name = (profile['name'] ?? '').toString().trim();
+    if (name.isEmpty) throw ArgumentError('اسم المتجر مطلوب');
+    final db = await database;
+    await db.insert('store_profile', {
+      'id': 1,
+      'profile_json': jsonEncode(profile),
+      'updated_at': DateTime.now().toIso8601String(),
+    }, conflictAlgorithm: ConflictAlgorithm.replace);
   }
 
   Future<void> _createProductArchive(DatabaseExecutor db) async {
@@ -1584,7 +1613,7 @@ class AppDatabase {
     final entries = await db.query('entries', orderBy: 'id');
     return {
       'format': 'daftar-almahal-backup',
-      'version': 9,
+      'version': 10,
       'created_at': DateTime.now().toIso8601String(),
       'customers': customers,
       'entries': entries,
@@ -1605,6 +1634,7 @@ class AppDatabase {
       'supplier_return_items': await db.query('supplier_return_items', orderBy: 'id'),
       'inventory_adjustments': await db.query('inventory_adjustments', orderBy: 'id'),
       'expiry_settings': await db.query('expiry_settings', orderBy: 'id'),
+      'store_profile': await db.query('store_profile', where: 'id=1'),
       'sale_item_batch_allocations': await db.query('sale_item_batch_allocations', orderBy: 'id'),
     };
   }
@@ -1612,13 +1642,14 @@ class AppDatabase {
   Future<void> importData(String jsonText) async {
     final decoded = jsonDecode(jsonText);
     if (decoded is! Map || decoded['format'] != 'daftar-almahal-backup' ||
-        (decoded['version'] != 1 && decoded['version'] != 2 && decoded['version'] != 3 && decoded['version'] != 4 && decoded['version'] != 5 && decoded['version'] != 6 && decoded['version'] != 7 && decoded['version'] != 8 && decoded['version'] != 9) || decoded['customers'] is! List ||
+        (decoded['version'] != 1 && decoded['version'] != 2 && decoded['version'] != 3 && decoded['version'] != 4 && decoded['version'] != 5 && decoded['version'] != 6 && decoded['version'] != 7 && decoded['version'] != 8 && decoded['version'] != 9 && decoded['version'] != 10) || decoded['customers'] is! List ||
         decoded['entries'] is! List) {
       throw const FormatException('ملف النسخة الاحتياطية غير صالح.');
     }
     final db = await database;
     await db.transaction((txn) async {
       await txn.delete('entries');
+      await txn.delete('store_profile');
       await txn.delete('customers');
       for (final item in decoded['customers'] as List) {
         await txn.insert('customers', Map<String, Object?>.from(item as Map));
@@ -1677,6 +1708,11 @@ class AppDatabase {
         for (final item in (decoded['sale_items'] as List? ?? [])) { await txn.insert('sale_items', Map<String, Object?>.from(item as Map)); }
         if ((decoded['version'] as int) >= 7) {
           for (final item in (decoded['sale_item_batch_allocations'] as List? ?? [])) { await txn.insert('sale_item_batch_allocations', Map<String, Object?>.from(item as Map)); }
+        }
+      }
+      if ((decoded['version'] as int) >= 10) {
+        for (final item in (decoded['store_profile'] as List? ?? [])) {
+          await txn.insert('store_profile', Map<String, Object?>.from(item as Map));
         }
       }
     });
