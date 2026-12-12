@@ -891,10 +891,28 @@ class AppDatabase {
 
   Future<List<Map<String, Object?>>> getProducts({String query = ''}) async {
     final db = await database;
-    return db.query('products',
-      where: 'name LIKE ? OR category LIKE ? OR barcode LIKE ?',
-      whereArgs: ['%$query%', '%$query%', '%$query%'],
-      orderBy: 'name COLLATE NOCASE');
+    return db.rawQuery("""
+      SELECT p.*,
+        COALESCE((SELECT SUM(b.remaining_quantity) FROM stock_batches b
+          WHERE b.product_id=p.id AND b.remaining_quantity>0
+            AND b.expiry_date IS NOT NULL AND date(b.expiry_date)<date('now','localtime')),0) AS expired_quantity,
+        (SELECT MIN(date(b.expiry_date)) FROM stock_batches b
+          WHERE b.product_id=p.id AND b.remaining_quantity>0
+            AND b.expiry_date IS NOT NULL AND date(b.expiry_date)>=date('now','localtime')) AS next_expiry,
+        CASE
+          WHEN EXISTS(SELECT 1 FROM stock_batches b WHERE b.product_id=p.id
+            AND b.remaining_quantity>0 AND b.expiry_date IS NOT NULL
+            AND date(b.expiry_date)<date('now','localtime')) THEN 'expired'
+          WHEN EXISTS(SELECT 1 FROM stock_batches b WHERE b.product_id=p.id
+            AND b.remaining_quantity>0 AND b.expiry_date IS NOT NULL
+            AND date(b.expiry_date)<=date('now','localtime','+' ||
+              COALESCE((SELECT alert_days FROM expiry_settings WHERE id=1),30) || ' days')) THEN 'soon'
+          ELSE 'ok'
+        END AS expiry_status
+      FROM products p
+      WHERE p.name LIKE ? OR p.category LIKE ? OR p.barcode LIKE ?
+      ORDER BY p.name COLLATE NOCASE
+    """, ['%$query%', '%$query%', '%$query%']);
   }
 
   Future<List<Map<String, Object?>>> getLowStockProducts() async {
