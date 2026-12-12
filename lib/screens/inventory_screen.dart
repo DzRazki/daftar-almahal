@@ -133,7 +133,7 @@ class _InventoryScreenState extends State<InventoryScreen>{
  Future<void> _replaceExpiredBatch(Map<String,Object?> batch) async {
   final max=(batch['remaining_quantity'] as num).toDouble();
   final quantity=await _askBatchQuantity('كمية الاستبدال',max);
-  if(quantity==null)return;
+  if(quantity==null||!mounted)return;
   final now=DateTime.now();
   final date=await showDatePicker(context:context,initialDate:DateTime(now.year+1,now.month,now.day),
    firstDate:DateTime(now.year,now.month,now.day+1),lastDate:DateTime(now.year+20));
