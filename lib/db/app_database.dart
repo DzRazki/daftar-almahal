@@ -518,7 +518,12 @@ class AppDatabase {
     return db.transaction((txn) async {
       final prepared = <Map<String, Object?>>[];
       final remaining = <int, double>{};
+      final batchRemaining = <int, double>{};
+      final legacyRemaining = <int, double>{};
       var total = 0.0;
+      final today = DateTime.now();
+      final todayDate = DateTime(today.year, today.month, today.day);
+
       for (final item in items) {
         final productId = item['product_id'] as int?;
         final quantity = (item['quantity'] as num?)?.toDouble() ?? 0;
@@ -529,9 +534,81 @@ class AppDatabase {
         final products = await txn.query('products', where: 'id=?', whereArgs: [productId]);
         if (products.isEmpty) throw StateError('أحد المنتجات غير موجود');
         final product = products.first;
-        final available = remaining[productId] ?? (product['quantity'] as num).toDouble();
-        if (quantity > available) throw StateError('المخزون غير كافٍ للمنتج: ${product['name']}');
-        remaining[productId] = available - quantity;
+        final productAvailable = remaining[productId] ?? (product['quantity'] as num).toDouble();
+
+        final batches = await txn.query(
+          'stock_batches',
+          where: 'product_id=? AND remaining_quantity>0',
+          whereArgs: [productId],
+        );
+        var totalBatchStock = 0.0;
+        for (final batch in batches) {
+          final batchId = batch['id'] as int;
+          final amount = batchRemaining[batchId] ?? (batch['remaining_quantity'] as num).toDouble();
+          batchRemaining[batchId] = amount;
+          totalBatchStock += amount;
+        }
+        legacyRemaining.putIfAbsent(
+          productId,
+          () => ((product['quantity'] as num).toDouble() - totalBatchStock).clamp(0.0, double.infinity),
+        );
+        final legacyAvailable = legacyRemaining[productId]!;
+        final eligible = batches.where((batch) {
+          final expiry = batch['expiry_date']?.toString();
+          if (expiry == null || expiry.isEmpty) return true;
+          final parsed = DateTime.tryParse(expiry);
+          return parsed == null || !DateTime(parsed.year, parsed.month, parsed.day).isBefore(todayDate);
+        }).toList();
+        eligible.sort((left, right) {
+          final l = left['expiry_date']?.toString();
+          final r = right['expiry_date']?.toString();
+          if (l == null || l.isEmpty) return (r == null || r.isEmpty) ? 0 : 1;
+          if (r == null || r.isEmpty) return -1;
+          final compareExpiry = l.compareTo(r);
+          if (compareExpiry != 0) return compareExpiry;
+          return (left['received_at'] as String).compareTo(right['received_at'] as String);
+        });
+        final eligibleQuantity = eligible.fold<double>(0, (sum, batch) {
+          return sum + batchRemaining[batch['id'] as int]!;
+        });
+        final sellable = eligibleQuantity + legacyAvailable;
+        if (quantity > productAvailable || quantity > sellable + 0.000001) {
+          final hasExpired = batches.any((batch) {
+            final expiry = batch['expiry_date']?.toString();
+            if (expiry == null || expiry.isEmpty) return false;
+            final parsed = DateTime.tryParse(expiry);
+            return parsed != null && DateTime(parsed.year, parsed.month, parsed.day).isBefore(todayDate);
+          });
+          throw StateError(hasExpired
+            ? 'لا يمكن بيع المنتج: الكمية المتوفرة منتهية الصلاحية أو غير كافية'
+            : 'المخزون غير كافٍ للمنتج: ${product['name']}');
+        }
+
+        var left = quantity;
+        var costTotal = 0.0;
+        final allocations = <Map<String, Object?>>[];
+        for (final batch in eligible) {
+          if (left <= 0.000001) break;
+          final batchId = batch['id'] as int;
+          final available = batchRemaining[batchId]!;
+          if (available <= 0) continue;
+          final take = available < left ? available : left;
+          final cost = (batch['unit_cost'] as num).toDouble();
+          allocations.add({'batch_id': batchId, 'quantity': take, 'unit_cost': cost});
+          batchRemaining[batchId] = available - take;
+          costTotal += take * cost;
+          left -= take;
+        }
+        if (left > 0.000001) {
+          final take = legacyAvailable < left ? legacyAvailable : left;
+          final cost = (product['buy_price'] as num).toDouble();
+          allocations.add({'batch_id': null, 'quantity': take, 'unit_cost': cost});
+          legacyRemaining[productId] = legacyAvailable - take;
+          costTotal += take * cost;
+          left -= take;
+        }
+        if (left > 0.000001) throw StateError('تعذر توزيع كمية البيع على دفعات المخزون');
+        remaining[productId] = productAvailable - quantity;
         final lineTotal = quantity * unitPrice;
         total += lineTotal;
         prepared.add({
@@ -539,8 +616,9 @@ class AppDatabase {
           'product_name': product['name'],
           'quantity': quantity,
           'unit_price': unitPrice,
-          'unit_cost': product['buy_price'],
+          'unit_cost': costTotal / quantity,
           'line_total': lineTotal,
+          'allocations': allocations,
         });
       }
       if (total <= 0) throw StateError('قيمة الفاتورة يجب أن تكون أكبر من صفر');
@@ -557,16 +635,35 @@ class AppDatabase {
         'customer_id': customerId, 'total': total, 'paid': paid, 'created_at': now,
       });
       for (final item in prepared) {
-        await txn.insert('sale_items', {'sale_id': saleId, ...item});
+        final saleItemId = await txn.insert('sale_items', {
+          'sale_id': saleId,
+          'product_id': item['product_id'],
+          'product_name': item['product_name'],
+          'quantity': item['quantity'],
+          'unit_price': item['unit_price'],
+          'unit_cost': item['unit_cost'],
+          'line_total': item['line_total'],
+        });
+        for (final allocation in item['allocations'] as List<Map<String, Object?>>) {
+          await txn.insert('sale_item_batch_allocations', {
+            'sale_item_id': saleItemId,
+            'batch_id': allocation['batch_id'],
+            'quantity': allocation['quantity'],
+            'unit_cost': allocation['unit_cost'],
+          });
+        }
         final productId = item['product_id'] as int;
-        final next = remaining[productId]!;
         await txn.update('products', {
-          'quantity': next, 'updated_at': now,
+          'quantity': remaining[productId]!, 'updated_at': now,
         }, where: 'id=?', whereArgs: [productId]);
         await txn.insert('stock_movements', {
           'product_id': productId, 'type': 'out', 'quantity': item['quantity'],
           'note': 'بيع رقم $saleId', 'created_at': now,
         });
+      }
+      for (final entry in batchRemaining.entries) {
+        await txn.update('stock_batches', {'remaining_quantity': entry.value},
+          where: 'id=?', whereArgs: [entry.key]);
       }
       final remainder = total - paid;
       if (customerId != null && remainder > 0) {
