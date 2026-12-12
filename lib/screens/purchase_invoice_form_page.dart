@@ -48,9 +48,33 @@ class _PurchaseInvoiceFormPageState extends State<PurchaseInvoiceFormPage> {
 
   double _number(TextEditingController c) => double.tryParse(c.text.trim().replaceAll(',', '.')) ?? 0;
 
-  Future<void> _scanBarcode(TextEditingController controller) async {
+  Future<void> _scanBarcode(_PurchaseInvoiceLine line) async {
     final value = await Navigator.push<String>(context, MaterialPageRoute(builder: (_) => const BarcodeScannerPage()));
-    if (value != null && mounted) setState(() => controller.text = value);
+    if (value == null || !mounted) return;
+    final products = await _products;
+    Map<String, Object?>? match;
+    for (final product in products) {
+      if ((product['barcode'] ?? '').toString().trim() == value) {
+        match = product;
+        break;
+      }
+    }
+    setState(() {
+      line.barcode.text = value;
+      if (match != null) {
+        line.productId = match!['id'] as int;
+        line.name.text = match['name'].toString();
+        if (line.unitCost.text.trim().isEmpty) {
+          line.unitCost.text = (match['buy_price'] as num).toString();
+        }
+        if (line.sellPrice.text.trim().isEmpty) {
+          line.sellPrice.text = (match['sell_price'] as num).toString();
+        }
+      } else {
+        line.productId = null;
+        line.name.clear();
+      }
+    });
   }
 
   Future<void> _chooseExpiry(_PurchaseInvoiceLine line) async {
@@ -153,7 +177,7 @@ class _PurchaseInvoiceFormPageState extends State<PurchaseInvoiceFormPage> {
           const SizedBox(height: 10),
           Row(children: [
             Expanded(child: _field(line.barcode, 'الباركود (اختياري)')),
-            IconButton(tooltip: 'مسح الباركود بالكاميرا', onPressed: () => _scanBarcode(line.barcode), icon: const Icon(Icons.qr_code_scanner)),
+            IconButton(tooltip: 'مسح الباركود بالكاميرا', onPressed: () => _scanBarcode(line), icon: const Icon(Icons.qr_code_scanner)),
           ]),
           const SizedBox(height: 10),
           OutlinedButton.icon(
