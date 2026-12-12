@@ -207,6 +207,39 @@ void main() {
     );
     expect((await raw.query('purchase_invoices')).length, invoiceCount);
     expect((await raw.query('stock_batches')).length, 2);
+
+    // The same catalogue item entered as new on a second invoice must
+    // increase the shared product total while retaining one batch per invoice.
+    await db.createPurchaseInvoice(
+      supplierId: supplierId,
+      invoiceNumber: 'P-101',
+      receivedAt: DateTime(2026, 12, 2),
+      items: [
+        {
+          'product_name': 'صنف جديد',
+          'category': 'مواد',
+          'barcode': '123456',
+          'quantity': 4.0,
+          'unit_cost': 18.0,
+          'expiry_date': '2028-01-01',
+        },
+      ],
+    );
+    final repeatedProducts = await db.getProducts(query: 'صنف جديد');
+    expect(repeatedProducts, hasLength(1));
+    final repeatedProductId = repeatedProducts.single['id'];
+    expect((repeatedProducts.single['quantity'] as num).toDouble(), 6.0);
+    final repeatedBatches = await raw.query(
+      'stock_batches',
+      where: 'product_id=?',
+      whereArgs: [repeatedProductId],
+      orderBy: 'id',
+    );
+    expect(repeatedBatches, hasLength(2));
+    expect(
+      repeatedBatches.map((b) => (b['original_quantity'] as num).toDouble()).toList(),
+      [2.0, 4.0],
+    );
   });
 
   test('sales atomically reduce stock, create customer debt and export invoices', () async {
