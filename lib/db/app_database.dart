@@ -1245,6 +1245,12 @@ class AppDatabase {
     return (rows.first['total'] as num).toDouble();
   }
 
+  Future<double> getSupplierPaymentsTotal() async {
+    final db = await database;
+    final rows = await db.rawQuery('SELECT COALESCE(SUM(amount),0) AS total FROM purchase_payments');
+    return (rows.first['total'] as num).toDouble();
+  }
+
   Future<List<Map<String, Object?>>> getExpenses() async {
     final db = await database;
     return db.query('expenses', orderBy: 'created_at DESC, id DESC');
