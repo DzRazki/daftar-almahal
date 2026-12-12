@@ -89,6 +89,45 @@ class _SettingsScreenState extends State<SettingsScreen> {
     await _shareFile(file, 'تقرير حسابات الزبائن - دفتر المحل');
   });
 
+  Future<void> _setExpiryAlertDays() async {
+    final current = await AppDatabase.instance.getExpirySettings();
+    if (!mounted) return;
+    final controller = TextEditingController(text: current['alert_days'].toString());
+    final value = await showDialog<int>(context: context, builder: (ctx) => AlertDialog(
+      title: const Text('تنبيه صلاحية المنتجات'),
+      content: TextField(
+        controller: controller,
+        keyboardType: TextInputType.number,
+        decoration: const InputDecoration(
+          labelText: 'عدد الأيام قبل انتهاء الصلاحية',
+          helperText: 'مثال: 30 يوماً للتنبيه قبل الانتهاء',
+          border: OutlineInputBorder(),
+        ),
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('إلغاء')),
+        FilledButton(
+          onPressed: () {
+            final days = int.tryParse(controller.text.trim());
+            if (days == null || days < 0 || days > 3650) return;
+            Navigator.pop(ctx, days);
+          },
+          child: const Text('حفظ'),
+        ),
+      ],
+    ));
+    controller.dispose();
+    if (value != null) {
+      await AppDatabase.instance.saveExpirySettings(
+        alertDays: value,
+        dailyNotification: (current['daily_notification'] as num).toInt() == 1,
+      );
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('تم ضبط تنبيه الصلاحية قبل $value يوم')),
+      );
+    }
+  }
+
   Future<void> _setPin() async {
     final first = TextEditingController();
     final second = TextEditingController();
@@ -173,6 +212,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
           title: const Text('التقارير الشهرية وكشف PDF'),
           subtitle: const Text('عرض حركة الديون والدفعات وتصدير تقرير شهري'),
           onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ReportsScreen())),
+        )),
+        const SizedBox(height: 22),
+        const Text('إدارة الصلاحية', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 17)),
+        const SizedBox(height: 8),
+        Card(child: ListTile(
+          leading: const Icon(Icons.event_available_outlined),
+          title: const Text('مدة التنبيه قبل انتهاء الصلاحية'),
+          subtitle: const Text('تحديد عدد الأيام لعرض المنتجات القريبة من الانتهاء في الرئيسية والمخزون'),
+          onTap: _setExpiryAlertDays,
         )),
         const SizedBox(height: 22),
         const Text('الحماية', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 17)),
