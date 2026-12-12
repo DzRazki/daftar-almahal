@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../db/app_database.dart';
 import '../models/customer.dart';
 import '../utils/format.dart';
+import '../widgets/entry_form_page.dart';
 import 'barcode_scanner_page.dart';
 
 class SalesEntryScreen extends StatefulWidget {
@@ -50,15 +51,83 @@ class _SalesEntryScreenState extends State<SalesEntryScreen> {
       MaterialPageRoute(builder: (_) => const BarcodeScannerPage()),
     );
     if (code == null || !mounted) return;
-    final matches = products.where((product) => (product['barcode'] ?? '').toString() == code);
+    final matches = products.where((product) => (product['barcode'] ?? '').toString().trim() == code);
     if (matches.isEmpty) {
-      setState(() => error = 'الباركود غير مسجل. أضف الصنف من المخزون أو من فاتورة الشراء أولاً.');
+      setState(() => error = 'الباركود غير مسجل.');
+      final add = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('باركود غير مسجل'),
+          content: const Text('هل تريد إضافة منتج جديد وربط هذا الباركود به الآن؟'),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('إلغاء')),
+            FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('إضافة منتج')),
+          ],
+        ),
+      );
+      if (add == true && mounted) await _addProductForBarcode(code);
       return;
     }
     final product = matches.first;
     setState(() {
       productId = product['id'] as int;
       price.text = (product['sell_price'] as num).toString();
+      error = null;
+    });
+  }
+
+  Future<void> _addProductForBarcode(String code) async {
+    final name = TextEditingController();
+    final buy = TextEditingController(text: '0');
+    final sell = TextEditingController();
+    final quantity = TextEditingController(text: '0');
+    int? createdId;
+    final saved = await Navigator.push<bool>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => EntryFormPage(
+          title: 'إضافة منتج بالباركود',
+          subtitle: 'أدخل بيانات المنتج وسيتم ربطه بالباركود الممسوح',
+          icon: Icons.qr_code_scanner,
+          fields: [
+            TextField(controller: name, decoration: const InputDecoration(labelText: 'اسم المنتج *', border: OutlineInputBorder())),
+            TextField(controller: buy, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'سعر الشراء', border: OutlineInputBorder())),
+            TextField(controller: sell, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'سعر البيع *', border: OutlineInputBorder())),
+            TextField(controller: quantity, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'الكمية الافتتاحية', border: OutlineInputBorder())),
+            TextFormField(initialValue: code, readOnly: true, decoration: const InputDecoration(labelText: 'الباركود المرتبط', border: OutlineInputBorder())),
+          ],
+          onSave: () async {
+            double parse(TextEditingController c) => double.tryParse(c.text.trim().replaceAll(',', '.')) ?? -1;
+            final buyPrice = parse(buy);
+            final sellPrice = parse(sell);
+            final openingQuantity = parse(quantity);
+            if (name.text.trim().isEmpty || buyPrice < 0 || sellPrice <= 0 || openingQuantity < 0) return false;
+            createdId = await AppDatabase.instance.saveProduct({
+              'name': name.text.trim(),
+              'category': '',
+              'barcode': code,
+              'buy_price': buyPrice,
+              'sell_price': sellPrice,
+              'quantity': openingQuantity,
+              'min_quantity': 0.0,
+            });
+            return true;
+          },
+        ),
+      ),
+    );
+    name.dispose();
+    buy.dispose();
+    sell.dispose();
+    quantity.dispose();
+    if (saved != true || createdId == null || !mounted) return;
+    final refreshed = await AppDatabase.instance.getProducts();
+    if (!mounted) return;
+    final created = refreshed.firstWhere((product) => product['id'] == createdId);
+    setState(() {
+      products = refreshed;
+      productId = createdId;
+      price.text = (created['sell_price'] as num).toString();
       error = null;
     });
   }
