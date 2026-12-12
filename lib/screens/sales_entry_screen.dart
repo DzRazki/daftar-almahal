@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../db/app_database.dart';
 import '../models/customer.dart';
 import '../utils/format.dart';
+import 'barcode_scanner_page.dart';
 
 class SalesEntryScreen extends StatefulWidget {
   const SalesEntryScreen({super.key});
@@ -42,6 +43,25 @@ class _SalesEntryScreenState extends State<SalesEntryScreen> {
     }
   }
   double get total => cart.fold(0, (s, x) => s + (x['quantity'] as num).toDouble() * (x['unit_price'] as num).toDouble());
+
+  Future<void> _scanProductBarcode() async {
+    final code = await Navigator.push<String>(
+      context,
+      MaterialPageRoute(builder: (_) => const BarcodeScannerPage()),
+    );
+    if (code == null || !mounted) return;
+    final matches = products.where((product) => (product['barcode'] ?? '').toString() == code);
+    if (matches.isEmpty) {
+      setState(() => error = 'الباركود غير مسجل. أضف الصنف من المخزون أو من فاتورة الشراء أولاً.');
+      return;
+    }
+    final product = matches.first;
+    setState(() {
+      productId = product['id'] as int;
+      price.text = (product['sell_price'] as num).toString();
+      error = null;
+    });
+  }
 
   void _add() {
     final q = double.tryParse(quantity.text.trim().replaceAll(',', '.'));
@@ -85,7 +105,7 @@ class _SalesEntryScreenState extends State<SalesEntryScreen> {
     if (loading) return const Scaffold(body: Center(child: CircularProgressIndicator()));
     return Scaffold(
       backgroundColor: const Color(0xFFF3F5F2),
-      appBar: AppBar(title: const Text('فاتورة بيع جديدة'), backgroundColor: const Color(0xFF064B3B), foregroundColor: Colors.white),
+      appBar: AppBar(title: const Text('فاتورة بيع جديدة'), backgroundColor: const Color(0xFF064B3B), foregroundColor: Colors.white, actions: [IconButton(tooltip: 'مسح باركود المنتج', onPressed: _scanProductBarcode, icon: const Icon(Icons.qr_code_scanner))]),
       body: products.isEmpty ? const Center(child: Text('أضف منتجات إلى المخزون أولاً')) :
       ListView(padding: const EdgeInsets.all(16), children: [
         _card('إضافة المنتجات', Icons.add_shopping_cart, [
