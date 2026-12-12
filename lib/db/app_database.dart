@@ -14,7 +14,7 @@ class AppDatabase {
     final root = await getDatabasesPath();
     _db = await openDatabase(
       p.join(root, 'daftar_almahal.db'),
-      version: 6,
+      version: 7,
       onCreate: (db, version) async {
         await db.execute('''
           CREATE TABLE customers(
@@ -43,6 +43,7 @@ class AppDatabase {
         await _createSupplierTables(db);
         await _createPurchasingTables(db);
         await _createSupplierReturnSettlements(db);
+        await _createSaleBatchAllocations(db);
       },
       onUpgrade: (db, oldVersion, newVersion) async {
         if (oldVersion < 2) await _createBusinessTables(db);
@@ -50,6 +51,7 @@ class AppDatabase {
         if (oldVersion < 4) await _createSupplierTables(db);
         if (oldVersion < 5) await _createPurchasingTables(db);
         if (oldVersion < 6) await _createSupplierReturnSettlements(db);
+        if (oldVersion < 7) await _createSaleBatchAllocations(db);
       },
       onConfigure: (db) async => db.execute('PRAGMA foreign_keys = ON'),
     );
@@ -418,6 +420,20 @@ class AppDatabase {
       WHERE i.supplier_id=? AND i.status!='paid'
       ORDER BY i.created_at, i.id
     """, [supplierId]);
+  }
+
+  Future<void> _createSaleBatchAllocations(DatabaseExecutor db) async {
+    await db.execute('''CREATE TABLE IF NOT EXISTS sale_item_batch_allocations(
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      sale_item_id INTEGER NOT NULL,
+      batch_id INTEGER,
+      quantity REAL NOT NULL CHECK(quantity > 0),
+      unit_cost REAL NOT NULL CHECK(unit_cost >= 0),
+      FOREIGN KEY(sale_item_id) REFERENCES sale_items(id) ON DELETE CASCADE,
+      FOREIGN KEY(batch_id) REFERENCES stock_batches(id) ON DELETE RESTRICT
+    )''');
+    await db.execute('CREATE INDEX IF NOT EXISTS idx_sale_batch_allocations_sale_item ON sale_item_batch_allocations(sale_item_id)');
+    await db.execute('CREATE INDEX IF NOT EXISTS idx_sale_batch_allocations_batch ON sale_item_batch_allocations(batch_id)');
   }
 
   Future<List<Map<String, Object?>>> getSuppliers({String query = ''}) async {
@@ -822,7 +838,7 @@ class AppDatabase {
     final entries = await db.query('entries', orderBy: 'id');
     return {
       'format': 'daftar-almahal-backup',
-      'version': 6,
+      'version': 7,
       'created_at': DateTime.now().toIso8601String(),
       'customers': customers,
       'entries': entries,
@@ -842,13 +858,14 @@ class AppDatabase {
       'supplier_return_items': await db.query('supplier_return_items', orderBy: 'id'),
       'inventory_adjustments': await db.query('inventory_adjustments', orderBy: 'id'),
       'expiry_settings': await db.query('expiry_settings', orderBy: 'id'),
+      'sale_item_batch_allocations': await db.query('sale_item_batch_allocations', orderBy: 'id'),
     };
   }
 
   Future<void> importData(String jsonText) async {
     final decoded = jsonDecode(jsonText);
     if (decoded is! Map || decoded['format'] != 'daftar-almahal-backup' ||
-        (decoded['version'] != 1 && decoded['version'] != 2 && decoded['version'] != 3 && decoded['version'] != 4 && decoded['version'] != 5 && decoded['version'] != 6) || decoded['customers'] is! List ||
+        (decoded['version'] != 1 && decoded['version'] != 2 && decoded['version'] != 3 && decoded['version'] != 4 && decoded['version'] != 5 && decoded['version'] != 6 && decoded['version'] != 7) || decoded['customers'] is! List ||
         decoded['entries'] is! List) {
       throw const FormatException('ملف النسخة الاحتياطية غير صالح.');
     }
@@ -862,6 +879,7 @@ class AppDatabase {
       for (final item in decoded['entries'] as List) {
         await txn.insert('entries', Map<String, Object?>.from(item as Map));
       }
+      await txn.delete('sale_item_batch_allocations');
       await txn.delete('expiry_settings');
       await txn.delete('supplier_return_settlements');
       await txn.delete('supplier_return_items');
@@ -903,6 +921,9 @@ class AppDatabase {
       if ((decoded['version'] as int) >= 3) {
         for (final item in (decoded['sales'] as List? ?? [])) { await txn.insert('sales', Map<String, Object?>.from(item as Map)); }
         for (final item in (decoded['sale_items'] as List? ?? [])) { await txn.insert('sale_items', Map<String, Object?>.from(item as Map)); }
+        if ((decoded['version'] as int) >= 7) {
+          for (final item in (decoded['sale_item_batch_allocations'] as List? ?? [])) { await txn.insert('sale_item_batch_allocations', Map<String, Object?>.from(item as Map)); }
+        }
       }
     });
   }
