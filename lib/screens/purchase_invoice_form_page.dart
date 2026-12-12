@@ -1,3 +1,5 @@
+// ignore_for_file: deprecated_member_use
+
 import 'package:flutter/material.dart';
 import '../db/app_database.dart';
 
@@ -119,7 +121,7 @@ class _PurchaseInvoiceFormPageState extends State<PurchaseInvoiceFormPage> {
             if (_lines.length > 1) IconButton(onPressed: () => setState(() { _lines.removeAt(index).dispose(); }), icon: const Icon(Icons.delete_outline, color: Colors.red)),
           ]),
           DropdownButtonFormField<int>(
-            value: line.productId ?? -1,
+            initialValue: line.productId ?? -1,
             decoration: const InputDecoration(labelText: 'اختيار صنف أو إضافة صنف جديد', border: OutlineInputBorder(), isDense: true),
             items: [
               const DropdownMenuItem(value: -1, child: Text('+ صنف جديد')),
