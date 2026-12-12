@@ -63,7 +63,7 @@ class _InventoryScreenState extends State<InventoryScreen>{
    if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('تعذر استيراد Excel: $error')));
   }
  }
- Future<void> edit([Map<String,Object?>? old],{String initialBarcode=''}) async {
+ Future<void> edit({Map<String,Object?>? old,String initialBarcode=''}) async {
   final name=TextEditingController(text:old?['name']?.toString()??'');
   final cat=TextEditingController(text:old?['category']?.toString()??'');
   final barcode=TextEditingController(text:old==null?initialBarcode:(old['barcode']?.toString()??''));
@@ -111,7 +111,7 @@ class _InventoryScreenState extends State<InventoryScreen>{
     FilledButton(onPressed:()=>Navigator.pop(d,true),child:const Text('إضافة منتج')),
    ],
   ));
-  if(add==true&&mounted)await edit(null,initialBarcode:value);
+  if(add==true&&mounted)await edit(initialBarcode:value);
  }
  Future<void> move(Map<String,Object?> p,String type) async {
   final amount=TextEditingController();
@@ -244,7 +244,7 @@ class _InventoryScreenState extends State<InventoryScreen>{
       title:Text(p['name'].toString(),style:const TextStyle(fontWeight:FontWeight.bold)),
       subtitle:Text('الكمية: $q - المخزون: $stockStatus - سعر البيع: $salePrice${expiryText.isEmpty?'':' • $expiryText'}'),
       onTap:()=>_showBatches(p),
-      trailing:PopupMenuButton<String>(onSelected:(v){if(v=='edit')edit(p);if(v=='in')move(p,'in');if(v=='out')move(p,'out');},itemBuilder:(_)=>const [
+      trailing:PopupMenuButton<String>(onSelected:(v){if(v=='edit')edit(old:p);if(v=='in')move(p,'in');if(v=='out')move(p,'out');},itemBuilder:(_)=>const [
        PopupMenuItem(value:'in',child:Text('إدخال كمية')),PopupMenuItem(value:'out',child:Text('إخراج كمية')),PopupMenuItem(value:'edit',child:Text('تعديل'))]),
      ));
     });
