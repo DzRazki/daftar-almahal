@@ -6,6 +6,7 @@ import 'package:file_picker/file_picker.dart';
 import '../db/app_database.dart';
 import '../utils/format.dart';
 import '../widgets/entry_form_page.dart';
+import 'barcode_scanner_page.dart';
 
 class InventoryScreen extends StatefulWidget {
  const InventoryScreen({super.key});
@@ -64,6 +65,7 @@ class _InventoryScreenState extends State<InventoryScreen>{
  Future<void> edit([Map<String,Object?>? old]) async {
   final name=TextEditingController(text:old?['name']?.toString()??'');
   final cat=TextEditingController(text:old?['category']?.toString()??'');
+  final barcode=TextEditingController(text:old?['barcode']?.toString()??'');
   final buy=TextEditingController(text:old?['buy_price']?.toString()??'0');
   final sell=TextEditingController(text:old?['sell_price']?.toString()??'0');
   final qty=TextEditingController(text:old?['quantity']?.toString()??'0');
@@ -73,6 +75,7 @@ class _InventoryScreenState extends State<InventoryScreen>{
    fields:[
     TextField(controller:name,decoration:const InputDecoration(labelText:'اسم المنتج *',prefixIcon:Icon(Icons.shopping_bag_outlined),border:OutlineInputBorder())),
     TextField(controller:cat,decoration:const InputDecoration(labelText:'التصنيف',prefixIcon:Icon(Icons.category_outlined),border:OutlineInputBorder())),
+    TextField(controller:barcode,decoration:InputDecoration(labelText:'الباركود',prefixIcon:const Icon(Icons.qr_code),border:const OutlineInputBorder(),suffixIcon:IconButton(tooltip:'مسح بالكاميرا',icon:const Icon(Icons.qr_code_scanner),onPressed:()async{final value=await Navigator.push<String>(context,MaterialPageRoute(builder:(_)=>const BarcodeScannerPage()));if(value!=null&&mounted)setState(()=>barcode.text=value);}))),
     TextField(controller:buy,keyboardType:const TextInputType.numberWithOptions(decimal:true),decoration:const InputDecoration(labelText:'سعر الشراء',prefixIcon:Icon(Icons.price_change_outlined),border:OutlineInputBorder())),
     TextField(controller:sell,keyboardType:const TextInputType.numberWithOptions(decimal:true),decoration:const InputDecoration(labelText:'سعر البيع',prefixIcon:Icon(Icons.sell_outlined),border:OutlineInputBorder())),
     TextField(controller:qty,keyboardType:const TextInputType.numberWithOptions(decimal:true),decoration:const InputDecoration(labelText:'الكمية الحالية',prefixIcon:Icon(Icons.numbers),border:OutlineInputBorder())),
@@ -82,12 +85,16 @@ class _InventoryScreenState extends State<InventoryScreen>{
     double val(String v)=>double.tryParse(v.trim().replaceAll(',','.'))??-1;
     final b=val(buy.text),sp=val(sell.text),q=val(qty.text),m=val(min.text);
     if(name.text.trim().isEmpty||b<0||sp<0||q<0||m<0)return false;
-    await AppDatabase.instance.saveProduct({'id':old?['id'],'name':name.text.trim(),'category':cat.text.trim(),'barcode':old?['barcode']??'','buy_price':b,'sell_price':sp,'quantity':q,'min_quantity':m});
+    await AppDatabase.instance.saveProduct({'id':old?['id'],'name':name.text.trim(),'category':cat.text.trim(),'barcode':barcode.text.trim(),'buy_price':b,'sell_price':sp,'quantity':q,'min_quantity':m});
     return true;
    },
   )));
-  for(final x in [name,cat,buy,sell,qty,min]){x.dispose();}
+  for(final x in [name,cat,barcode,buy,sell,qty,min]){x.dispose();}
   if(saved==true)reload();
+ }
+ Future<void> _scanInventorySearch() async {
+  final value=await Navigator.push<String>(context,MaterialPageRoute(builder:(_)=>const BarcodeScannerPage()));
+  if(value!=null&&mounted){search.text=value;reload();}
  }
  Future<void> move(Map<String,Object?> p,String type) async {
   final amount=TextEditingController();
@@ -187,7 +194,7 @@ class _InventoryScreenState extends State<InventoryScreen>{
  }
 
  @override Widget build(BuildContext context)=>Scaffold(
-  appBar:AppBar(title:const Text('إدارة المخزون'),actions:[IconButton(tooltip:'استيراد منتجات Excel',onPressed:importExcel,icon:const Icon(Icons.file_upload_outlined))]),
+  appBar:AppBar(title:const Text('إدارة المخزون'),actions:[IconButton(tooltip:'مسح باركود',onPressed:_scanInventorySearch,icon:const Icon(Icons.qr_code_scanner)),IconButton(tooltip:'استيراد منتجات Excel',onPressed:importExcel,icon:const Icon(Icons.file_upload_outlined))]),
   floatingActionButton:FloatingActionButton.extended(onPressed:()=>edit(),icon:const Icon(Icons.add),label:const Text('منتج جديد')),
   body:Column(children:[
    Padding(padding:const EdgeInsets.all(16),child:TextField(controller:search,onChanged:(_)=>reload(),decoration:const InputDecoration(prefixIcon:Icon(Icons.search),hintText:'بحث عن منتج'))),
