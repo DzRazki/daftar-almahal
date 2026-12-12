@@ -87,7 +87,7 @@ class _PurchaseInvoiceFormPageState extends State<PurchaseInvoiceFormPage> {
     }
     setState(() {
       line.barcode.text = value;
-      if (matchedProduct != null && matchedProduct!['__new_product'] != true) {
+      if (matchedProduct != null && matchedProduct['__new_product'] != true) {
         line.productId = matchedProduct['id'] as int;
         line.name.text = matchedProduct['name'].toString();
         line.unitCost.text = (matchedProduct['buy_price'] as num).toString();
