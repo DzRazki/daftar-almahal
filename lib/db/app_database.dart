@@ -641,6 +641,13 @@ class AppDatabase {
       for (final item in decoded['entries'] as List) {
         await txn.insert('entries', Map<String, Object?>.from(item as Map));
       }
+      await txn.delete('supplier_return_items');
+      await txn.delete('supplier_returns');
+      await txn.delete('purchase_payments');
+      await txn.delete('inventory_adjustments');
+      await txn.delete('stock_batches');
+      await txn.delete('purchase_items');
+      await txn.delete('purchase_invoices');
       await txn.delete('stock_movements');
       await txn.delete('products');
       await txn.delete('expenses');
@@ -649,13 +656,6 @@ class AppDatabase {
         for (final item in (decoded['stock_movements'] as List? ?? [])) { await txn.insert('stock_movements', Map<String, Object?>.from(item as Map)); }
         for (final item in (decoded['expenses'] as List? ?? [])) { await txn.insert('expenses', Map<String, Object?>.from(item as Map)); }
       }
-      await txn.delete('supplier_return_items');
-      await txn.delete('supplier_returns');
-      await txn.delete('purchase_payments');
-      await txn.delete('inventory_adjustments');
-      await txn.delete('stock_batches');
-      await txn.delete('purchase_items');
-      await txn.delete('purchase_invoices');
       await txn.delete('supplier_entries');
       await txn.delete('suppliers');
       if ((decoded['version'] as int) >= 4) {
