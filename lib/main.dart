@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_pdf_export/flutter_pdf_export.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'app_brand.dart';
+import 'services/expiry_notification_service.dart';
 import 'screens/home_screen.dart';
 import 'screens/splash_screen.dart';
 import 'security/pin_gate.dart';
@@ -13,6 +14,7 @@ import 'security/pin_gate.dart';
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
   runApp(const DaftarAlmahalApp());
+  unawaited(ExpiryNotificationService.initialize().catchError((_) {}));
   // Download/cache the Arabic font while connectivity is available so later
   // PDF exports are more likely to work offline. Failure is non-fatal.
   unawaited(FontResolver.preload(['دفتر المحل']).catchError((_) {}));
