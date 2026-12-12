@@ -184,8 +184,9 @@ void main() {
     expect(paidInvoice['status'], 'paid');
     expect(await raw.query('purchase_payments'), hasLength(2));
     expect(await db.getExpenses(), hasLength(2));
-    expect(await db.getExpensesTotal(), 0);
-    expect((await db.getSalesTotals(DateTime(2026, 12)))['expenses'], 0);
+    await db.addExpense(title: 'كراء المحل', category: 'operating', amount: 25, note: '');
+    expect(await db.getExpensesTotal(), 25);
+    expect((await db.getSalesTotals(DateTime(2026, 12)))['expenses'], 25);
     final supplierAfterPayment = (await db.getSuppliers(query: 'مورد الفاتورة')).single;
     expect((supplierAfterPayment['balance'] as num).toDouble(), 0);
     await expectLater(db.payPurchaseInvoice(invoiceId: invoiceId, amount: 1), throwsStateError);
