@@ -29,6 +29,12 @@ class DaftarAlmahalApp extends StatelessWidget {
     return MaterialApp(
       title: AppBrand.nameArabic,
       debugShowCheckedModeBanner: false,
+      // Keep every route clear of Android status/navigation system controls.
+      builder: (context, child) => SafeArea(
+        top: true,
+        bottom: true,
+        child: child ?? const SizedBox.shrink(),
+      ),
       locale: const Locale('ar'),
       supportedLocales: const [Locale('ar'), Locale('fr')],
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
