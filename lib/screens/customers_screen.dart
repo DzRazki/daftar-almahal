@@ -111,18 +111,18 @@ class _CustomersScreenState extends State<CustomersScreen> {
             final total = snapshot.data ?? 0;
             return Card(
               margin: EdgeInsets.zero,
-              color: const Color(0xFFFFF1DB),
+              color: const Color(0xFFE5F1EC),
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
                 child: Row(children: [
-                  const Icon(Icons.account_balance_wallet_outlined, color: Color(0xFF9A5B12), size: 28),
+                  const Icon(Icons.account_balance_wallet_outlined, color: Color(0xFF176B57), size: 28),
                   const SizedBox(width: 12),
                   const Expanded(
                     child: Text('الديون على عاتق الزبائن',
-                      style: TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF75420B))),
+                      style: TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF176B57))),
                   ),
                   Text(snapshot.connectionState == ConnectionState.waiting ? '...' : formatMoney(total),
-                    style: const TextStyle(fontWeight: FontWeight.w900, color: Color(0xFF9A5B12))),
+                    style: const TextStyle(fontWeight: FontWeight.w900, color: Color(0xFF176B57))),
                 ]),
               ),
             );
