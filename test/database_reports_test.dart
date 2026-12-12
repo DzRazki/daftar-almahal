@@ -89,7 +89,7 @@ void main() {
     expect((await db.getExpenses()).single['title'], 'كهرباء');
 
     final backup = await db.exportData();
-    expect(backup['version'], 8);
+    expect(backup['version'], 9);
     await raw.delete('expenses');
     await raw.delete('stock_movements');
     await raw.delete('products');
@@ -114,7 +114,7 @@ void main() {
     expect(await db.getSupplierEntries(id), hasLength(2));
 
     final backup = await db.exportData();
-    expect(backup['version'], 8);
+    expect(backup['version'], 9);
     await raw.delete('supplier_entries');
     await raw.delete('suppliers');
     await db.importData(jsonEncode(backup));
@@ -337,7 +337,7 @@ void main() {
     final afterRejectedSale = await db.getProducts();
     expect((afterRejectedSale.firstWhere((p) => p['id'] == productId)['quantity'] as num).toDouble(), 7);
     final backup = await db.exportData();
-    expect(backup['version'], 8);
+    expect(backup['version'], 9);
     await raw.delete('sale_item_batch_allocations');
     await raw.delete('sale_items');
     await raw.delete('sales');
@@ -646,6 +646,76 @@ void main() {
     );
   });
 
+  test('duplicate products are blocked, invoice number can be edited and zero stock can be archived', () async {
+    final db = AppDatabase.instance;
+    final raw = await db.database;
+    await raw.delete('sale_item_batch_allocations');
+    await raw.delete('sale_items');
+    await raw.delete('sales');
+    await raw.delete('supplier_return_cash_refunds');
+    await raw.delete('supplier_return_settlements');
+    await raw.delete('supplier_return_items');
+    await raw.delete('supplier_returns');
+    await raw.delete('purchase_payments');
+    await raw.delete('inventory_adjustments');
+    await raw.delete('stock_batches');
+    await raw.delete('purchase_items');
+    await raw.delete('purchase_invoices');
+    await raw.delete('stock_movements');
+    await raw.delete('supplier_entries');
+    await raw.delete('suppliers');
+    await raw.delete('products');
+    await raw.delete('entries');
+    await raw.delete('customers');
+    await raw.delete('expenses');
+
+    final productId = await db.saveProduct({
+      'name': 'كوكاكولا 1ل', 'category': 'مشروبات', 'barcode': '',
+      'buy_price': 100.0, 'sell_price': 140.0,
+      'quantity': 0.0, 'min_quantity': 0.0,
+    });
+    await expectLater(
+      db.saveProduct({
+        'name': ' كوكاكولا 1ل ', 'category': 'تصنيف آخر', 'barcode': '',
+        'buy_price': 100.0, 'sell_price': 140.0,
+        'quantity': 0.0, 'min_quantity': 0.0,
+      }),
+      throwsStateError,
+    );
+    final otherVariantId = await db.saveProduct({
+      'name': 'كوكاكولا 1ل', 'category': 'مشروبات', 'barcode': '',
+      'buy_price': 100.0, 'sell_price': 130.0,
+      'quantity': 0.0, 'min_quantity': 0.0,
+    });
+
+    final supplierId = await db.saveSupplier(name: 'مورد الاختبار', phone: '', note: '');
+    final invoiceId = await db.createPurchaseInvoice(
+      supplierId: supplierId,
+      invoiceNumber: 'OLD-1',
+      items: [{'product_id': productId, 'quantity': 1.0, 'unit_cost': 100.0}],
+    );
+    await db.updatePurchaseInvoiceNumber(invoiceId: invoiceId, invoiceNumber: 'NEW-1');
+    expect((await db.getPurchaseInvoiceDetails(invoiceId))?['invoice_number'], 'NEW-1');
+
+    await db.createPurchaseInvoice(
+      supplierId: supplierId,
+      items: [{
+        'product_name': 'كوكاكولا 1ل',
+        'category': 'تصنيف مختلف',
+        'quantity': 1.0,
+        'unit_cost': 100.0,
+        'sell_price': 140.0,
+      }],
+    );
+    final allProducts = await raw.query('products');
+    expect(allProducts, hasLength(2));
+    expect((allProducts.firstWhere((p) => p['id'] == productId)['quantity'] as num).toDouble(), 2);
+
+    await db.archiveProduct(otherVariantId);
+    expect((await db.getProducts()).any((p) => p['id'] == otherVariantId), isFalse);
+    expect((await raw.query('products', where: 'id=?', whereArgs: [otherVariantId])).single['is_archived'], 1);
+  });
+
   test('backup export can be restored and invalid backup is rejected', () async {
     final db = AppDatabase.instance;
     final raw = await db.database;
@@ -667,7 +737,7 @@ void main() {
     ));
 
     final backup = await db.exportData();
-    expect(backup['version'], 8);
+    expect(backup['version'], 9);
     expect(backup.containsKey('supplier_return_cash_refunds'), isTrue);
     await raw.delete('entries');
     await raw.delete('customers');
