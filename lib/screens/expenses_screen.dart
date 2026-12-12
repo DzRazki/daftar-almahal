@@ -17,7 +17,7 @@ class _ExpensesScreenState extends State<ExpensesScreen>{
   final list=AppDatabase.instance.getExpenses();final sum=await AppDatabase.instance.getExpensesTotal();
   if(mounted)setState((){items=list;total=sum;});
  }
- Future<void> add() async {
+ Future<void> _addOtherExpense() async {
   final title=TextEditingController(),cat=TextEditingController(),amount=TextEditingController(),note=TextEditingController();
   final saved=await Navigator.push<bool>(context,MaterialPageRoute(builder:(_)=>EntryFormPage(
    title:'تسجيل مصروف',subtitle:'سجل مصروفات المحل لمتابعة صافي الأرباح',icon:Icons.account_balance_wallet_outlined,
@@ -36,6 +36,97 @@ class _ExpensesScreenState extends State<ExpensesScreen>{
   )));
   for(final x in [title,cat,amount,note]){x.dispose();}
   if(saved==true)await reload();
+ }
+
+ Future<void> add() async {
+  final kind = await showDialog<String>(context: context, builder: (d) => AlertDialog(
+   title: const Text('نوع العملية'),
+   content: Column(mainAxisSize: MainAxisSize.min, children: [
+    ListTile(leading: const Icon(Icons.handshake_outlined), title: const Text('تخليص مورد'), subtitle: const Text('دفع كلي أو جزئي لفاتورة شراء'), onTap: () => Navigator.pop(d, 'supplier')),
+    ListTile(leading: const Icon(Icons.receipt_long), title: const Text('مصاريف أخرى'), subtitle: const Text('كهرباء، كراء، نقل...'), onTap: () => Navigator.pop(d, 'other')),
+   ]),
+  ));
+  if (kind == 'supplier') {
+   await _addSupplierPayment();
+  } else if (kind == 'other') {
+   await _addOtherExpense();
+  }
+ }
+
+ Future<void> _addSupplierPayment() async {
+  final suppliers = await AppDatabase.instance.getSuppliers();
+  if (!mounted) return;
+  if (suppliers.isEmpty) {
+   ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('أضف المورد أولاً')));
+   return;
+  }
+  int selectedSupplier = suppliers.first['id'] as int;
+  int? selectedInvoice;
+  var invoiceFuture = AppDatabase.instance.getSupplierInvoiceBalance(selectedSupplier);
+  final amount = TextEditingController();
+  final note = TextEditingController();
+  final saved = await showDialog<bool>(context: context, builder: (dialogContext) => StatefulBuilder(
+   builder: (dialogContext, setDialogState) => AlertDialog(
+    title: const Text('تخليص فاتورة مورد'),
+    content: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
+     DropdownButtonFormField<int>(
+      value: selectedSupplier,
+      isExpanded: true,
+      decoration: const InputDecoration(labelText: 'المورد', border: OutlineInputBorder()),
+      items: suppliers.map((s) => DropdownMenuItem<int>(value: s['id'] as int, child: Text(s['name'].toString(), overflow: TextOverflow.ellipsis))).toList(),
+      onChanged: (value) {
+       if (value == null) return;
+       setDialogState(() { selectedSupplier = value; selectedInvoice = null; amount.clear(); invoiceFuture = AppDatabase.instance.getSupplierInvoiceBalance(value); });
+      },
+     ),
+     const SizedBox(height: 12),
+     FutureBuilder<List<Map<String,Object?>>>(
+      future: invoiceFuture,
+      builder: (context, snapshot) {
+       final rows = snapshot.data ?? [];
+       if (snapshot.connectionState == ConnectionState.waiting) return const LinearProgressIndicator();
+       if (rows.isEmpty) return const Align(alignment: Alignment.centerRight, child: Text('لا توجد فواتير غير مخلصة لهذا المورد'));
+       return DropdownButtonFormField<int>(
+        value: selectedInvoice,
+        isExpanded: true,
+        decoration: const InputDecoration(labelText: 'فاتورة الشراء', border: OutlineInputBorder()),
+        items: rows.map((invoice) {
+         final remaining = (invoice['remaining'] as num).toDouble();
+         final number = invoice['invoice_number'].toString().isEmpty ? invoice['id'].toString() : invoice['invoice_number'].toString();
+         return DropdownMenuItem<int>(value: invoice['id'] as int, child: Text('فاتورة $number • متبقي ${remaining.toStringAsFixed(2)}', overflow: TextOverflow.ellipsis));
+        }).toList(),
+        onChanged: (value) {
+         final row = rows.firstWhere((x) => x['id'] == value);
+         setDialogState(() { selectedInvoice = value; amount.text = (row['remaining'] as num).toString(); });
+        },
+       );
+      },
+     ),
+     const SizedBox(height: 12),
+     TextField(controller: amount, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'مبلغ الدفعة *', border: OutlineInputBorder())),
+     const SizedBox(height: 12),
+     TextField(controller: note, decoration: const InputDecoration(labelText: 'ملاحظة (اختياري)', border: OutlineInputBorder())),
+    ])),
+    actions: [
+     TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('إلغاء')),
+     FilledButton(onPressed: selectedInvoice == null ? null : () async {
+      final value = double.tryParse(amount.text.trim().replaceAll(',', '.'));
+      if (value == null || value <= 0) {
+       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('أدخل مبلغاً صحيحاً')));
+       return;
+      }
+      try {
+       await AppDatabase.instance.payPurchaseInvoice(invoiceId: selectedInvoice!, amount: value, note: note.text.trim());
+       if (dialogContext.mounted) Navigator.pop(dialogContext, true);
+      } catch (e) {
+       if (dialogContext.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString().replaceFirst('Exception: ', ''))));
+      }
+     }, child: const Text('تأكيد الدفع')),
+    ],
+   ),
+  ));
+  amount.dispose(); note.dispose();
+  if (saved == true) await reload();
  }
 
  @override Widget build(BuildContext context)=>Scaffold(
