@@ -760,12 +760,13 @@ class AppDatabase {
     final days = alertDays ?? ((await getExpirySettings())['alert_days'] as num).toInt();
     return db.rawQuery("""
       SELECT b.*, p.name AS product_name, s.name AS supplier_name,
-        pi.invoice_number,
+        inv.invoice_number,
         CAST(julianday(date(b.expiry_date))-julianday(date('now','localtime')) AS INTEGER) AS days_left
       FROM stock_batches b
       INNER JOIN products p ON p.id=b.product_id
       INNER JOIN suppliers s ON s.id=b.supplier_id
       INNER JOIN purchase_items pi ON pi.id=b.purchase_item_id
+      INNER JOIN purchase_invoices inv ON inv.id=pi.invoice_id
       WHERE b.remaining_quantity>0 AND b.expiry_date IS NOT NULL
         AND date(b.expiry_date)<=date('now','localtime','+' || ? || ' days')
       ORDER BY date(b.expiry_date), b.received_at
