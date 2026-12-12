@@ -14,7 +14,7 @@ class AppDatabase {
     final root = await getDatabasesPath();
     _db = await openDatabase(
       p.join(root, 'daftar_almahal.db'),
-      version: 10,
+      version: 11,
       onCreate: (db, version) async {
         await db.execute('''
           CREATE TABLE customers(
@@ -47,6 +47,7 @@ class AppDatabase {
         await _createSupplierReturnCashRefunds(db);
         await _createSaleBatchAllocations(db);
         await _createStoreProfile(db);
+        await _createInvoiceStoreSnapshots(db);
       },
       onUpgrade: (db, oldVersion, newVersion) async {
         if (oldVersion < 2) await _createBusinessTables(db);
@@ -58,6 +59,7 @@ class AppDatabase {
         if (oldVersion < 8) await _createSupplierReturnCashRefunds(db);
         if (oldVersion < 9) await _createProductArchive(db);
         if (oldVersion < 10) await _createStoreProfile(db);
+        if (oldVersion < 11) await _createInvoiceStoreSnapshots(db);
       },
       onConfigure: (db) async => db.execute('PRAGMA foreign_keys = ON'),
     );
@@ -89,6 +91,15 @@ class AppDatabase {
       'profile_json': jsonEncode(profile),
       'updated_at': DateTime.now().toIso8601String(),
     }, conflictAlgorithm: ConflictAlgorithm.replace);
+  }
+
+  Future<void> _createInvoiceStoreSnapshots(DatabaseExecutor db) async {
+    for (final table in ['sales', 'purchase_invoices']) {
+      final columns = await db.rawQuery('PRAGMA table_info($table)');
+      if (!columns.any((column) => column['name'] == 'store_profile_json')) {
+        await db.execute("ALTER TABLE $table ADD COLUMN store_profile_json TEXT NOT NULL DEFAULT '{}'");
+      }
+    }
   }
 
   Future<void> _createProductArchive(DatabaseExecutor db) async {
@@ -427,12 +438,15 @@ class AppDatabase {
         total += quantity * unitCost;
       }
       if (total <= 0) throw ArgumentError('قيمة الفاتورة يجب أن تكون أكبر من صفر');
+      final storeRows = await txn.query('store_profile', where: 'id=1', limit: 1);
+      final storeSnapshot = storeRows.isEmpty ? '{}' : storeRows.first['profile_json'] as String;
       final invoiceId = await txn.insert('purchase_invoices', {
         'supplier_id': supplierId,
         'invoice_number': invoiceNumber.trim(),
         'total': total,
         'paid': 0.0,
         'status': 'unpaid',
+        'store_profile_json': storeSnapshot,
         'created_at': now,
       });
       for (final line in prepared) {
@@ -881,8 +895,11 @@ class AppDatabase {
         if (customers.isEmpty) throw StateError('الزبون غير موجود');
       }
       final now = DateTime.now().toIso8601String();
+      final storeRows = await txn.query('store_profile', where: 'id=1', limit: 1);
+      final storeSnapshot = storeRows.isEmpty ? '{}' : storeRows.first['profile_json'] as String;
       final saleId = await txn.insert('sales', {
-        'customer_id': customerId, 'total': total, 'paid': paid, 'created_at': now,
+        'customer_id': customerId, 'total': total, 'paid': paid,
+        'store_profile_json': storeSnapshot, 'created_at': now,
       });
       for (final item in prepared) {
         final saleItemId = await txn.insert('sale_items', {
@@ -1613,7 +1630,7 @@ class AppDatabase {
     final entries = await db.query('entries', orderBy: 'id');
     return {
       'format': 'daftar-almahal-backup',
-      'version': 10,
+      'version': 11,
       'created_at': DateTime.now().toIso8601String(),
       'customers': customers,
       'entries': entries,
@@ -1642,7 +1659,7 @@ class AppDatabase {
   Future<void> importData(String jsonText) async {
     final decoded = jsonDecode(jsonText);
     if (decoded is! Map || decoded['format'] != 'daftar-almahal-backup' ||
-        (decoded['version'] != 1 && decoded['version'] != 2 && decoded['version'] != 3 && decoded['version'] != 4 && decoded['version'] != 5 && decoded['version'] != 6 && decoded['version'] != 7 && decoded['version'] != 8 && decoded['version'] != 9 && decoded['version'] != 10) || decoded['customers'] is! List ||
+        (decoded['version'] != 1 && decoded['version'] != 2 && decoded['version'] != 3 && decoded['version'] != 4 && decoded['version'] != 5 && decoded['version'] != 6 && decoded['version'] != 7 && decoded['version'] != 8 && decoded['version'] != 9 && decoded['version'] != 10 && decoded['version'] != 11) || decoded['customers'] is! List ||
         decoded['entries'] is! List) {
       throw const FormatException('ملف النسخة الاحتياطية غير صالح.');
     }
