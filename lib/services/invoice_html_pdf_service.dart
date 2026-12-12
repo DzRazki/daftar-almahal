@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 import 'package:flutter/services.dart';
 import 'package:flutter_native_html_to_pdf/flutter_native_html_to_pdf.dart';
 import 'package:intl/intl.dart';
@@ -12,11 +13,6 @@ class InvoiceHtmlPdfService {
   static String _date(Object? value) {
     final parsed = DateTime.tryParse(value?.toString() ?? '');
     return parsed == null ? '—' : DateFormat('dd-MM-yyyy').format(parsed);
-  }
-
-  static String _time(Object? value) {
-    final parsed = DateTime.tryParse(value?.toString() ?? '');
-    return parsed == null ? '' : DateFormat('HH:mm').format(parsed);
   }
 
   static String _safeJson(Object value) => jsonEncode(value)
@@ -39,7 +35,7 @@ class InvoiceHtmlPdfService {
     return html.replaceFirst('</body>', '$script</body>');
   }
 
-  static Future<dynamic> _convert({
+  static Future<File> _convert({
     required String html,
     required String name,
     bool thermal = false,
@@ -62,7 +58,7 @@ class InvoiceHtmlPdfService {
     );
   }
 
-  static Future<dynamic> saleA4(int saleId) async {
+  static Future<File> saleA4(int saleId) async {
     final sales = await AppDatabase.instance.getSales();
     final matches = sales.where((row) => row['id'] == saleId);
     if (matches.isEmpty) throw StateError('فاتورة البيع غير موجودة');
@@ -101,7 +97,7 @@ class InvoiceHtmlPdfService {
     return _convert(html: html, name: 'sale-invoice-$saleId');
   }
 
-  static Future<dynamic> saleThermal(int saleId, {int widthMm = 80}) async {
+  static Future<File> saleThermal(int saleId, {int widthMm = 80}) async {
     if (widthMm != 58 && widthMm != 80) throw ArgumentError('عرض الوصل يجب أن يكون 58 أو 80 مم');
     final sales = await AppDatabase.instance.getSales();
     final matches = sales.where((row) => row['id'] == saleId);
@@ -143,7 +139,7 @@ class InvoiceHtmlPdfService {
     );
   }
 
-  static Future<dynamic> purchaseA4(int invoiceId) async {
+  static Future<File> purchaseA4(int invoiceId) async {
     final invoice = await AppDatabase.instance.getPurchaseInvoiceDetails(invoiceId);
     if (invoice == null) throw StateError('فاتورة الشراء غير موجودة');
     final items = invoice['items'] as List<Map<String, Object?>>;
