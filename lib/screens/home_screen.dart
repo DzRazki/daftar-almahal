@@ -119,18 +119,14 @@ class _HomeScreenState extends State<HomeScreen> {
               border: Border(bottom: BorderSide(color: _gold, width: 1.5)),
             ),
             child: Row(children: [
-              IconButton(
-                tooltip: 'الإعدادات',
-                onPressed: () => _open(const SettingsScreen()),
-                icon: Image.asset('assets/images/gold_settings.png', width: 36, height: 36),
-              ),
+              const SizedBox(width: 48),
               Expanded(
                 child: Directionality(
                   textDirection: TextDirection.ltr,
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Image.asset('assets/images/gold_cart.png', width: 56, height: 56),
+                      Image.asset('assets/images/gold_cart.png', width: 40, height: 40),
                       const SizedBox(width: 10),
                       const Flexible(
                         child: FittedBox(
@@ -156,7 +152,11 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                 ),
               ),
-              const SizedBox(width: 48),
+              IconButton(
+                tooltip: 'الإعدادات',
+                onPressed: () => _open(const SettingsScreen()),
+                icon: Image.asset('assets/images/gold_settings.png', width: 27, height: 27),
+              ),
             ]),
           ),
           Expanded(
