@@ -646,6 +646,52 @@ void main() {
     );
   });
 
+
+
+  test('backup export can be restored and invalid backup is rejected', () async {
+    final db = AppDatabase.instance;
+    final raw = await db.database;
+    await raw.delete('entries');
+    await raw.delete('customers');
+
+    final customerId = await db.addCustomer(Customer(
+      id: null,
+      name: 'عميل النسخة',
+      phone: '0550000000',
+      createdAt: DateTime(2026, 7, 1),
+    ));
+    await db.addEntry(LedgerEntry(
+      id: null,
+      customerId: customerId,
+      type: EntryType.debt,
+      amount: 450,
+      createdAt: DateTime(2026, 7, 2),
+    ));
+
+    final backup = await db.exportData();
+    expect(backup['version'], 9);
+    expect(backup.containsKey('supplier_return_cash_refunds'), isTrue);
+    await raw.delete('entries');
+    await raw.delete('customers');
+    await db.importData(jsonEncode(backup));
+
+    final customers = await db.getCustomers();
+    expect(customers, hasLength(1));
+    expect(customers.single.name, 'عميل النسخة');
+    expect(customers.single.balance, 450);
+    expect(await db.getEntries(customerId), hasLength(1));
+    expect(await raw.query('supplier_return_cash_refunds'), hasLength(1));
+
+    final legacyBackup = Map<String, dynamic>.from(backup)
+      ..['version'] = 7
+      ..remove('supplier_return_cash_refunds');
+    await db.importData(jsonEncode(legacyBackup));
+    final migratedRefunds = await raw.query('supplier_return_cash_refunds');
+    expect(migratedRefunds, hasLength(1));
+    expect((migratedRefunds.single['amount'] as num).toDouble(), 10);
+
+    expect(() => db.importData('{"format":"wrong"}'), throwsFormatException);
+  });
   test('duplicate products are blocked, invoice number can be edited and zero stock can be archived', () async {
     final db = AppDatabase.instance;
     final raw = await db.database;
@@ -716,48 +762,4 @@ void main() {
     expect((await raw.query('products', where: 'id=?', whereArgs: [otherVariantId])).single['is_archived'], 1);
   });
 
-  test('backup export can be restored and invalid backup is rejected', () async {
-    final db = AppDatabase.instance;
-    final raw = await db.database;
-    await raw.delete('entries');
-    await raw.delete('customers');
-
-    final customerId = await db.addCustomer(Customer(
-      id: null,
-      name: 'عميل النسخة',
-      phone: '0550000000',
-      createdAt: DateTime(2026, 7, 1),
-    ));
-    await db.addEntry(LedgerEntry(
-      id: null,
-      customerId: customerId,
-      type: EntryType.debt,
-      amount: 450,
-      createdAt: DateTime(2026, 7, 2),
-    ));
-
-    final backup = await db.exportData();
-    expect(backup['version'], 9);
-    expect(backup.containsKey('supplier_return_cash_refunds'), isTrue);
-    await raw.delete('entries');
-    await raw.delete('customers');
-    await db.importData(jsonEncode(backup));
-
-    final customers = await db.getCustomers();
-    expect(customers, hasLength(1));
-    expect(customers.single.name, 'عميل النسخة');
-    expect(customers.single.balance, 450);
-    expect(await db.getEntries(customerId), hasLength(1));
-    expect(await raw.query('supplier_return_cash_refunds'), hasLength(1));
-
-    final legacyBackup = Map<String, dynamic>.from(backup)
-      ..['version'] = 7
-      ..remove('supplier_return_cash_refunds');
-    await db.importData(jsonEncode(legacyBackup));
-    final migratedRefunds = await raw.query('supplier_return_cash_refunds');
-    expect(migratedRefunds, hasLength(1));
-    expect((migratedRefunds.single['amount'] as num).toDouble(), 10);
-
-    expect(() => db.importData('{"format":"wrong"}'), throwsFormatException);
-  });
 }
