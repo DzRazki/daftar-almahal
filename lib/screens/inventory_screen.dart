@@ -63,10 +63,10 @@ class _InventoryScreenState extends State<InventoryScreen>{
    if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('تعذر استيراد Excel: $error')));
   }
  }
- Future<void> edit([Map<String,Object?>? old]) async {
+ Future<void> edit([Map<String,Object?>? old],{String initialBarcode=''}) async {
   final name=TextEditingController(text:old?['name']?.toString()??'');
   final cat=TextEditingController(text:old?['category']?.toString()??'');
-  final barcode=TextEditingController(text:old?['barcode']?.toString()??'');
+  final barcode=TextEditingController(text:old==null?initialBarcode:(old['barcode']?.toString()??''));
   final buy=TextEditingController(text:old?['buy_price']?.toString()??'0');
   final sell=TextEditingController(text:old?['sell_price']?.toString()??'0');
   final qty=TextEditingController(text:old?['quantity']?.toString()??'0');
@@ -95,7 +95,23 @@ class _InventoryScreenState extends State<InventoryScreen>{
  }
  Future<void> _scanInventorySearch() async {
   final value=await Navigator.push<String>(context,MaterialPageRoute(builder:(_)=>const BarcodeScannerPage()));
-  if(value!=null&&mounted){search.text=value;reload();}
+  if(value==null||!mounted)return;
+  final matches=await AppDatabase.instance.getProducts(query:value);
+  final exists=matches.any((product)=>(product['barcode']??'').toString().trim()==value);
+  if(exists){
+   search.text=value;
+   reload();
+   return;
+  }
+  final add=await showDialog<bool>(context:context,builder:(d)=>AlertDialog(
+   title:const Text('باركود غير مسجل'),
+   content:const Text('لم يتم العثور على منتج بهذا الباركود. هل تريد إضافة منتج جديد وربط الباركود به؟'),
+   actions:[
+    TextButton(onPressed:()=>Navigator.pop(d,false),child:const Text('إلغاء')),
+    FilledButton(onPressed:()=>Navigator.pop(d,true),child:const Text('إضافة منتج')),
+   ],
+  ));
+  if(add==true&&mounted)await edit(null,initialBarcode:value);
  }
  Future<void> move(Map<String,Object?> p,String type) async {
   final amount=TextEditingController();
