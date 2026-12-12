@@ -602,7 +602,9 @@ void main() {
       ..['version'] = 7
       ..remove('supplier_return_cash_refunds');
     await db.importData(jsonEncode(legacyBackup));
-    expect(await raw.query('supplier_return_cash_refunds'), isEmpty);
+    final migratedRefunds = await raw.query('supplier_return_cash_refunds');
+    expect(migratedRefunds, hasLength(1));
+    expect((migratedRefunds.single['amount'] as num).toDouble(), 10);
 
     expect(() => db.importData('{"format":"wrong"}'), throwsFormatException);
   });
