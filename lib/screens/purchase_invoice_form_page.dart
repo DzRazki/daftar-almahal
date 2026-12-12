@@ -1,0 +1,201 @@
+import 'package:flutter/material.dart';
+import '../db/app_database.dart';
+
+class PurchaseInvoiceFormPage extends StatefulWidget {
+  final int supplierId;
+  final String supplierName;
+  const PurchaseInvoiceFormPage({super.key, required this.supplierId, required this.supplierName});
+
+  @override
+  State<PurchaseInvoiceFormPage> createState() => _PurchaseInvoiceFormPageState();
+}
+
+class _PurchaseInvoiceLine {
+  int? productId;
+  final name = TextEditingController();
+  final barcode = TextEditingController();
+  final quantity = TextEditingController(text: '1');
+  final unitCost = TextEditingController();
+  final sellPrice = TextEditingController();
+  DateTime? expiryDate;
+  void dispose() {
+    name.dispose(); barcode.dispose(); quantity.dispose(); unitCost.dispose(); sellPrice.dispose();
+  }
+}
+
+class _PurchaseInvoiceFormPageState extends State<PurchaseInvoiceFormPage> {
+  final _invoiceNumber = TextEditingController();
+  final _formKey = GlobalKey<FormState>();
+  final List<_PurchaseInvoiceLine> _lines = [_PurchaseInvoiceLine()];
+  late Future<List<Map<String, Object?>>> _products;
+  bool _saving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _products = AppDatabase.instance.getProducts();
+  }
+
+  @override
+  void dispose() {
+    _invoiceNumber.dispose();
+    for (final line in _lines) { line.dispose(); }
+    super.dispose();
+  }
+
+  double _number(TextEditingController c) => double.tryParse(c.text.trim().replaceAll(',', '.')) ?? 0;
+
+  Future<void> _chooseExpiry(_PurchaseInvoiceLine line) async {
+    final now = DateTime.now();
+    final selected = await showDatePicker(
+      context: context,
+      initialDate: line.expiryDate ?? DateTime(now.year + 1, now.month, now.day),
+      firstDate: DateTime(now.year - 1),
+      lastDate: DateTime(now.year + 20),
+      helpText: 'تاريخ انتهاء الصلاحية',
+    );
+    if (selected != null) setState(() => line.expiryDate = selected);
+  }
+
+  Future<void> _save() async {
+    if (!_formKey.currentState!.validate()) return;
+    for (final line in _lines) {
+      if (line.productId == null && line.name.text.trim().isEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('أدخل اسم الصنف الجديد')));
+        return;
+      }
+    }
+    setState(() => _saving = true);
+    try {
+      final items = _lines.map((line) {
+        final item = <String, Object?>{
+          'quantity': _number(line.quantity),
+          'unit_cost': _number(line.unitCost),
+          'expiry_date': line.expiryDate?.toIso8601String().substring(0, 10),
+          'barcode': line.barcode.text.trim(),
+        };
+        if (line.productId != null) {
+          item['product_id'] = line.productId;
+        } else {
+          item['product_name'] = line.name.text.trim();
+          item['sell_price'] = _number(line.sellPrice);
+        }
+        return item;
+      }).toList();
+      await AppDatabase.instance.createPurchaseInvoice(
+        supplierId: widget.supplierId,
+        invoiceNumber: _invoiceNumber.text.trim(),
+        items: items,
+      );
+      if (mounted) Navigator.pop(context, true);
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString().replaceFirst('Exception: ', ''))));
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  Widget _field(TextEditingController controller, String label, {bool decimal = false, bool required = false}) {
+    return TextFormField(
+      controller: controller,
+      keyboardType: decimal ? const TextInputType.numberWithOptions(decimal: true) : TextInputType.text,
+      decoration: InputDecoration(labelText: label, border: const OutlineInputBorder(), isDense: true),
+      validator: required ? (value) {
+        final parsed = double.tryParse((value ?? '').trim().replaceAll(',', '.'));
+        return parsed == null || parsed <= 0 ? 'أدخل قيمة صحيحة' : null;
+      } : null,
+    );
+  }
+
+  Widget _lineCard(int index, _PurchaseInvoiceLine line, List<Map<String, Object?>> products) {
+    final isNew = line.productId == null;
+    return Card(
+      margin: const EdgeInsets.only(bottom: 12),
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Row(children: [
+            Expanded(child: Text('الصنف ${index + 1}', style: const TextStyle(fontWeight: FontWeight.bold))),
+            if (_lines.length > 1) IconButton(onPressed: () => setState(() { _lines.removeAt(index).dispose(); }), icon: const Icon(Icons.delete_outline, color: Colors.red)),
+          ]),
+          DropdownButtonFormField<int>(
+            value: line.productId ?? -1,
+            decoration: const InputDecoration(labelText: 'اختيار صنف أو إضافة صنف جديد', border: OutlineInputBorder(), isDense: true),
+            items: [
+              const DropdownMenuItem(value: -1, child: Text('+ صنف جديد')),
+              ...products.map((p) => DropdownMenuItem<int>(
+                value: p['id'] as int,
+                child: Text(p['name'].toString(), overflow: TextOverflow.ellipsis),
+              )),
+            ],
+            onChanged: (value) => setState(() => line.productId = value == null || value == -1 ? null : value),
+          ),
+          if (isNew) ...[
+            const SizedBox(height: 10),
+            _field(line.name, 'اسم الصنف الجديد *', required: false),
+            const SizedBox(height: 10),
+            _field(line.sellPrice, 'سعر البيع (اختياري)', decimal: true),
+          ],
+          const SizedBox(height: 10),
+          Row(children: [
+            Expanded(child: _field(line.quantity, 'الكمية *', decimal: true, required: true)),
+            const SizedBox(width: 8),
+            Expanded(child: _field(line.unitCost, 'سعر الشراء للوحدة *', decimal: true, required: true)),
+          ]),
+          const SizedBox(height: 10),
+          _field(line.barcode, 'الباركود (اختياري)'),
+          const SizedBox(height: 10),
+          OutlinedButton.icon(
+            onPressed: () => _chooseExpiry(line),
+            icon: const Icon(Icons.event),
+            label: Text(line.expiryDate == null ? 'تحديد تاريخ الصلاحية (اختياري)' : 'الصلاحية: ${line.expiryDate!.year}-${line.expiryDate!.month.toString().padLeft(2, '0')}-${line.expiryDate!.day.toString().padLeft(2, '0')}'),
+          ),
+        ]),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('فاتورة شراء جديدة')),
+    body: FutureBuilder<List<Map<String, Object?>>>(
+      future: _products,
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) return const Center(child: CircularProgressIndicator());
+        if (snapshot.hasError) return const Center(child: Text('تعذر تحميل الأصناف'));
+        final products = snapshot.data ?? [];
+        return Form(
+          key: _formKey,
+          child: ListView(
+            padding: const EdgeInsets.all(16),
+            children: [
+              Card(child: Padding(
+                padding: const EdgeInsets.all(14),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(widget.supplierName, style: Theme.of(context).textTheme.titleMedium),
+                  const SizedBox(height: 10),
+                  TextFormField(controller: _invoiceNumber, decoration: const InputDecoration(labelText: 'رقم الفاتورة (اختياري)', border: OutlineInputBorder())),
+                  const SizedBox(height: 8),
+                  const Text('تُسجّل الفاتورة غير مخلصة، ويتم تسديدها لاحقاً من قسم المصاريف.', style: TextStyle(color: Colors.deepOrange)),
+                ]),
+              )),
+              const SizedBox(height: 12),
+              ...List.generate(_lines.length, (i) => _lineCard(i, _lines[i], products)),
+              OutlinedButton.icon(
+                onPressed: () => setState(() => _lines.add(_PurchaseInvoiceLine())),
+                icon: const Icon(Icons.add),
+                label: const Text('إضافة صنف آخر'),
+              ),
+              const SizedBox(height: 18),
+              FilledButton.icon(
+                onPressed: _saving ? null : _save,
+                icon: _saving ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.save),
+                label: const Text('حفظ فاتورة الشراء'),
+              ),
+            ],
+          ),
+        );
+      },
+    ),
+  );
+}
