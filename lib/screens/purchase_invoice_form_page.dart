@@ -2,6 +2,7 @@
 
 import 'package:flutter/material.dart';
 import '../db/app_database.dart';
+import 'barcode_scanner_page.dart';
 
 class PurchaseInvoiceFormPage extends StatefulWidget {
   final int supplierId;
@@ -46,6 +47,11 @@ class _PurchaseInvoiceFormPageState extends State<PurchaseInvoiceFormPage> {
   }
 
   double _number(TextEditingController c) => double.tryParse(c.text.trim().replaceAll(',', '.')) ?? 0;
+
+  Future<void> _scanBarcode(TextEditingController controller) async {
+    final value = await Navigator.push<String>(context, MaterialPageRoute(builder: (_) => const BarcodeScannerPage()));
+    if (value != null && mounted) setState(() => controller.text = value);
+  }
 
   Future<void> _chooseExpiry(_PurchaseInvoiceLine line) async {
     final now = DateTime.now();
@@ -145,7 +151,10 @@ class _PurchaseInvoiceFormPageState extends State<PurchaseInvoiceFormPage> {
             Expanded(child: _field(line.unitCost, 'سعر الشراء للوحدة *', decimal: true, required: true)),
           ]),
           const SizedBox(height: 10),
-          _field(line.barcode, 'الباركود (اختياري)'),
+          Row(children: [
+            Expanded(child: _field(line.barcode, 'الباركود (اختياري)')),
+            IconButton(tooltip: 'مسح الباركود بالكاميرا', onPressed: () => _scanBarcode(line.barcode), icon: const Icon(Icons.qr_code_scanner)),
+          ]),
           const SizedBox(height: 10),
           OutlinedButton.icon(
             onPressed: () => _chooseExpiry(line),
