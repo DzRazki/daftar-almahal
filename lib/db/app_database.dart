@@ -550,7 +550,7 @@ class AppDatabase {
         }
         legacyRemaining.putIfAbsent(
           productId,
-          () => ((product['quantity'] as num).toDouble() - totalBatchStock).clamp(0.0, double.infinity),
+          () => ((product['quantity'] as num).toDouble() - totalBatchStock).clamp(0.0, double.infinity).toDouble(),
         );
         final legacyAvailable = legacyRemaining[productId]!;
         final eligible = batches.where((batch) {
