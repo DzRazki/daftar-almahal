@@ -86,11 +86,17 @@ class AppDatabase {
     final name = (profile['name'] ?? '').toString().trim();
     if (name.isEmpty) throw ArgumentError('اسم المتجر مطلوب');
     final db = await database;
-    await db.insert('store_profile', {
-      'id': 1,
-      'profile_json': jsonEncode(profile),
-      'updated_at': DateTime.now().toIso8601String(),
-    }, conflictAlgorithm: ConflictAlgorithm.replace);
+    final snapshot = jsonEncode(profile);
+    await db.transaction((txn) async {
+      await txn.insert('store_profile', {
+        'id': 1,
+        'profile_json': snapshot,
+        'updated_at': DateTime.now().toIso8601String(),
+      }, conflictAlgorithm: ConflictAlgorithm.replace);
+      // Freeze legacy invoices the first time store details are configured.
+      await txn.update('sales', {'store_profile_json': snapshot}, where: "store_profile_json='{}'");
+      await txn.update('purchase_invoices', {'store_profile_json': snapshot}, where: "store_profile_json='{}'");
+    });
   }
 
   Future<void> _createInvoiceStoreSnapshots(DatabaseExecutor db) async {
