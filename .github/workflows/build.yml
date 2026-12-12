@@ -35,7 +35,7 @@ jobs:
                   end = source.find(">", start)
                   if start < 0 or end < 0:
                       raise SystemExit("Could not locate the manifest root element")
-                  source = source[:end + 1] + "\\n    " + declaration + source[end + 1:]
+                  source = source[:end + 1] + "\n    " + declaration + source[end + 1:]
 
           if "com.dexterous.flutterlocalnotifications.ScheduledNotificationReceiver" not in source:
               receivers = """
@@ -49,7 +49,7 @@ jobs:
                   </intent-filter>
               </receiver>
               """
-              source = source.replace("</application>", receivers + "\\n</application>")
+              source = source.replace("</application>", receivers + "\n</application>")
 
           manifest.write_text(source, encoding="utf-8")
           print("Internet and scheduled notification manifest entries are configured.")
