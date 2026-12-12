@@ -918,7 +918,6 @@ class AppDatabase {
         final productId = line['product_id'] as int;
         final quantity = line['quantity'] as double;
         final batchId = line['batch_id'] as int;
-        final batch = (await txn.query('stock_batches', where: 'id=?', whereArgs: [batchId])).first;
         final productRows = await txn.query('products', where: 'id=?', whereArgs: [productId]);
         if (productRows.isEmpty) throw StateError('الصنف المرتبط بالدفعة غير موجود');
         final productQuantity = (productRows.first['quantity'] as num).toDouble();
