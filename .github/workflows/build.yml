@@ -102,7 +102,7 @@ jobs:
               if match:
                   source = source[:match.end()] + "\\n    " + dependency + source[match.end():]
               else:
-                  source = source.rstrip() + "\\n\\ndependencies {\\n    " + dependency + "\\n}"
+                  source = source.rstrip() + "\n\ndependencies {\n    " + dependency + "\n}"
 
           if "isCoreLibraryDesugaringEnabled" not in source and "coreLibraryDesugaringEnabled" not in source:
               raise SystemExit("Core library desugaring flag was not added")
