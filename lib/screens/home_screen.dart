@@ -130,7 +130,13 @@ class _HomeScreenState extends State<HomeScreen> {
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Image.asset('assets/images/gold_cart.png', width: 56, height: 56),
+                      Image.asset(
+                        'assets/logo/1797065298089.jpg',
+                        width: 56,
+                        height: 56,
+                        fit: BoxFit.contain,
+                        filterQuality: FilterQuality.high,
+                      ),
                       const SizedBox(width: 10),
                       const Flexible(
                         child: FittedBox(
