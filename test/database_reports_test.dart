@@ -17,6 +17,17 @@ void main() {
     final db = AppDatabase.instance;
     final raw = await db.database;
     await raw.delete('store_profile');
+    await raw.delete('sales');
+    final legacySaleId = await raw.insert('sales', {
+      'customer_id': null, 'total': 100.0, 'paid': 100.0,
+      'created_at': DateTime(2026, 12, 12).toIso8601String(),
+    });
+    await db.saveStoreProfile({'name': 'متجر النسخة', 'phone': '0550000000'});
+    var legacySale = (await raw.query('sales', where: 'id=?', whereArgs: [legacySaleId])).single;
+    expect(jsonDecode(legacySale['store_profile_json'] as String)['name'], 'متجر النسخة');
+    await db.saveStoreProfile({'name': 'متجر جديد'});
+    legacySale = (await raw.query('sales', where: 'id=?', whereArgs: [legacySaleId])).single;
+    expect(jsonDecode(legacySale['store_profile_json'] as String)['name'], 'متجر النسخة');
     await db.saveStoreProfile({'name': 'متجر النسخة', 'phone': '0550000000'});
     final backup = await db.exportData();
     expect(backup['version'], 11);
