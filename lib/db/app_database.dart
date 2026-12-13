@@ -1703,7 +1703,7 @@ class AppDatabase {
     final entries = await db.query('entries', orderBy: 'id');
     return {
       'format': 'daftar-almahal-backup',
-      'version': 12,
+      'version': 13,
       'created_at': DateTime.now().toIso8601String(),
       'customers': customers,
       'entries': entries,
@@ -1732,7 +1732,7 @@ class AppDatabase {
   Future<void> importData(String jsonText) async {
     final decoded = jsonDecode(jsonText);
     if (decoded is! Map || decoded['format'] != 'daftar-almahal-backup' ||
-        (decoded['version'] != 1 && decoded['version'] != 2 && decoded['version'] != 3 && decoded['version'] != 4 && decoded['version'] != 5 && decoded['version'] != 6 && decoded['version'] != 7 && decoded['version'] != 8 && decoded['version'] != 9 && decoded['version'] != 10 && decoded['version'] != 11 && decoded['version'] != 12) || decoded['customers'] is! List ||
+        (decoded['version'] != 1 && decoded['version'] != 2 && decoded['version'] != 3 && decoded['version'] != 4 && decoded['version'] != 5 && decoded['version'] != 6 && decoded['version'] != 7 && decoded['version'] != 8 && decoded['version'] != 9 && decoded['version'] != 10 && decoded['version'] != 11 && decoded['version'] != 12 && decoded['version'] != 13) || decoded['customers'] is! List ||
         decoded['entries'] is! List) {
       throw const FormatException('ملف النسخة الاحتياطية غير صالح.');
     }
