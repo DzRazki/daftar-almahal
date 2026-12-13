@@ -14,7 +14,7 @@ class AppDatabase {
     final root = await getDatabasesPath();
     _db = await openDatabase(
       p.join(root, 'daftar_almahal.db'),
-      version: 11,
+      version: 12,
       onCreate: (db, version) async {
         await db.execute('''
           CREATE TABLE customers(
@@ -48,6 +48,8 @@ class AppDatabase {
         await _createSaleBatchAllocations(db);
         await _createStoreProfile(db);
         await _createInvoiceStoreSnapshots(db);
+        await _createSalesTaxFields(db);
+        await _createSupplierProfileFields(db);
       },
       onUpgrade: (db, oldVersion, newVersion) async {
         if (oldVersion < 2) await _createBusinessTables(db);
@@ -60,6 +62,10 @@ class AppDatabase {
         if (oldVersion < 9) await _createProductArchive(db);
         if (oldVersion < 10) await _createStoreProfile(db);
         if (oldVersion < 11) await _createInvoiceStoreSnapshots(db);
+        if (oldVersion < 12) {
+          await _createSalesTaxFields(db);
+          await _createSupplierProfileFields(db);
+        }
       },
       onConfigure: (db) async => db.execute('PRAGMA foreign_keys = ON'),
     );
@@ -108,6 +114,25 @@ class AppDatabase {
     }
   }
 
+  Future<void> _createSalesTaxFields(DatabaseExecutor db) async {
+    final columns = await db.rawQuery('PRAGMA table_info(sales)');
+    final names = columns.map((column) => column['name']).toSet();
+    if (!names.contains('subtotal')) await db.execute('ALTER TABLE sales ADD COLUMN subtotal REAL NOT NULL DEFAULT 0');
+    if (!names.contains('tva_rate')) await db.execute('ALTER TABLE sales ADD COLUMN tva_rate REAL NOT NULL DEFAULT 0');
+    if (!names.contains('tva_amount')) await db.execute('ALTER TABLE sales ADD COLUMN tva_amount REAL NOT NULL DEFAULT 0');
+    await db.execute('UPDATE sales SET subtotal=total WHERE subtotal=0 AND total>0');
+  }
+
+  Future<void> _createSupplierProfileFields(DatabaseExecutor db) async {
+    final columns = await db.rawQuery('PRAGMA table_info(suppliers)');
+    final names = columns.map((column) => column['name']).toSet();
+    for (final field in ['address', 'email', 'nif', 'rc', 'nis']) {
+      if (!names.contains(field)) {
+        await db.execute('ALTER TABLE suppliers ADD COLUMN $field TEXT NOT NULL DEFAULT \'\'');
+      }
+    }
+  }
+
   Future<void> _createProductArchive(DatabaseExecutor db) async {
     final columns = await db.rawQuery('PRAGMA table_info(products)');
     if (!columns.any((column) => column['name'] == 'is_archived')) {
@@ -143,6 +168,9 @@ class AppDatabase {
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       customer_id INTEGER,
       total REAL NOT NULL CHECK(total > 0),
+      subtotal REAL NOT NULL DEFAULT 0,
+      tva_rate REAL NOT NULL DEFAULT 0,
+      tva_amount REAL NOT NULL DEFAULT 0,
       paid REAL NOT NULL DEFAULT 0 CHECK(paid >= 0),
       created_at TEXT NOT NULL,
       FOREIGN KEY(customer_id) REFERENCES customers(id) ON DELETE SET NULL
@@ -168,6 +196,11 @@ class AppDatabase {
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       name TEXT NOT NULL,
       phone TEXT NOT NULL DEFAULT '',
+      address TEXT NOT NULL DEFAULT '',
+      email TEXT NOT NULL DEFAULT '',
+      nif TEXT NOT NULL DEFAULT '',
+      rc TEXT NOT NULL DEFAULT '',
+      nis TEXT NOT NULL DEFAULT '',
       note TEXT NOT NULL DEFAULT '',
       created_at TEXT NOT NULL
     )''');
@@ -601,7 +634,9 @@ class AppDatabase {
   Future<Map<String, Object?>?> getPurchaseInvoiceDetails(int invoiceId) async {
     final db = await database;
     final invoices = await db.rawQuery('''
-      SELECT i.*, s.name AS supplier_name, s.phone AS supplier_phone
+      SELECT i.*, s.name AS supplier_name, s.phone AS supplier_phone,
+        s.address AS supplier_address, s.email AS supplier_email,
+        s.nif AS supplier_nif, s.rc AS supplier_rc, s.nis AS supplier_nis
       FROM purchase_invoices i
       INNER JOIN suppliers s ON s.id=i.supplier_id
       WHERE i.id=?
@@ -712,9 +747,15 @@ class AppDatabase {
     ''', ['%$query%', '%$query%']);
   }
 
-  Future<int> saveSupplier({int? id, required String name, required String phone, required String note}) async {
+  Future<int> saveSupplier({
+    int? id, required String name, required String phone, required String note,
+    String address = '', String email = '', String nif = '', String rc = '', String nis = '',
+  }) async {
     final db = await database;
-    final values = {'name': name.trim(), 'phone': phone.trim(), 'note': note.trim()};
+    final values = {
+      'name': name.trim(), 'phone': phone.trim(), 'address': address.trim(),
+      'email': email.trim(), 'nif': nif.trim(), 'rc': rc.trim(), 'nis': nis.trim(), 'note': note.trim(),
+    };
     if (values['name']!.isEmpty) throw ArgumentError('اسم المورد مطلوب');
     if (id == null) return db.insert('suppliers', {...values, 'created_at': DateTime.now().toIso8601String()});
     await db.update('suppliers', values, where: 'id=?', whereArgs: [id]);
@@ -892,6 +933,17 @@ class AppDatabase {
         });
       }
       if (total <= 0) throw StateError('قيمة الفاتورة يجب أن تكون أكبر من صفر');
+      final storeRows = await txn.query('store_profile', where: 'id=1', limit: 1);
+      final storeSnapshot = storeRows.isEmpty ? '{}' : storeRows.first['profile_json'] as String;
+      Map<String, dynamic> storeProfile = {};
+      try {
+        final decoded = jsonDecode(storeSnapshot);
+        if (decoded is Map<String, dynamic>) storeProfile = decoded;
+      } catch (_) {}
+      final tvaRate = (double.tryParse((storeProfile['tvaRate'] ?? '0').toString()) ?? 0).clamp(0.0, 100.0).toDouble();
+      final subtotal = total;
+      final tvaAmount = ((subtotal * tvaRate / 100) * 100).roundToDouble() / 100;
+      total = subtotal + tvaAmount;
       if (paid > total) throw StateError('المبلغ المدفوع أكبر من قيمة الفاتورة');
       if (customerId == null && paid < total) {
         throw StateError('اختر زبوناً لتسجيل المبلغ المتبقي كدين، أو ادفع قيمة الفاتورة كاملة');
@@ -901,10 +953,9 @@ class AppDatabase {
         if (customers.isEmpty) throw StateError('الزبون غير موجود');
       }
       final now = DateTime.now().toIso8601String();
-      final storeRows = await txn.query('store_profile', where: 'id=1', limit: 1);
-      final storeSnapshot = storeRows.isEmpty ? '{}' : storeRows.first['profile_json'] as String;
       final saleId = await txn.insert('sales', {
-        'customer_id': customerId, 'total': total, 'paid': paid,
+        'customer_id': customerId, 'total': total, 'subtotal': subtotal,
+        'tva_rate': tvaRate, 'tva_amount': tvaAmount, 'paid': paid,
         'store_profile_json': storeSnapshot, 'created_at': now,
       });
       for (final item in prepared) {
@@ -992,7 +1043,7 @@ class AppDatabase {
     final start = DateTime(month.year, month.month, 1).toIso8601String();
     final end = DateTime(month.year, month.month + 1, 1).toIso8601String();
     final rows = await db.rawQuery('''
-      SELECT COALESCE(SUM(total),0) AS sales,
+      SELECT COALESCE(SUM(CASE WHEN subtotal>0 THEN subtotal ELSE total END),0) AS sales,
         COALESCE(SUM(paid),0) AS collected, COUNT(*) AS count
       FROM sales WHERE created_at >= ? AND created_at < ?
     ''', [start, end]);
@@ -1636,7 +1687,7 @@ class AppDatabase {
     final entries = await db.query('entries', orderBy: 'id');
     return {
       'format': 'daftar-almahal-backup',
-      'version': 11,
+      'version': 12,
       'created_at': DateTime.now().toIso8601String(),
       'customers': customers,
       'entries': entries,
