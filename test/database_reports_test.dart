@@ -129,12 +129,18 @@ void main() {
     await raw.delete('supplier_entries');
     await raw.delete('suppliers');
 
-    final id = await db.saveSupplier(name: 'مورد الاختبار', phone: '0550000000', note: '');
+    final id = await db.saveSupplier(
+      name: 'مورد الاختبار', phone: '0550000000', note: '',
+      address: 'شارع أول نوفمبر، الجزائر', email: 'supplier@example.com',
+      nif: '123456789012345', rc: '16/00-1234567B20', nis: '1600123456789',
+    );
     await db.addSupplierEntry(supplierId: id, type: 'purchase', amount: 2500, note: 'فاتورة توريد');
     await db.addSupplierEntry(supplierId: id, type: 'payment', amount: 1000, note: 'دفعة نقدية');
     final suppliers = await db.getSuppliers(query: 'الاختبار');
     expect(suppliers, hasLength(1));
     expect((suppliers.single['balance'] as num).toDouble(), 1500);
+    expect(suppliers.single['address'], 'شارع أول نوفمبر، الجزائر');
+    expect(suppliers.single['nif'], '123456789012345');
     expect(await db.getSupplierEntries(id), hasLength(2));
 
     final backup = await db.exportData();
