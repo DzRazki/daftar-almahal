@@ -22,7 +22,6 @@ class _SalesEntryScreenState extends State<SalesEntryScreen> {
   final cart = <Map<String, Object?>>[];
   int? productId, customerId;
   String? error;
-  double tvaRate = 0;
   bool loading = true, saving = false;
 
   @override
@@ -30,13 +29,10 @@ class _SalesEntryScreenState extends State<SalesEntryScreen> {
   Future<void> _load() async {
     try {
       final data = await Future.wait([AppDatabase.instance.getProducts(), AppDatabase.instance.getCustomers()]);
-      final storeProfile = await AppDatabase.instance.getStoreProfile();
-      final parsedRate = double.tryParse((storeProfile['tvaRate'] ?? '0').toString().replaceAll(',', '.')) ?? 0;
       if (!mounted) return;
       setState(() {
         products = data[0] as List<Map<String, Object?>>;
         customers = data[1] as List<Customer>;
-        tvaRate = parsedRate.clamp(0.0, 100.0).toDouble();
         if (products.isNotEmpty) {
           productId = products.first['id'] as int;
           price.text = (products.first['sell_price'] as num).toString();
@@ -47,9 +43,7 @@ class _SalesEntryScreenState extends State<SalesEntryScreen> {
       if (mounted) setState(() { loading = false; error = 'تعذر تحميل البيانات: $e'; });
     }
   }
-  double get subtotal => cart.fold(0, (s, x) => s + (x['quantity'] as num).toDouble() * (x['unit_price'] as num).toDouble());
-  double get tvaAmount => (subtotal * tvaRate / 100 * 100).roundToDouble() / 100;
-  double get total => subtotal + tvaAmount;
+  double get total => cart.fold(0, (s, x) => s + (x['quantity'] as num).toDouble() * (x['unit_price'] as num).toDouble());
 
   Future<void> _scanProductBarcode() async {
     final code = await Navigator.push<String>(
@@ -210,13 +204,8 @@ class _SalesEntryScreenState extends State<SalesEntryScreen> {
               ]));
           }),
           const Divider(),
-          Row(children: [const Expanded(child: Text('المجموع HT')), Text(formatMoney(subtotal))]),
-          if (tvaRate > 0) ...[
-            const SizedBox(height: 5),
-            Row(children: [Expanded(child: Text('TVA (${tvaRate.toStringAsFixed(tvaRate.truncateToDouble() == tvaRate ? 0 : 2)}%)')), Text(formatMoney(tvaAmount))]),
-          ],
           const Divider(),
-          Row(children: [const Expanded(child: Text('الإجمالي TTC', style: TextStyle(fontWeight: FontWeight.w900))), Text(formatMoney(total), style: const TextStyle(fontWeight: FontWeight.w900, color: Color(0xFF08764F)))]),
+          Row(children: [const Expanded(child: Text('الإجمالي', style: TextStyle(fontWeight: FontWeight.w900))), Text(formatMoney(total), style: const TextStyle(fontWeight: FontWeight.w900, color: Color(0xFF08764F)))]),
         ]),
         const SizedBox(height: 14),
         _card('بيانات الدفع', Icons.payments_outlined, [
