@@ -71,9 +71,10 @@
   }
   .hdr .brand .cart { width: 30mm; height: 26mm; flex: none; }
   .hdr .brand .logo-img { max-width: 30mm; max-height: 26mm; flex: none; }
-  .hdr .brand .txt { direction: rtl; text-align: center; flex: 1; }
+  .hdr .brand .txt { direction: rtl; text-align: center; flex: 1; min-width: 0; }
   .hdr .brand .name {
-    font-size: 15mm; font-weight: 900; line-height: 1;
+    font-size: 10mm; font-weight: 900; line-height: 1.15;
+    max-width: 54mm; overflow-wrap: anywhere;
     background: linear-gradient(180deg, #F6E3A1, #C9A24B 70%, #A9812B);
     -webkit-background-clip: text; background-clip: text; color: transparent;
   }
@@ -81,10 +82,6 @@
   .hdr .brand .sub2 { color: var(--gold-light); font-size: 3.4mm; font-weight: 600; }
   .hdr .title { position: absolute; right: 12mm; top: 11mm; text-align: right; }
   .hdr .title h1 { font-size: 9.5mm; font-weight: 900; color: var(--green); line-height: 1.15; }
-  .hdr .title .en {
-    font-size: 13mm; font-weight: 800; letter-spacing: 1mm; line-height: 1; color: var(--gold);
-    font-family: "Segoe UI", Arial, sans-serif; direction: ltr; text-align: right;
-  }
 
   /* ---------- المحتوى ---------- */
   .content { padding: 7mm 12mm 0; flex: 1; display: flex; flex-direction: column; }
@@ -212,8 +209,7 @@
       </div>
     </div>
     <div class="title">
-      <h1 id="docTitle">فاتورة مبيعات إدارية</h1>
-      <div class="en">INVOICE</div>
+      <h1 id="docTitle">فاتورة بيع</h1>
     </div>
   </div>
 
@@ -345,7 +341,7 @@ function renderInvoice(data) {
   $("storeName").textContent = s.name || "متجري";
   $("storeTagline").textContent = s.tagline || "";
   $("storeActivity").textContent = s.activity || "";
-  $("docTitle").textContent = inv.title || "فاتورة مبيعات إدارية";
+  $("docTitle").textContent = inv.title || "فاتورة";
   document.title = (inv.title || "فاتورة") + " " + (inv.number || "");
 
   if (s.logo) {
@@ -374,7 +370,10 @@ function renderInvoice(data) {
   var c = "<div class='lead'>" + esc(cl.label || "الفاتورة موجهة إلى (العميل):") + "</div><div class='cname'>" + esc(cl.name || "زبون عادي") + "</div>";
   if (cl.address) c += "<div>العنوان: " + esc(cl.address) + "</div>";
   if (cl.phone) c += "<div>رقم الهاتف: <span class='num'>" + esc(cl.phone) + "</span></div>";
-  if (cl.nif) c += "<div>الرقم الجبائي: <span class='num'>" + esc(cl.nif) + "</span></div>";
+  if (cl.email) c += "<div>البريد الإلكتروني: <span class='num'>" + esc(cl.email) + "</span></div>";
+  if (cl.nif) c += "<div>الرقم الجبائي (NIF): <span class='num'>" + esc(cl.nif) + "</span></div>";
+  if (cl.rc) c += "<div>السجل التجاري (RC): <span class='num'>" + esc(cl.rc) + "</span></div>";
+  if (cl.nis) c += "<div>NIS: <span class='num'>" + esc(cl.nis) + "</span></div>";
   $("client").innerHTML = c;
 
   var ht = 0;
