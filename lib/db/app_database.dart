@@ -14,7 +14,7 @@ class AppDatabase {
     final root = await getDatabasesPath();
     _db = await openDatabase(
       p.join(root, 'daftar_almahal.db'),
-      version: 12,
+      version: 13,
       onCreate: (db, version) async {
         await db.execute('''
           CREATE TABLE customers(
@@ -50,6 +50,7 @@ class AppDatabase {
         await _createInvoiceStoreSnapshots(db);
         await _createSalesTaxFields(db);
         await _createSupplierProfileFields(db);
+        await _createPurchaseTaxFields(db);
       },
       onUpgrade: (db, oldVersion, newVersion) async {
         if (oldVersion < 2) await _createBusinessTables(db);
@@ -66,6 +67,7 @@ class AppDatabase {
           await _createSalesTaxFields(db);
           await _createSupplierProfileFields(db);
         }
+        if (oldVersion < 13) await _createPurchaseTaxFields(db);
       },
       onConfigure: (db) async => db.execute('PRAGMA foreign_keys = ON'),
     );
@@ -121,6 +123,15 @@ class AppDatabase {
     if (!names.contains('tva_rate')) await db.execute('ALTER TABLE sales ADD COLUMN tva_rate REAL NOT NULL DEFAULT 0');
     if (!names.contains('tva_amount')) await db.execute('ALTER TABLE sales ADD COLUMN tva_amount REAL NOT NULL DEFAULT 0');
     await db.execute('UPDATE sales SET subtotal=total WHERE subtotal=0 AND total>0');
+  }
+
+  Future<void> _createPurchaseTaxFields(DatabaseExecutor db) async {
+    final columns = await db.rawQuery('PRAGMA table_info(purchase_invoices)');
+    final names = columns.map((column) => column['name']).toSet();
+    if (!names.contains('subtotal')) await db.execute('ALTER TABLE purchase_invoices ADD COLUMN subtotal REAL NOT NULL DEFAULT 0');
+    if (!names.contains('tva_rate')) await db.execute('ALTER TABLE purchase_invoices ADD COLUMN tva_rate REAL NOT NULL DEFAULT 0');
+    if (!names.contains('tva_amount')) await db.execute('ALTER TABLE purchase_invoices ADD COLUMN tva_amount REAL NOT NULL DEFAULT 0');
+    await db.execute('UPDATE purchase_invoices SET subtotal=total WHERE subtotal=0 AND total>0');
   }
 
   Future<void> _createSupplierProfileFields(DatabaseExecutor db) async {
@@ -225,6 +236,9 @@ class AppDatabase {
       total REAL NOT NULL CHECK(total > 0),
       paid REAL NOT NULL DEFAULT 0 CHECK(paid >= 0 AND paid <= total),
       status TEXT NOT NULL DEFAULT 'unpaid' CHECK(status IN ('unpaid','partial','paid')),
+      subtotal REAL NOT NULL DEFAULT 0,
+      tva_rate REAL NOT NULL DEFAULT 0,
+      tva_amount REAL NOT NULL DEFAULT 0,
       created_at TEXT NOT NULL,
       FOREIGN KEY(supplier_id) REFERENCES suppliers(id) ON DELETE RESTRICT
     )''');
@@ -477,12 +491,20 @@ class AppDatabase {
         total += quantity * unitCost;
       }
       if (total <= 0) throw ArgumentError('قيمة الفاتورة يجب أن تكون أكبر من صفر');
+      final subtotal = total;
       final storeRows = await txn.query('store_profile', where: 'id=1', limit: 1);
       final storeSnapshot = storeRows.isEmpty ? '{}' : storeRows.first['profile_json'] as String;
+      final storeProfile = storeRows.isEmpty ? <String, Object?>{} : Map<String, Object?>.from(jsonDecode(storeSnapshot) as Map);
+      final tvaRate = (double.tryParse((storeProfile['tvaRate'] ?? '0').toString().replaceAll(',', '.')) ?? 0).clamp(0.0, 100.0).toDouble();
+      final tvaAmount = ((subtotal * tvaRate / 100) * 100).roundToDouble() / 100;
+      total = subtotal + tvaAmount;
       final invoiceId = await txn.insert('purchase_invoices', {
         'supplier_id': supplierId,
         'invoice_number': invoiceNumber.trim(),
         'total': total,
+        'subtotal': subtotal,
+        'tva_rate': tvaRate,
+        'tva_amount': tvaAmount,
         'paid': 0.0,
         'status': 'unpaid',
         'store_profile_json': storeSnapshot,
@@ -935,15 +957,9 @@ class AppDatabase {
       if (total <= 0) throw StateError('قيمة الفاتورة يجب أن تكون أكبر من صفر');
       final storeRows = await txn.query('store_profile', where: 'id=1', limit: 1);
       final storeSnapshot = storeRows.isEmpty ? '{}' : storeRows.first['profile_json'] as String;
-      Map<String, dynamic> storeProfile = {};
-      try {
-        final decoded = jsonDecode(storeSnapshot);
-        if (decoded is Map<String, dynamic>) storeProfile = decoded;
-      } catch (_) {}
-      final tvaRate = (double.tryParse((storeProfile['tvaRate'] ?? '0').toString()) ?? 0).clamp(0.0, 100.0).toDouble();
       final subtotal = total;
-      final tvaAmount = ((subtotal * tvaRate / 100) * 100).roundToDouble() / 100;
-      total = subtotal + tvaAmount;
+      const tvaRate = 0.0;
+      const tvaAmount = 0.0;
       if (paid > total) throw StateError('المبلغ المدفوع أكبر من قيمة الفاتورة');
       if (customerId == null && paid < total) {
         throw StateError('اختر زبوناً لتسجيل المبلغ المتبقي كدين، أو ادفع قيمة الفاتورة كاملة');
