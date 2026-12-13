@@ -72,7 +72,8 @@ class InvoiceHtmlPdfService {
     final sale = matches.first;
     final items = await AppDatabase.instance.getSaleItems(saleId);
     final total = (sale['total'] as num).toDouble();
-    final ht = (sale['subtotal'] as num?)?.toDouble() ?? total;
+    final storedHt = (sale['subtotal'] as num?)?.toDouble() ?? 0;
+    final ht = storedHt > 0 ? storedHt : total;
     final tvaRate = (sale['tva_rate'] as num?)?.toDouble() ?? 0;
     final tvaAmount = (sale['tva_amount'] as num?)?.toDouble() ?? 0;
     final paid = (sale['paid'] as num).toDouble();
@@ -116,7 +117,8 @@ class InvoiceHtmlPdfService {
     final sale = matches.first;
     final items = await AppDatabase.instance.getSaleItems(saleId);
     final total = (sale['total'] as num).toDouble();
-    final ht = (sale['subtotal'] as num?)?.toDouble() ?? total;
+    final storedHt = (sale['subtotal'] as num?)?.toDouble() ?? 0;
+    final ht = storedHt > 0 ? storedHt : total;
     final tvaRate = (sale['tva_rate'] as num?)?.toDouble() ?? 0;
     final tvaAmount = (sale['tva_amount'] as num?)?.toDouble() ?? 0;
     final paid = (sale['paid'] as num).toDouble();
