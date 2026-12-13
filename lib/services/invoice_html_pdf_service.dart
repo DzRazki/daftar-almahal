@@ -72,6 +72,9 @@ class InvoiceHtmlPdfService {
     final sale = matches.first;
     final items = await AppDatabase.instance.getSaleItems(saleId);
     final total = (sale['total'] as num).toDouble();
+    final ht = (sale['subtotal'] as num?)?.toDouble() ?? total;
+    final tvaRate = (sale['tva_rate'] as num?)?.toDouble() ?? 0;
+    final tvaAmount = (sale['tva_amount'] as num?)?.toDouble() ?? 0;
     final paid = (sale['paid'] as num).toDouble();
     final remaining = (total - paid).clamp(0.0, double.infinity);
     final store = await _store(sale['store_profile_json']);
@@ -81,7 +84,7 @@ class InvoiceHtmlPdfService {
         'number': saleId.toString(),
         'date': _date(sale['created_at']),
         'paymentMethod': remaining <= 0.000001 ? 'نقداً - مخلصة' : 'بيع بالدين / دفع جزئي',
-        'title': 'فاتورة مبيعات إدارية',
+        'title': 'فاتورة بيع',
       },
       'client': {
         'label': 'الفاتورة موجهة إلى (الزبون):',
@@ -95,7 +98,8 @@ class InvoiceHtmlPdfService {
             'price': item['unit_price'],
           }
       ],
-      'totals': {'ht': total, 'tva': 0, 'ttc': total},
+      'tvaRate': tvaRate,
+      'totals': {'ht': ht, 'tva': tvaAmount, 'ttc': total},
       'paid': paid,
       'remaining': remaining,
       'paymentStatus': remaining <= 0.000001 ? 'مخلصة' : paid > 0 ? 'دفع جزئي' : 'غير مخلصة',
@@ -112,6 +116,9 @@ class InvoiceHtmlPdfService {
     final sale = matches.first;
     final items = await AppDatabase.instance.getSaleItems(saleId);
     final total = (sale['total'] as num).toDouble();
+    final ht = (sale['subtotal'] as num?)?.toDouble() ?? total;
+    final tvaRate = (sale['tva_rate'] as num?)?.toDouble() ?? 0;
+    final tvaAmount = (sale['tva_amount'] as num?)?.toDouble() ?? 0;
     final paid = (sale['paid'] as num).toDouble();
     final created = DateTime.tryParse(sale['created_at']?.toString() ?? '') ?? DateTime.now();
     final store = await _store(sale['store_profile_json']);
@@ -132,7 +139,8 @@ class InvoiceHtmlPdfService {
             'price': item['unit_price'],
           }
       ],
-      'totals': {'ht': total, 'tva': 0, 'ttc': total},
+      'tvaRate': tvaRate,
+      'totals': {'ht': ht, 'tva': tvaAmount, 'ttc': total},
       'paid': paid,
     };
     var html = await _template('assets/invoices/matjari-receipt-80mm.html', 'renderReceipt', data);
@@ -163,13 +171,18 @@ class InvoiceHtmlPdfService {
       'invoice': {
         'number': number,
         'date': _date(invoice['created_at']),
-        'title': 'فاتورة شراء إدارية',
+        'title': 'فاتورة شراء',
         'paymentMethod': status,
       },
       'client': {
         'label': 'الفاتورة موجهة إلى (المورد):',
         'name': invoice['supplier_name']?.toString() ?? 'المورد',
         'phone': invoice['supplier_phone']?.toString() ?? '',
+        'address': invoice['supplier_address']?.toString() ?? '',
+        'email': invoice['supplier_email']?.toString() ?? '',
+        'nif': invoice['supplier_nif']?.toString() ?? '',
+        'rc': invoice['supplier_rc']?.toString() ?? '',
+        'nis': invoice['supplier_nis']?.toString() ?? '',
       },
       'items': [
         for (final item in items)
