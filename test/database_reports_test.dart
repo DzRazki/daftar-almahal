@@ -30,7 +30,7 @@ void main() {
     expect(jsonDecode(legacySale['store_profile_json'] as String)['name'], 'متجر النسخة');
     await db.saveStoreProfile({'name': 'متجر النسخة', 'phone': '0550000000'});
     final backup = await db.exportData();
-    expect(backup['version'], 11);
+    expect(backup['version'], 12);
     expect(await db.getStoreProfile(), containsPair('name', 'متجر النسخة'));
     await db.saveStoreProfile({'name': 'اسم جديد'});
     await db.importData(jsonEncode(backup));
@@ -113,7 +113,7 @@ void main() {
     expect((await db.getExpenses()).single['title'], 'كهرباء');
 
     final backup = await db.exportData();
-    expect(backup['version'], 11);
+    expect(backup['version'], 12);
     await raw.delete('expenses');
     await raw.delete('stock_movements');
     await raw.delete('products');
@@ -138,7 +138,7 @@ void main() {
     expect(await db.getSupplierEntries(id), hasLength(2));
 
     final backup = await db.exportData();
-    expect(backup['version'], 11);
+    expect(backup['version'], 12);
     await raw.delete('supplier_entries');
     await raw.delete('suppliers');
     await db.importData(jsonEncode(backup));
@@ -361,13 +361,49 @@ void main() {
     final afterRejectedSale = await db.getProducts();
     expect((afterRejectedSale.firstWhere((p) => p['id'] == productId)['quantity'] as num).toDouble(), 7);
     final backup = await db.exportData();
-    expect(backup['version'], 11);
+    expect(backup['version'], 12);
     await raw.delete('sale_item_batch_allocations');
     await raw.delete('sale_items');
     await raw.delete('sales');
     await db.importData(jsonEncode(backup));
     expect(await db.getSales(), hasLength(1));
     expect(await db.getSaleItems(saleId), hasLength(2));
+  });
+
+  test('sales add configured VAT to the invoice total and customer debt', () async {
+    final db = AppDatabase.instance;
+    final raw = await db.database;
+    await raw.delete('sale_item_batch_allocations');
+    await raw.delete('sale_items');
+    await raw.delete('sales');
+    await raw.delete('entries');
+    await raw.delete('customers');
+    await raw.delete('stock_movements');
+    await raw.delete('products');
+    await db.saveStoreProfile({'name': 'متجر اختبار الضريبة', 'tvaRate': '19'});
+
+    final customerId = await db.addCustomer(Customer(
+      id: null, name: 'زبون الضريبة', createdAt: DateTime.now(),
+    ));
+    final productId = await db.saveProduct({
+      'name': 'منتج ضريبي', 'category': 'عام', 'barcode': '',
+      'buy_price': 40.0, 'sell_price': 100.0,
+      'quantity': 5.0, 'min_quantity': 0.0,
+    });
+    final saleId = await db.createSale(
+      productId: productId, quantity: 2, unitPrice: 100, customerId: customerId, paid: 50,
+    );
+    final sale = (await db.getSales()).single;
+    expect(sale['id'], saleId);
+    expect((sale['subtotal'] as num).toDouble(), 200);
+    expect((sale['tva_rate'] as num).toDouble(), 19);
+    expect((sale['tva_amount'] as num).toDouble(), 38);
+    expect((sale['total'] as num).toDouble(), 238);
+    expect((sale['paid'] as num).toDouble(), 50);
+    expect((await db.getCustomer(customerId))!.balance, 188);
+    final totals = await db.getSalesTotals(DateTime.now());
+    expect((totals['sales'] as num).toDouble(), 200);
+    await db.saveStoreProfile({'name': 'متجر اختبار الضريبة', 'tvaRate': '0'});
   });
 
   test('sales consume the earliest valid expiry batches and reject expired stock', () async {
@@ -693,7 +729,7 @@ void main() {
     ));
 
     final backup = await db.exportData();
-    expect(backup['version'], 11);
+    expect(backup['version'], 12);
     expect(backup.containsKey('supplier_return_cash_refunds'), isTrue);
     await raw.delete('entries');
     await raw.delete('customers');
