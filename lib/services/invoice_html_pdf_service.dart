@@ -72,10 +72,9 @@ class InvoiceHtmlPdfService {
     final sale = matches.first;
     final items = await AppDatabase.instance.getSaleItems(saleId);
     final total = (sale['total'] as num).toDouble();
-    final storedHt = (sale['subtotal'] as num?)?.toDouble() ?? 0;
-    final ht = storedHt > 0 ? storedHt : total;
-    final tvaRate = (sale['tva_rate'] as num?)?.toDouble() ?? 0;
-    final tvaAmount = (sale['tva_amount'] as num?)?.toDouble() ?? 0;
+    final ht = total;
+    const tvaRate = 0.0;
+    const tvaAmount = 0.0;
     final paid = (sale['paid'] as num).toDouble();
     final remaining = (total - paid).clamp(0.0, double.infinity);
     final store = await _store(sale['store_profile_json']);
@@ -117,10 +116,9 @@ class InvoiceHtmlPdfService {
     final sale = matches.first;
     final items = await AppDatabase.instance.getSaleItems(saleId);
     final total = (sale['total'] as num).toDouble();
-    final storedHt = (sale['subtotal'] as num?)?.toDouble() ?? 0;
-    final ht = storedHt > 0 ? storedHt : total;
-    final tvaRate = (sale['tva_rate'] as num?)?.toDouble() ?? 0;
-    final tvaAmount = (sale['tva_amount'] as num?)?.toDouble() ?? 0;
+    final ht = total;
+    const tvaRate = 0.0;
+    const tvaAmount = 0.0;
     final paid = (sale['paid'] as num).toDouble();
     final created = DateTime.tryParse(sale['created_at']?.toString() ?? '') ?? DateTime.now();
     final store = await _store(sale['store_profile_json']);
@@ -161,6 +159,9 @@ class InvoiceHtmlPdfService {
     if (invoice == null) throw StateError('فاتورة الشراء غير موجودة');
     final items = invoice['items'] as List<Map<String, Object?>>;
     final total = (invoice['total'] as num).toDouble();
+    final ht = (invoice['subtotal'] as num?)?.toDouble() ?? total;
+    final tvaRate = (invoice['tva_rate'] as num?)?.toDouble() ?? 0;
+    final tvaAmount = (invoice['tva_amount'] as num?)?.toDouble() ?? 0;
     final paid = (invoice['paid'] as num).toDouble();
     final remaining = (invoice['remaining'] as num).toDouble();
     final number = (invoice['invoice_number']?.toString().trim().isNotEmpty ?? false)
@@ -194,7 +195,8 @@ class InvoiceHtmlPdfService {
             'price': item['unit_cost'],
           }
       ],
-      'totals': {'ht': total, 'tva': 0, 'ttc': total},
+      'tvaRate': tvaRate,
+      'totals': {'ht': ht, 'tva': tvaAmount, 'ttc': total},
       'paid': paid,
       'remaining': remaining,
       'paymentStatus': status,
