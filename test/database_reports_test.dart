@@ -171,7 +171,11 @@ void main() {
     await raw.delete('supplier_entries');
     await raw.delete('suppliers');
 
-    final supplierId = await db.saveSupplier(name: 'مورد الفاتورة', phone: '', note: '');
+    final supplierId = await db.saveSupplier(
+      name: 'مورد الفاتورة', phone: '0551112233', note: '',
+      address: 'حي النصر، وهران', email: 'invoice-supplier@example.com',
+      nif: '111222333444555', rc: '31/00-9876543B20', nis: '3100987654321',
+    );
     final productId = await db.saveProduct({
       'name': 'سلعة مشتراة', 'category': 'مواد', 'barcode': '',
       'buy_price': 10.0, 'sell_price': 20.0, 'quantity': 2.0, 'min_quantity': 0.0,
@@ -197,6 +201,9 @@ void main() {
     expect(await db.getPurchaseInvoiceItems(invoiceId), hasLength(2));
     final invoiceDetails = await db.getPurchaseInvoiceDetails(invoiceId);
     expect(invoiceDetails?['supplier_name'], 'مورد الفاتورة');
+    expect(invoiceDetails?['supplier_address'], 'حي النصر، وهران');
+    expect(invoiceDetails?['supplier_nif'], '111222333444555');
+    expect(invoiceDetails?['supplier_rc'], '31/00-9876543B20');
     expect(invoiceDetails?['items'], hasLength(2));
     expect(invoiceDetails?['remaining'], 180);
 
