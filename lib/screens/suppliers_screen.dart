@@ -38,6 +38,11 @@ class _SuppliersScreenState extends State<SuppliersScreen> {
   Future<void> _editSupplier([Map<String, Object?>? old]) async {
     final name = TextEditingController(text: old?['name']?.toString() ?? '');
     final phone = TextEditingController(text: old?['phone']?.toString() ?? '');
+    final address = TextEditingController(text: old?['address']?.toString() ?? '');
+    final email = TextEditingController(text: old?['email']?.toString() ?? '');
+    final nif = TextEditingController(text: old?['nif']?.toString() ?? '');
+    final rc = TextEditingController(text: old?['rc']?.toString() ?? '');
+    final nis = TextEditingController(text: old?['nis']?.toString() ?? '');
     final note = TextEditingController(text: old?['note']?.toString() ?? '');
     final saved = await Navigator.push<bool>(context, MaterialPageRoute(builder: (_) => EntryFormPage(
       title: old == null ? 'إضافة مورد' : 'تعديل بيانات المورد',
@@ -46,17 +51,25 @@ class _SuppliersScreenState extends State<SuppliersScreen> {
       fields: [
         TextField(controller: name, autofocus: true, decoration: const InputDecoration(labelText: 'اسم المورد *', prefixIcon: Icon(Icons.person_outline), border: OutlineInputBorder())),
         TextField(controller: phone, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'رقم الهاتف', prefixIcon: Icon(Icons.phone_outlined), border: OutlineInputBorder())),
+        TextField(controller: address, maxLines: 2, decoration: const InputDecoration(labelText: 'العنوان', prefixIcon: Icon(Icons.location_on_outlined), border: OutlineInputBorder())),
+        TextField(controller: email, keyboardType: TextInputType.emailAddress, decoration: const InputDecoration(labelText: 'البريد الإلكتروني', prefixIcon: Icon(Icons.email_outlined), border: OutlineInputBorder())),
+        TextField(controller: nif, decoration: const InputDecoration(labelText: 'الرقم الجبائي NIF', border: OutlineInputBorder())),
+        TextField(controller: rc, decoration: const InputDecoration(labelText: 'السجل التجاري RC', border: OutlineInputBorder())),
+        TextField(controller: nis, decoration: const InputDecoration(labelText: 'NIS', border: OutlineInputBorder())),
         TextField(controller: note, maxLines: 3, decoration: const InputDecoration(labelText: 'ملاحظات', prefixIcon: Icon(Icons.notes), border: OutlineInputBorder())),
       ],
       onSave: () async {
         if (name.text.trim().isEmpty) return false;
         await AppDatabase.instance.saveSupplier(
-          id: old?['id'] as int?, name: name.text.trim(), phone: phone.text.trim(), note: note.text.trim(),
+          id: old?['id'] as int?, name: name.text.trim(), phone: phone.text.trim(),
+          address: address.text.trim(), email: email.text.trim(), nif: nif.text.trim(),
+          rc: rc.text.trim(), nis: nis.text.trim(), note: note.text.trim(),
         );
         return true;
       },
     )));
-    name.dispose(); phone.dispose(); note.dispose();
+    name.dispose(); phone.dispose(); address.dispose(); email.dispose();
+    nif.dispose(); rc.dispose(); nis.dispose(); note.dispose();
     if (saved == true) _reload();
   }
 
