@@ -1779,6 +1779,7 @@ class AppDatabase {
       await txn.delete('sales');
       if ((decoded['version'] as int) >= 3) {
         for (final item in (decoded['sales'] as List? ?? [])) { await txn.insert('sales', Map<String, Object?>.from(item as Map)); }
+        await txn.execute('UPDATE sales SET subtotal=total WHERE subtotal=0 AND total>0');
         for (final item in (decoded['sale_items'] as List? ?? [])) { await txn.insert('sale_items', Map<String, Object?>.from(item as Map)); }
         if ((decoded['version'] as int) >= 7) {
           for (final item in (decoded['sale_item_batch_allocations'] as List? ?? [])) { await txn.insert('sale_item_batch_allocations', Map<String, Object?>.from(item as Map)); }
