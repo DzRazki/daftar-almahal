@@ -174,11 +174,12 @@ class InvoiceHtmlPdfService {
       'invoice': {
         'number': number,
         'date': _date(invoice['created_at']),
-        'title': 'فاتورة شراء',
+        'title': 'فاتورة',
         'paymentMethod': status,
       },
       'client': {
         'label': 'الفاتورة موجهة إلى (المورد):',
+        'kind': 'supplier',
         'name': invoice['supplier_name']?.toString() ?? 'المورد',
         'phone': invoice['supplier_phone']?.toString() ?? '',
         'address': invoice['supplier_address']?.toString() ?? '',
