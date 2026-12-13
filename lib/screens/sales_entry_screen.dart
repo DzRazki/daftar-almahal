@@ -72,8 +72,10 @@ class _SalesEntryScreenState extends State<SalesEntryScreen> {
     setState(() {
       productId = product['id'] as int;
       price.text = (product['sell_price'] as num).toString();
+      quantity.text = '1';
       error = null;
     });
+    _add();
   }
 
   Future<void> _addProductForBarcode(String code) async {
@@ -150,7 +152,7 @@ class _SalesEntryScreenState extends State<SalesEntryScreen> {
       } else {
         cart.add({'product_id': productId!, 'product_name': product['name'], 'quantity': q, 'unit_price': p});
       }
-      quantity.clear(); error = null;
+      quantity.text = '1'; error = null;
     });
     focus.requestFocus();
   }
@@ -180,15 +182,24 @@ class _SalesEntryScreenState extends State<SalesEntryScreen> {
         _card('إضافة المنتجات', Icons.add_shopping_cart, [
           DropdownButtonFormField<int>(value: productId, isExpanded: true, decoration: const InputDecoration(labelText: 'المنتج'),
             items: products.map((p) => DropdownMenuItem<int>(value: p['id'] as int, child: Text('${p['name']} (المتوفر: ${p['quantity']})', overflow: TextOverflow.ellipsis))).toList(),
-            onChanged: (v) => setState(() { productId = v; final p = products.firstWhere((x) => x['id'] == v); price.text = (p['sell_price'] as num).toString(); error = null; })),
+            onChanged: (v) {
+              if (v == null) return;
+              setState(() {
+                productId = v;
+                final p = products.firstWhere((x) => x['id'] == v);
+                price.text = (p['sell_price'] as num).toString();
+                error = null;
+              });
+              _add();
+            }),
           const SizedBox(height: 12),
           Row(children: [
             Expanded(child: TextField(controller: quantity, focusNode: focus, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'الكمية'))),
             const SizedBox(width: 10),
             Expanded(child: TextField(controller: price, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'سعر الوحدة'))),
           ]),
-          const SizedBox(height: 10),
-          SizedBox(width: double.infinity, child: OutlinedButton.icon(onPressed: _add, icon: const Icon(Icons.add), label: const Text('إضافة إلى الفاتورة'))),
+          const SizedBox(height: 8),
+          const Text('اختر المنتج لإضافته مباشرة إلى الفاتورة، أو امسح QR / الباركود من أعلى الشاشة.', style: TextStyle(color: Colors.black54, fontSize: 12)),
         ]),
         const SizedBox(height: 14),
         _card('محتويات الفاتورة', Icons.receipt_long, [
