@@ -81,7 +81,7 @@
   .hdr .brand .sub { color: #fff; font-size: 3.4mm; font-weight: 600; margin-top: 1.5mm; line-height: 1.5; }
   .hdr .brand .sub2 { color: var(--gold-light); font-size: 3.4mm; font-weight: 600; }
   .hdr .title { position: absolute; right: 12mm; top: 7mm; min-width: 66mm; text-align: center; }
-  .hdr .title h1 { font-size: 12mm; font-weight: 900; color: var(--green); line-height: 1.12; }
+  .hdr .title h1 { font-size: 12mm; font-weight: 900; color: var(--green); line-height: 1.12; transform: translateY(1.5mm); }
   .hdr .title::after { content: ""; display: block; width: 68mm; height: 4mm; margin: 1mm auto 0; border-bottom: 1mm solid var(--gold); border-radius: 0 0 50% 50%; transform: rotate(-2deg); }
 
   /* ---------- المحتوى ---------- */
@@ -110,7 +110,7 @@
   .client.supplier-card { padding: 2.5mm 4mm; font-size: 3.15mm; line-height: 1.5; }
   .client.supplier-card .lead { font-size: 2.9mm; color: var(--green); }
   .client.supplier-card .cname { font-size: 3.8mm; margin-bottom: 1mm; }
-  .client.supplier-card .supplier-fields { display: grid; grid-template-columns: 1fr 1fr; column-gap: 5mm; row-gap: 0.5mm; }
+  .client.supplier-card .supplier-fields { display: grid; width: 100%; grid-template-columns: repeat(3, minmax(0, 1fr)); direction: rtl; column-gap: 4mm; row-gap: 0.7mm; text-align: right; }
   .client.supplier-card .supplier-fields > div { min-width: 0; overflow-wrap: anywhere; }
   .purchase-heading { display: none !important; height: 0; flex: none; }
   .purchase-heading span { border-bottom: 0.6mm solid var(--gold); padding: 0 12mm 1.5mm; }
