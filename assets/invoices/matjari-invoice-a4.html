@@ -93,8 +93,8 @@
   }
   .meta b { font-weight: 700; }
   .seller {
-    flex: 1; border-inline-start: 0.5mm solid var(--gold); padding-inline-start: 5mm;
-    font-size: 3.25mm; line-height: 1.9; display: flex; flex-direction: column; justify-content: center;
+    flex: 1; border-inline-start: 0.5mm solid var(--gold); padding-inline-start: 4mm;
+    font-size: 2.85mm; line-height: 1.55; display: flex; flex-direction: column; justify-content: center;
   }
   .seller .sep { color: var(--gold); margin: 0 1.5mm; }
   .seller .ltr { direction: ltr; unicode-bidi: embed; display: inline-block; }
@@ -105,6 +105,13 @@
   }
   .client .lead { font-weight: 800; }
   .client .cname { font-size: 5mm; font-weight: 800; }
+  .client.supplier-card { padding: 2.5mm 4mm; font-size: 3mm; line-height: 1.5; }
+  .client.supplier-card .lead { font-size: 2.9mm; color: var(--green); }
+  .client.supplier-card .cname { font-size: 3.8mm; margin-bottom: 1mm; }
+  .client.supplier-card .supplier-fields { display: grid; grid-template-columns: 1fr 1fr; column-gap: 5mm; row-gap: 0.5mm; }
+  .client.supplier-card .supplier-fields > div { min-width: 0; overflow-wrap: anywhere; }
+  .purchase-heading { display: none; height: 13mm; flex: none; align-items: center; justify-content: center; color: var(--green); font-size: 7mm; font-weight: 900; letter-spacing: 0.3mm; }
+  .purchase-heading span { border-bottom: 0.6mm solid var(--gold); padding: 0 12mm 1.5mm; }
 
   table.items { width: 100%; border-collapse: collapse; margin-top: 6mm; font-size: 3.7mm; }
   table.items thead { display: table-header-group; }
@@ -212,6 +219,8 @@
       <h1 id="docTitle">فاتورة بيع</h1>
     </div>
   </div>
+
+  <div class="purchase-heading" id="purchaseHeading"><span>فاتورة</span></div>
 
   <div class="content">
     <!-- معلومات الفاتورة والبائع -->
@@ -342,6 +351,9 @@ function renderInvoice(data) {
   $("storeTagline").textContent = s.tagline || "";
   $("storeActivity").textContent = s.activity || "";
   $("docTitle").textContent = inv.title || "فاتورة";
+  var isPurchaseInvoice = inv.title === "فاتورة";
+  $("purchaseHeading").style.display = isPurchaseInvoice ? "flex" : "none";
+  document.querySelector(".hdr .title").style.display = isPurchaseInvoice ? "none" : "";
   document.title = (inv.title || "فاتورة") + " " + (inv.number || "");
 
   if (s.logo) {
@@ -367,13 +379,24 @@ function renderInvoice(data) {
   $("seller").innerHTML = [l1, l2, l3].filter(function (l) { return l.length; })
     .map(function (l) { return "<div>" + l.join(sep) + "</div>"; }).join("");
 
+  var supplierFields = [];
+  if (cl.address) supplierFields.push("<div><b>العنوان:</b> " + esc(cl.address) + "</div>");
+  if (cl.phone) supplierFields.push("<div><b>الهاتف:</b> <span class='num'>" + esc(cl.phone) + "</span></div>");
+  if (cl.email) supplierFields.push("<div><b>البريد الإلكتروني:</b> <span class='num'>" + esc(cl.email) + "</span></div>");
+  if (cl.nif) supplierFields.push("<div><b>NIF:</b> <span class='num'>" + esc(cl.nif) + "</span></div>");
+  if (cl.rc) supplierFields.push("<div><b>RC:</b> <span class='num'>" + esc(cl.rc) + "</span></div>");
+  if (cl.nis) supplierFields.push("<div><b>NIS:</b> <span class='num'>" + esc(cl.nis) + "</span></div>");
   var c = "<div class='lead'>" + esc(cl.label || "الفاتورة موجهة إلى (العميل):") + "</div><div class='cname'>" + esc(cl.name || "زبون عادي") + "</div>";
-  if (cl.address) c += "<div>العنوان: " + esc(cl.address) + "</div>";
-  if (cl.phone) c += "<div>رقم الهاتف: <span class='num'>" + esc(cl.phone) + "</span></div>";
-  if (cl.email) c += "<div>البريد الإلكتروني: <span class='num'>" + esc(cl.email) + "</span></div>";
-  if (cl.nif) c += "<div>الرقم الجبائي (NIF): <span class='num'>" + esc(cl.nif) + "</span></div>";
-  if (cl.rc) c += "<div>السجل التجاري (RC): <span class='num'>" + esc(cl.rc) + "</span></div>";
-  if (cl.nis) c += "<div>NIS: <span class='num'>" + esc(cl.nis) + "</span></div>";
+  if (cl.kind === "supplier") c += "<div class='supplier-fields'>" + supplierFields.join("") + "</div>";
+  else {
+    if (cl.address) c += "<div>العنوان: " + esc(cl.address) + "</div>";
+    if (cl.phone) c += "<div>رقم الهاتف: <span class='num'>" + esc(cl.phone) + "</span></div>";
+    if (cl.email) c += "<div>البريد الإلكتروني: <span class='num'>" + esc(cl.email) + "</span></div>";
+    if (cl.nif) c += "<div>الرقم الجبائي (NIF): <span class='num'>" + esc(cl.nif) + "</span></div>";
+    if (cl.rc) c += "<div>السجل التجاري (RC): <span class='num'>" + esc(cl.rc) + "</span></div>";
+    if (cl.nis) c += "<div>NIS: <span class='num'>" + esc(cl.nis) + "</span></div>";
+  }
+  $("client").classList.toggle("supplier-card", cl.kind === "supplier");
   $("client").innerHTML = c;
 
   var ht = 0;
