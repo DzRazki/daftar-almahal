@@ -20,6 +20,7 @@ class _SalesEntryScreenState extends State<SalesEntryScreen> {
   final paid = TextEditingController();
   final focus = FocusNode();
   final cart = <Map<String, Object?>>[];
+  final Map<int, TextEditingController> _cartQuantityControllers = {};
   int? productId, customerId;
   String? error;
   bool loading = true, saving = false;
@@ -46,36 +47,75 @@ class _SalesEntryScreenState extends State<SalesEntryScreen> {
   double get total => cart.fold(0, (s, x) => s + (x['quantity'] as num).toDouble() * (x['unit_price'] as num).toDouble());
 
   Future<void> _scanProductBarcode() async {
-    final code = await Navigator.push<String>(
+    final scanned = await Navigator.push<List<String>>(
       context,
-      MaterialPageRoute(builder: (_) => const BarcodeScannerPage()),
+      MaterialPageRoute(builder: (_) => const BarcodeScannerPage(continuous: true)),
     );
-    if (code == null || !mounted) return;
-    final matches = products.where((product) => (product['barcode'] ?? '').toString().trim() == code);
-    if (matches.isEmpty) {
-      setState(() => error = 'الباركود غير مسجل.');
-      final add = await showDialog<bool>(
-        context: context,
-        builder: (dialogContext) => AlertDialog(
-          title: const Text('باركود غير مسجل'),
-          content: const Text('هل تريد إضافة منتج جديد وربط هذا الباركود به الآن؟'),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('إلغاء')),
-            FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('إضافة منتج')),
-          ],
-        ),
-      );
-      if (add == true && mounted) await _addProductForBarcode(code);
+    if (scanned == null || !mounted) return;
+    for (final code in scanned) {
+      if (!mounted) return;
+      final matches = products.where((product) => (product['barcode'] ?? '').toString().trim() == code);
+      if (matches.isEmpty) {
+        setState(() => error = 'الباركود ' + code + ' غير مسجل.');
+        final add = await showDialog<bool>(
+          context: context,
+          builder: (dialogContext) => AlertDialog(
+            title: const Text('باركود غير مسجل'),
+            content: Text('الباركود ' + code + ' غير مسجل. هل تريد إضافة منتج جديد وربط هذا الباركود به الآن؟'),
+            actions: [
+              TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('تجاهل')),
+              FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('إضافة منتج')),
+            ],
+          ),
+        );
+        if (add == true && mounted) {
+          await _addProductForBarcode(code);
+          if (mounted && productId != null) _add();
+        }
+        continue;
+      }
+      final product = matches.first;
+      setState(() {
+        productId = product['id'] as int;
+        price.text = (product['sell_price'] as num).toString();
+        quantity.text = '1';
+        error = null;
+      });
+      _add();
+    }
+  }
+
+  void _changeCartQuantity(int id, String value) {
+    final parsed = double.tryParse(value.trim().replaceAll(',', '.'));
+    if (parsed == null || parsed <= 0) return;
+    final product = products.firstWhere((p) => p['id'] == id);
+    final available = (product['quantity'] as num).toDouble();
+    if (parsed > available) {
+      setState(() => error = 'الكمية المتاحة من ' + product['name'].toString() + ' هي ' + available.toString() + ' فقط');
       return;
     }
-    final product = matches.first;
     setState(() {
-      productId = product['id'] as int;
-      price.text = (product['sell_price'] as num).toString();
-      quantity.text = '1';
-      error = null;
+      final index = cart.indexWhere((item) => item['product_id'] == id);
+      if (index >= 0) {
+        cart[index] = {...cart[index], 'quantity': parsed};
+        error = null;
+      }
     });
-    _add();
+  }
+
+  void _finishCartQuantityEdit(int id) {
+    final controller = _cartQuantityControllers[id];
+    if (controller == null) return;
+    final parsed = double.tryParse(controller.text.trim().replaceAll(',', '.'));
+    final index = cart.indexWhere((item) => item['product_id'] == id);
+    if (index < 0) return;
+    final current = (cart[index]['quantity'] as num).toDouble();
+    final product = products.firstWhere((p) => p['id'] == id);
+    final available = (product['quantity'] as num).toDouble();
+    if (parsed == null || parsed <= 0 || parsed > available) {
+      controller.text = current.toStringAsFixed(current.truncateToDouble() == current ? 0 : 2);
+      setState(() => error = 'أدخل كمية صحيحة لا تتجاوز المتوفر (' + available.toString() + ')');
+    }
   }
 
   Future<void> _addProductForBarcode(String code) async {
@@ -148,9 +188,12 @@ class _SalesEntryScreenState extends State<SalesEntryScreen> {
       final i = cart.indexWhere((x) => x['product_id'] == productId);
       if (i >= 0) {
         final old = cart[i];
-        cart[i] = {...old, 'quantity': (old['quantity'] as num).toDouble() + q, 'unit_price': p};
+        final nextQuantity = (old['quantity'] as num).toDouble() + q;
+        cart[i] = {...old, 'quantity': nextQuantity, 'unit_price': p};
+        _cartQuantityControllers[productId!]!.text = nextQuantity.toStringAsFixed(nextQuantity.truncateToDouble() == nextQuantity ? 0 : 2);
       } else {
         cart.add({'product_id': productId!, 'product_name': product['name'], 'quantity': q, 'unit_price': p});
+        _cartQuantityControllers[productId!] = TextEditingController(text: q.toStringAsFixed(q.truncateToDouble() == q ? 0 : 2));
       }
       quantity.text = '1'; error = null;
     });
@@ -169,7 +212,7 @@ class _SalesEntryScreenState extends State<SalesEntryScreen> {
     }
   }
   @override
-  void dispose() { quantity.dispose(); price.dispose(); paid.dispose(); focus.dispose(); super.dispose(); }
+  void dispose() { quantity.dispose(); price.dispose(); paid.dispose(); focus.dispose(); for (final c in _cartQuantityControllers.values) { c.dispose(); } super.dispose(); }
 
   @override
   Widget build(BuildContext context) {
@@ -207,11 +250,36 @@ class _SalesEntryScreenState extends State<SalesEntryScreen> {
           else ...cart.asMap().entries.map((e) {
             final x = e.value;
             final line = (x['quantity'] as num).toDouble() * (x['unit_price'] as num).toDouble();
+            final id = x['product_id'] as int;
+            final quantityController = _cartQuantityControllers.putIfAbsent(
+              id,
+              () => TextEditingController(text: (x['quantity'] as num).toString()),
+            );
             return ListTile(contentPadding: EdgeInsets.zero, title: Text(x['product_name'].toString()),
-              subtitle: Text('${x['quantity']} × ${formatMoney((x['unit_price'] as num).toDouble())}'),
+              subtitle: Row(children: [
+                const Text('الكمية: '),
+                SizedBox(
+                  width: 76,
+                  child: TextField(
+                    key: ValueKey('cart-quantity-' + id.toString()),
+                    controller: quantityController,
+                    keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                    textAlign: TextAlign.center,
+                    decoration: const InputDecoration(isDense: true, contentPadding: EdgeInsets.symmetric(horizontal: 6, vertical: 7), border: OutlineInputBorder()),
+                    onChanged: (value) => _changeCartQuantity(id, value),
+                    onSubmitted: (_) => _finishCartQuantityEdit(id),
+                    onEditingComplete: () => _finishCartQuantityEdit(id),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Text('× ' + formatMoney((x['unit_price'] as num).toDouble())),
+              ]),
               trailing: Row(mainAxisSize: MainAxisSize.min, children: [
                 Text(formatMoney(line), style: const TextStyle(fontWeight: FontWeight.bold)),
-                IconButton(onPressed: () => setState(() => cart.removeAt(e.key)), icon: const Icon(Icons.delete_outline)),
+                IconButton(tooltip: 'حذف المنتج', onPressed: () => setState(() {
+                  cart.removeAt(e.key);
+                  _cartQuantityControllers.remove(id)?.dispose();
+                }), icon: const Icon(Icons.close, color: Colors.red)),
               ]));
           }),
           const Divider(),
