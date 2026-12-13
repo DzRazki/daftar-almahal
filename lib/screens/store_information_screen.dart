@@ -14,6 +14,7 @@ class _StoreInformationScreenState extends State<StoreInformationScreen> {
   final _formKey = GlobalKey<FormState>();
   final Map<String, TextEditingController> _controllers = {};
   final Map<String, String> _images = {};
+  final TextEditingController _tvaController = TextEditingController(text: '0');
   bool _loading = true, _saving = false;
 
   static const _fields = <(String, String)>[
@@ -38,6 +39,7 @@ class _StoreInformationScreenState extends State<StoreInformationScreen> {
       for (final field in _fields) {
         _controllers[field.$1]!.text = (profile[field.$1] ?? '').toString();
       }
+      _tvaController.text = (profile['tvaRate'] ?? '0').toString();
       for (final key in ['logo', 'stamp', 'signature']) {
         final value = profile[key]?.toString() ?? '';
         if (value.isNotEmpty) _images[key] = value;
@@ -66,6 +68,7 @@ class _StoreInformationScreenState extends State<StoreInformationScreen> {
     try {
       final profile = <String, Object?>{
         for (final entry in _controllers.entries) entry.key: entry.value.text.trim(),
+        'tvaRate': _tvaController.text.trim().isEmpty ? '0' : _tvaController.text.trim(),
         ..._images,
       };
       await AppDatabase.instance.saveStoreProfile(profile);
@@ -108,6 +111,7 @@ class _StoreInformationScreenState extends State<StoreInformationScreen> {
   @override
   void dispose() {
     for (final controller in _controllers.values) { controller.dispose(); }
+    _tvaController.dispose();
     super.dispose();
   }
 
@@ -141,6 +145,23 @@ class _StoreInformationScreenState extends State<StoreInformationScreen> {
                     padding: const EdgeInsets.only(bottom: 10),
                     child: TextFormField(controller: _controllers[field.$1], decoration: InputDecoration(labelText: field.$2, border: const OutlineInputBorder())),
                   ),
+                const SizedBox(height: 12),
+                const Text('الضريبة على القيمة المضافة', style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
+                const SizedBox(height: 10),
+                TextFormField(
+                  controller: _tvaController,
+                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                  decoration: const InputDecoration(
+                    labelText: 'نسبة TVA (%)',
+                    helperText: 'تُضاف إلى مجموع أسعار البيع في نهاية الفاتورة. أدخل 0 إذا لم تطبق الضريبة.',
+                    border: OutlineInputBorder(),
+                  ),
+                  validator: (value) {
+                    final rate = double.tryParse((value ?? '0').trim().replaceAll(',', '.'));
+                    if (rate == null || rate < 0 || rate > 100) return 'أدخل نسبة صحيحة بين 0 و100';
+                    return null;
+                  },
+                ),
                 const SizedBox(height: 12),
                 const Text('العبارات التي تظهر في الفواتير', style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
                 const SizedBox(height: 10),
