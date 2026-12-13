@@ -63,7 +63,7 @@
   }
 
   /* ---------- الترويسة ---------- */
-  .hdr { position: relative; height: 52mm; flex: none; }
+  .hdr { position: relative; height: 40mm; flex: none; }
   .hdr svg.wave { position: absolute; inset: 0; width: 100%; height: 100%; }
   .hdr .brand {
     position: absolute; left: 10mm; top: 8mm; width: 88mm;
@@ -80,11 +80,12 @@
   }
   .hdr .brand .sub { color: #fff; font-size: 3.4mm; font-weight: 600; margin-top: 1.5mm; line-height: 1.5; }
   .hdr .brand .sub2 { color: var(--gold-light); font-size: 3.4mm; font-weight: 600; }
-  .hdr .title { position: absolute; right: 12mm; top: 11mm; text-align: right; }
-  .hdr .title h1 { font-size: 9.5mm; font-weight: 900; color: var(--green); line-height: 1.15; }
+  .hdr .title { position: absolute; right: 12mm; top: 7mm; min-width: 66mm; text-align: center; }
+  .hdr .title h1 { font-size: 12mm; font-weight: 900; color: var(--green); line-height: 1.12; }
+  .hdr .title::after { content: ""; display: block; width: 68mm; height: 4mm; margin: 1mm auto 0; border-bottom: 1mm solid var(--gold); border-radius: 0 0 50% 50%; transform: rotate(-2deg); }
 
   /* ---------- المحتوى ---------- */
-  .content { padding: 7mm 12mm 0; flex: 1; display: flex; flex-direction: column; }
+  .content { padding: 5mm 5mm 0; flex: 1; display: flex; flex-direction: column; }
   .info { display: flex; gap: 6mm; align-items: stretch; }
   .meta {
     width: 64mm; flex: none; background: var(--green); color: #fff;
@@ -94,8 +95,9 @@
   .meta b { font-weight: 700; }
   .seller {
     flex: 1; border-inline-start: 0.5mm solid var(--gold); padding-inline-start: 4mm;
-    font-size: 2.85mm; line-height: 1.55; display: flex; flex-direction: column; justify-content: center;
+    font-size: 3.15mm; line-height: 1.55; display: flex; flex-direction: column; justify-content: center;
   }
+  .seller::before { content: "معلومات المتجر"; display: block; align-self: center; color: var(--green); font-size: 4mm; font-weight: 900; line-height: 1.25; padding: 0 8mm 1.2mm; margin-bottom: 1.2mm; border-bottom: 0.6mm solid var(--gold); }
   .seller .sep { color: var(--gold); margin: 0 1.5mm; }
   .seller .ltr { direction: ltr; unicode-bidi: embed; display: inline-block; }
 
@@ -105,12 +107,12 @@
   }
   .client .lead { font-weight: 800; }
   .client .cname { font-size: 5mm; font-weight: 800; }
-  .client.supplier-card { padding: 2.5mm 4mm; font-size: 3mm; line-height: 1.5; }
+  .client.supplier-card { padding: 2.5mm 4mm; font-size: 3.15mm; line-height: 1.5; }
   .client.supplier-card .lead { font-size: 2.9mm; color: var(--green); }
   .client.supplier-card .cname { font-size: 3.8mm; margin-bottom: 1mm; }
   .client.supplier-card .supplier-fields { display: grid; grid-template-columns: 1fr 1fr; column-gap: 5mm; row-gap: 0.5mm; }
   .client.supplier-card .supplier-fields > div { min-width: 0; overflow-wrap: anywhere; }
-  .purchase-heading { display: none; height: 13mm; flex: none; align-items: center; justify-content: center; color: var(--green); font-size: 7mm; font-weight: 900; letter-spacing: 0.3mm; }
+  .purchase-heading { display: none !important; height: 0; flex: none; }
   .purchase-heading span { border-bottom: 0.6mm solid var(--gold); padding: 0 12mm 1.5mm; }
 
   table.items { width: 100%; border-collapse: collapse; margin-top: 6mm; font-size: 3.7mm; }
@@ -125,11 +127,11 @@
   table.items td.desc { text-align: right; }
   table.items tr { break-inside: avoid; page-break-inside: avoid; }
   table.items .num { font-variant-numeric: tabular-nums; direction: ltr; unicode-bidi: embed; }
-  col.c-no { width: 11mm; } col.c-q { width: 20mm; } col.c-p { width: 33mm; } col.c-t { width: 33mm; }
+  col.c-no { width: 19mm; } col.c-q { width: 23mm; } col.c-p { width: 36mm; } col.c-t { width: 40mm; }
 
   .totals-wrap { margin-top: 6mm; break-inside: avoid; page-break-inside: avoid; }
   .totals {
-    width: 60%; border-radius: 4mm; overflow: hidden; border: 0.5mm solid var(--gold);
+    width: 62%; border-radius: 4mm; overflow: hidden; border: 0.5mm solid var(--gold);
     font-size: 3.9mm; font-weight: 700;
   }
   .totals .row { background: var(--green); color: #fff; padding: 3mm 4.5mm; border-bottom: 0.4mm solid var(--gold); }
@@ -138,7 +140,7 @@
     font-size: 4mm; font-weight: 800; border-bottom: 0; white-space: nowrap;
   }
   .words {
-    width: 82%; margin-top: 2mm; border: 0.5mm solid var(--gold); border-radius: 4mm;
+    width: 100%; margin-top: 2mm; border: 0.5mm solid var(--gold); border-radius: 4mm;
     padding: 3mm 4.5mm; font-size: 3.7mm; background: rgba(255,255,255,0.5);
   }
   .words b { font-weight: 800; }
@@ -161,7 +163,7 @@
   .thanks i { width: 2mm; height: 2mm; background: var(--gold); transform: rotate(45deg); flex: none; }
 
   .foot {
-    margin-top: 6mm; flex: none; background: var(--green); color: var(--gold-light);
+    margin-top: 5mm; flex: none; background: var(--green); color: var(--gold-light);
     border-top: 1.2mm solid var(--gold); padding: 4.5mm 12mm; text-align: center; font-size: 3.7mm; font-weight: 600;
   }
   .foot .sep { margin: 0 3mm; color: var(--gold); }
@@ -190,8 +192,8 @@
           <stop offset="0" stop-color="#C9A24B"/><stop offset="0.6" stop-color="#F3DE9A"/><stop offset="1" stop-color="#C9A24B"/>
         </linearGradient>
       </defs>
-      <path d="M0 0 H1660 V82 H935 C840 82 800 130 765 250 C730 350 650 395 520 395 H0 Z" fill="#0B4A2B"/>
-      <path d="M1660 86 H935 C842 86 805 134 770 254 C735 354 652 400 520 400 H0" fill="none" stroke="url(#goldLine)" stroke-width="7"/>
+      <path d="M0 0 H1660 V82 H1040 C945 82 905 130 870 250 C835 350 780 395 740 395 H0 Z" fill="#0B4A2B"/>
+      <path d="M1660 86 H1040 C947 86 910 134 875 254 C840 354 782 400 740 400 H0" fill="none" stroke="url(#goldLine)" stroke-width="7"/>
     </svg>
     <div class="brand">
       <div id="logoSlot">
@@ -352,8 +354,8 @@ function renderInvoice(data) {
   $("storeActivity").textContent = s.activity || "";
   $("docTitle").textContent = inv.title || "فاتورة";
   var isPurchaseInvoice = inv.title === "فاتورة";
-  $("purchaseHeading").style.display = isPurchaseInvoice ? "flex" : "none";
-  document.querySelector(".hdr .title").style.display = isPurchaseInvoice ? "none" : "";
+  $("purchaseHeading").style.display = "none";
+  document.querySelector(".hdr .title").style.display = "";
   document.title = (inv.title || "فاتورة") + " " + (inv.number || "");
 
   if (s.logo) {
