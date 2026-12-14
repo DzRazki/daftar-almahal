@@ -30,6 +30,15 @@ class _InvoicePhotoImportPageState extends State<InvoicePhotoImportPage> {
   final _picker = ImagePicker();
   final _invoiceNumber = TextEditingController();
   final _recognizedText = TextEditingController();
+  final _supplierFields = <String, TextEditingController>{
+    'name': TextEditingController(),
+    'phone': TextEditingController(),
+    'address': TextEditingController(),
+    'email': TextEditingController(),
+    'nif': TextEditingController(),
+    'rc': TextEditingController(),
+    'nis': TextEditingController(),
+  };
   final List<_InvoiceDraftLine> _lines = [];
   XFile? _image;
   bool _reading = false;
@@ -59,8 +68,42 @@ class _InvoicePhotoImportPageState extends State<InvoicePhotoImportPage> {
         value.contains('net à payer') || value.contains('reste');
   }
 
+  String _extractLabeled(String text, List<String> labels) {
+    for (final label in labels) {
+      final pattern = RegExp(
+        '(?:^|\\n)\\s*(?:$label)\\s*[:：#-]\\s*([^\\r\\n]{2,})',
+        caseSensitive: false,
+        multiLine: true,
+      );
+      final match = pattern.firstMatch(text);
+      if (match != null) {
+        final value = (match.group(1) ?? '').trim().replaceAll(RegExp(r'\\s{2,}'), ' ');
+        if (value.isNotEmpty) return value;
+      }
+    }
+    return '';
+  }
+
+  void _parseSupplierDetails(String text) {
+    final normalized = _normalizeDigits(text);
+    final fields = <String, List<String>>{
+      'name': [r'Fournisseur', r'Raison sociale', r'Nom société', r'الشركة', r'اسم المورد', r'المورد'],
+      'phone': [r'T[ée]l(?:éphone)?', r'Phone', r'Mobile', r'GSM', r'الهاتف', r'رقم الهاتف'],
+      'address': [r'Adresse', r'Address', r'العنوان'],
+      'email': [r'E-?mail', r'البريد الإلكتروني'],
+      'nif': [r'NIF', r'رقم التعريف الجبائي'],
+      'rc': [r'RC', r'Registre du commerce', r'السجل التجاري'],
+      'nis': [r'NIS'],
+    };
+    for (final entry in fields.entries) {
+      final value = _extractLabeled(normalized, entry.value);
+      if (value.isNotEmpty) _supplierFields[entry.key]!.text = value;
+    }
+  }
+
   void _parseRecognizedText(String text) {
     _invoiceNumber.clear();
+    _parseSupplierDetails(text);
     final normalized = _normalizeDigits(text);
     final numberMatch = RegExp(
       r'(?:facture|invoice|فاتورة|رقم\s*الفاتورة)\s*(?:n[°ºo]?\s*)?[:#\-]?\s*([A-Z0-9][A-Z0-9./\-]{2,})',
@@ -131,6 +174,7 @@ class _InvoicePhotoImportPageState extends State<InvoicePhotoImportPage> {
       'invoiceNumber': _invoiceNumber.text.trim(),
       'items': items,
       'recognizedText': _recognizedText.text,
+      'supplierFields': _supplierFields.map((key, value) => MapEntry(key, value.text.trim())),
     });
   }
 
@@ -138,6 +182,7 @@ class _InvoicePhotoImportPageState extends State<InvoicePhotoImportPage> {
   void dispose() {
     _invoiceNumber.dispose();
     _recognizedText.dispose();
+    for (final controller in _supplierFields.values) { controller.dispose(); }
     for (final line in _lines) { line.dispose(); }
     super.dispose();
   }
@@ -182,6 +227,24 @@ class _InvoicePhotoImportPageState extends State<InvoicePhotoImportPage> {
         ),
         if (_recognizedText.text.isNotEmpty) ...[
           const SizedBox(height: 14),
+          const Text('بيانات المورد المستخرجة — راجعها قبل تحديث الملف', style: TextStyle(fontWeight: FontWeight.bold)),
+          const SizedBox(height: 8),
+          ...[
+            ('name', 'اسم المورد'),
+            ('phone', 'رقم الهاتف'),
+            ('address', 'العنوان'),
+            ('email', 'البريد الإلكتروني'),
+            ('nif', 'الرقم الجبائي NIF'),
+            ('rc', 'السجل التجاري RC'),
+            ('nis', 'NIS'),
+          ].map((field) => Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: TextField(
+              controller: _supplierFields[field.$1],
+              maxLines: field.$1 == 'address' ? 2 : 1,
+              decoration: InputDecoration(labelText: field.$2, border: const OutlineInputBorder(), isDense: true),
+            ),
+          )),
           TextField(
             controller: _invoiceNumber,
             decoration: const InputDecoration(labelText: 'رقم الفاتورة المستخرج (قابل للتعديل)', border: OutlineInputBorder()),
