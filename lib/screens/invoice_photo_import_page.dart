@@ -77,7 +77,7 @@ class _InvoicePhotoImportPageState extends State<InvoicePhotoImportPage> {
       );
       final match = pattern.firstMatch(text);
       if (match != null) {
-        final value = (match.group(1) ?? '').trim().replaceAll(RegExp(r'\\s{2,}'), ' ');
+        final value = (match.group(1) ?? '').trim().replaceAll(RegExp(r'\s{2,}'), ' ');
         if (value.isNotEmpty) return value;
       }
     }
