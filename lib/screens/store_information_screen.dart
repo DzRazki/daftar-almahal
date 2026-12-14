@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import '../db/app_database.dart';
+import 'store_profile_import_page.dart';
 
 class StoreInformationScreen extends StatefulWidget {
   const StoreInformationScreen({super.key});
@@ -60,6 +61,68 @@ class _StoreInformationScreenState extends State<StoreInformationScreen> {
     final ext = result.files.single.extension?.toLowerCase();
     final mime = ext == 'png' ? 'image/png' : ext == 'webp' ? 'image/webp' : 'image/jpeg';
     setState(() => _images[key] = 'data:$mime;base64,${base64Encode(bytes)}');
+  }
+
+  Future<void> _importProfile() async {
+    final imported = await Navigator.push<Map<String, String>>(
+      context,
+      MaterialPageRoute(builder: (_) => const StoreProfileImportPage()),
+    );
+    if (!mounted || imported == null || imported.isEmpty) return;
+
+    final labels = <String, String>{
+      for (final field in _fields) field.$1: field.$2,
+      'tvaRate': 'نسبة TVA',
+    };
+    final entries = imported.entries.toList();
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('مراجعة بيانات المتجر المستوردة'),
+        content: SizedBox(
+          width: double.maxFinite,
+          child: SingleChildScrollView(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Text('ستُملأ الحقول التالية فقط. لن تُحفظ البيانات حتى تضغط زر حفظ معلومات المتجر.'),
+                const SizedBox(height: 10),
+                for (final entry in entries)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: Text('${labels[entry.key] ?? entry.key}: ${entry.value}'),
+                  ),
+              ],
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('إلغاء'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('تطبيق على الحقول'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+
+    setState(() {
+      for (final entry in imported.entries) {
+        if (entry.key == 'tvaRate') {
+          _tvaController.text = entry.value;
+        } else if (_controllers.containsKey(entry.key)) {
+          _controllers[entry.key]!.text = entry.value;
+        }
+      }
+    });
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('تم ملء الحقول المستخرجة. راجعها ثم اضغط حفظ معلومات المتجر.')),
+    );
   }
 
   Future<void> _save() async {
@@ -125,6 +188,16 @@ class _StoreInformationScreenState extends State<StoreInformationScreen> {
             child: ListView(
               padding: const EdgeInsets.all(16),
               children: [
+                Card(
+                  child: ListTile(
+                    leading: const Icon(Icons.document_scanner_outlined),
+                    title: const Text('استيراد معلومات المتجر من صورة أو Excel'),
+                    subtitle: const Text('استخراج البيانات ثم مراجعتها قبل الحفظ'),
+                    trailing: const Icon(Icons.chevron_left),
+                    onTap: _saving ? null : _importProfile,
+                  ),
+                ),
+                const SizedBox(height: 12),
                 const Text('المعلومات الأساسية', style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
                 const SizedBox(height: 10),
                 for (final field in _fields.take(8))
