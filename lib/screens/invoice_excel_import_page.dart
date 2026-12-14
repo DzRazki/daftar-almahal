@@ -190,7 +190,7 @@ class _InvoiceExcelImportPageState extends State<InvoiceExcelImportPage> {
           TextField(controller: _invoiceNumber, decoration: const InputDecoration(labelText: 'رقم الفاتورة (قابل للتعديل)', border: OutlineInputBorder())),
           const SizedBox(height: 12),
           Row(children: [
-            Expanded(child: Text('الأصناف المستوردة: \${_lines.length} — راجعها قبل المتابعة', style: const TextStyle(fontWeight: FontWeight.bold))),
+            Expanded(child: Text('الأصناف المستوردة: ${_lines.length} — راجعها قبل المتابعة', style: const TextStyle(fontWeight: FontWeight.bold))),
             TextButton.icon(onPressed: _addLine, icon: const Icon(Icons.add), label: const Text('إضافة')),
           ]),
           ...List.generate(_lines.length, (index) {
@@ -201,7 +201,7 @@ class _InvoiceExcelImportPageState extends State<InvoiceExcelImportPage> {
                 padding: const EdgeInsets.all(10),
                 child: Column(children: [
                   Row(children: [
-                    Expanded(child: Text('الصنف \${index + 1}', style: const TextStyle(fontWeight: FontWeight.bold))),
+                    Expanded(child: Text('الصنف ${index + 1}', style: const TextStyle(fontWeight: FontWeight.bold))),
                     IconButton(onPressed: () => setState(() => _lines.removeAt(index).dispose()), icon: const Icon(Icons.delete_outline)),
                   ]),
                   TextField(controller: line.name, decoration: const InputDecoration(labelText: 'اسم الصنف', border: OutlineInputBorder())),
