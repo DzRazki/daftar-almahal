@@ -7,6 +7,7 @@ import '../widgets/entry_form_page.dart';
 import 'purchase_invoice_form_page.dart';
 import 'supplier_return_form_page.dart';
 import 'supplier_document_detail_page.dart';
+import 'invoice_photo_import_page.dart';
 
 class SuppliersScreen extends StatefulWidget {
   const SuppliersScreen({super.key});
@@ -118,6 +119,36 @@ class _SuppliersScreenState extends State<SuppliersScreen> {
                       label: const Text('مرتجع'),
                     )),
                   ]),
+                  const SizedBox(height: 8),
+                  OutlinedButton.icon(
+                    onPressed: () async {
+                      Navigator.pop(c);
+                      final imported = await Navigator.push<Map<String, Object?>>(
+                        context,
+                        MaterialPageRoute(builder: (_) => InvoicePhotoImportPage(
+                          supplierName: supplier['name'].toString(),
+                        )),
+                      );
+                      if (imported == null || !mounted) return;
+                      final rawItems = imported['items'] as List? ?? const [];
+                      final initialItems = rawItems
+                          .whereType<Map>()
+                          .map((item) => Map<String, Object?>.from(item))
+                          .toList();
+                      final saved = await Navigator.push<bool>(
+                        context,
+                        MaterialPageRoute(builder: (_) => PurchaseInvoiceFormPage(
+                          supplierId: id,
+                          supplierName: supplier['name'].toString(),
+                          initialInvoiceNumber: imported['invoiceNumber']?.toString(),
+                          initialItems: initialItems,
+                        )),
+                      );
+                      if (saved == true) _reload();
+                    },
+                    icon: const Icon(Icons.document_scanner_outlined),
+                    label: const Text('استيراد فاتورة من صورة'),
+                  ),
                   const Divider(height: 24),
                   const Text('كشف حساب المورد', style: TextStyle(fontWeight: FontWeight.bold)),
                   const SizedBox(height: 8),
