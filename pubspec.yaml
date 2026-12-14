@@ -27,7 +27,7 @@ dependencies:
   flutter_local_notifications: ^18.0.1
   mobile_scanner: ^7.5.0
   excel: ^4.0.6
-  table_parser: ^1.0.1
+  table_parser: ^1.0.0
   image_picker: ^1.1.2
   tesseract_ocr: ^0.6.0
   crypto: ^3.0.6
