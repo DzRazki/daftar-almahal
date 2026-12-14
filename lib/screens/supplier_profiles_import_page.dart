@@ -139,7 +139,7 @@ class _SupplierProfilesImportPageState extends State<SupplierProfilesImportPage>
           final key = _fieldForLabel(_cell(rows[r], c));
           if (key != null) candidate[c] = key;
         }
-        if (candidate.containsValue('name')) {
+        if (candidate.containsValue('name') && candidate.length >= 2) {
           headerIndex = r;
           columns
             ..clear()
