@@ -125,13 +125,30 @@ class _StoreInformationScreenState extends State<StoreInformationScreen> {
     );
   }
 
+  double? _parseTvaRate(String? value) {
+    final normalized = (value ?? '0')
+        .trim()
+        .replaceAll('%', '')
+        .replaceAll(',', '.')
+        .replaceAll(RegExp(r'\\s+'), '');
+    return double.tryParse(normalized);
+  }
+
+  String _formatTvaRate(double rate) =>
+      rate == rate.truncateToDouble() ? rate.toInt().toString() : rate.toString();
+
   Future<void> _save() async {
-    if (!_formKey.currentState!.validate()) return;
+    if (!_formKey.currentState!.validate()) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('راجع الحقول التي تظهر عليها رسالة خطأ قبل الحفظ.')),
+      );
+      return;
+    }
     setState(() => _saving = true);
     try {
       final profile = <String, Object?>{
         for (final entry in _controllers.entries) entry.key: entry.value.text.trim(),
-        'tvaRate': _tvaController.text.trim().isEmpty ? '0' : _tvaController.text.trim(),
+        'tvaRate': _formatTvaRate(_parseTvaRate(_tvaController.text) ?? 0),
         ..._images,
       };
       await AppDatabase.instance.saveStoreProfile(profile);
@@ -230,7 +247,7 @@ class _StoreInformationScreenState extends State<StoreInformationScreen> {
                     border: OutlineInputBorder(),
                   ),
                   validator: (value) {
-                    final rate = double.tryParse((value ?? '0').trim().replaceAll(',', '.'));
+                    final rate = _parseTvaRate(value);
                     if (rate == null || rate < 0 || rate > 100) return 'أدخل نسبة صحيحة بين 0 و100';
                     return null;
                   },
