@@ -134,8 +134,11 @@ class _SuppliersScreenState extends State<SuppliersScreen> {
                       final detected = Map<String, Object?>.from(
                         imported['supplierFields'] as Map? ?? const <String, Object?>{},
                       );
-                      final updates = detected.map((key, value) => MapEntry(key, value.toString().trim()))
-                          .where((key, value) => value.isNotEmpty).cast<String, String>();
+                      final updates = Map<String, String>.fromEntries(
+                        detected.entries
+                            .map((entry) => MapEntry(entry.key, entry.value.toString().trim()))
+                            .where((entry) => entry.value.isNotEmpty),
+                      );
                       if (updates.isNotEmpty) {
                         final labels = <String, String>{
                           'name': 'اسم المورد', 'phone': 'الهاتف', 'address': 'العنوان',
