@@ -14,6 +14,13 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+      - name: Download OCR language models
+        run: |
+          mkdir -p assets/tessdata
+          for language in ara fra eng; do
+            curl --fail --location --retry 3 --output "assets/tessdata/${language}.traineddata" "https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/main/${language}.traineddata"
+            test -s "assets/tessdata/${language}.traineddata"
+          done
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
         with:
