@@ -7,7 +7,15 @@ import 'barcode_scanner_page.dart';
 class PurchaseInvoiceFormPage extends StatefulWidget {
   final int supplierId;
   final String supplierName;
-  const PurchaseInvoiceFormPage({super.key, required this.supplierId, required this.supplierName});
+  final String? initialInvoiceNumber;
+  final List<Map<String, Object?>> initialItems;
+  const PurchaseInvoiceFormPage({
+    super.key,
+    required this.supplierId,
+    required this.supplierName,
+    this.initialInvoiceNumber,
+    this.initialItems = const [],
+  });
 
   @override
   State<PurchaseInvoiceFormPage> createState() => _PurchaseInvoiceFormPageState();
@@ -29,7 +37,7 @@ class _PurchaseInvoiceLine {
 class _PurchaseInvoiceFormPageState extends State<PurchaseInvoiceFormPage> {
   final _invoiceNumber = TextEditingController();
   final _formKey = GlobalKey<FormState>();
-  final List<_PurchaseInvoiceLine> _lines = [_PurchaseInvoiceLine()];
+  final List<_PurchaseInvoiceLine> _lines = [];
   late Future<List<Map<String, Object?>>> _products;
   bool _saving = false;
 
@@ -37,6 +45,18 @@ class _PurchaseInvoiceFormPageState extends State<PurchaseInvoiceFormPage> {
   void initState() {
     super.initState();
     _products = AppDatabase.instance.getProducts();
+    _invoiceNumber.text = widget.initialInvoiceNumber ?? '';
+    if (widget.initialItems.isEmpty) {
+      _lines.add(_PurchaseInvoiceLine());
+    } else {
+      for (final item in widget.initialItems) {
+        final line = _PurchaseInvoiceLine();
+        line.name.text = (item['product_name'] ?? '').toString();
+        line.quantity.text = (item['quantity'] ?? 1).toString();
+        line.unitCost.text = (item['unit_cost'] ?? '').toString();
+        _lines.add(line);
+      }
+    }
   }
 
   @override
@@ -237,6 +257,14 @@ class _PurchaseInvoiceFormPageState extends State<PurchaseInvoiceFormPage> {
                   const Text('تُسجّل الفاتورة غير مخلصة، ويتم تسديدها لاحقاً من قسم المصاريف.', style: TextStyle(color: Colors.deepOrange)),
                 ]),
               )),
+              if (widget.initialItems.isNotEmpty)
+                const Card(
+                  color: Color(0xFFEAF4EF),
+                  child: Padding(
+                    padding: EdgeInsets.all(12),
+                    child: Text('تم إدراج البيانات المقروءة من الصورة كاقتراحات. راجع أسماء الأصناف والكميات وأسعار الشراء قبل الحفظ.'),
+                  ),
+                ),
               const SizedBox(height: 12),
               ...List.generate(_lines.length, (i) => _lineCard(i, _lines[i], products)),
               OutlinedButton.icon(
