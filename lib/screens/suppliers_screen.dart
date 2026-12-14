@@ -111,7 +111,7 @@ class _SuppliersScreenState extends State<SuppliersScreen> {
             break;
           }
         }
-        await AppDatabase.instance.saveSupplier(
+        final savedId = await AppDatabase.instance.saveSupplier(
           id: old?['id'] as int?,
           name: name,
           phone: (record['phone'] ?? '').isNotEmpty ? record['phone']! : old?['phone']?.toString() ?? '',
@@ -124,7 +124,7 @@ class _SuppliersScreenState extends State<SuppliersScreen> {
         );
         if (old == null) {
           added++;
-          existing.add({'name': name});
+          existing.add({'id': savedId, 'name': name});
         } else {
           updated++;
         }
