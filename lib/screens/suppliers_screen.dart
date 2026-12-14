@@ -131,6 +131,55 @@ class _SuppliersScreenState extends State<SuppliersScreen> {
                         )),
                       );
                       if (imported == null || !mounted) return;
+                      final detected = Map<String, Object?>.from(
+                        imported['supplierFields'] as Map? ?? const <String, Object?>{},
+                      );
+                      final updates = detected.map((key, value) => MapEntry(key, value.toString().trim()))
+                          .where((key, value) => value.isNotEmpty).cast<String, String>();
+                      if (updates.isNotEmpty) {
+                        final labels = <String, String>{
+                          'name': 'اسم المورد', 'phone': 'الهاتف', 'address': 'العنوان',
+                          'email': 'البريد الإلكتروني', 'nif': 'NIF', 'rc': 'RC', 'nis': 'NIS',
+                        };
+                        final approved = await showDialog<bool>(
+                          context: context,
+                          builder: (dialogContext) => AlertDialog(
+                            title: const Text('تحديث بيانات المورد؟'),
+                            content: SingleChildScrollView(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  const Text('استخرج التطبيق البيانات التالية من الصورة. لن يتم تحديثها إلا بموافقتك:'),
+                                  const SizedBox(height: 10),
+                                  ...updates.entries.map((entry) => Padding(
+                                    padding: const EdgeInsets.only(bottom: 6),
+                                    child: Text('${labels[entry.key] ?? entry.key}: ${entry.value}'),
+                                  )),
+                                ],
+                              ),
+                            ),
+                            actions: [
+                              TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('تخطي')),
+                              FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('تحديث بيانات المورد')),
+                            ],
+                          ),
+                        );
+                        if (approved == true) {
+                          await AppDatabase.instance.saveSupplier(
+                            id: id,
+                            name: updates['name'] ?? supplier['name'].toString(),
+                            phone: updates['phone'] ?? supplier['phone']?.toString() ?? '',
+                            address: updates['address'] ?? supplier['address']?.toString() ?? '',
+                            email: updates['email'] ?? supplier['email']?.toString() ?? '',
+                            nif: updates['nif'] ?? supplier['nif']?.toString() ?? '',
+                            rc: updates['rc'] ?? supplier['rc']?.toString() ?? '',
+                            nis: updates['nis'] ?? supplier['nis']?.toString() ?? '',
+                            note: supplier['note']?.toString() ?? '',
+                          );
+                          _reload();
+                        }
+                      }
                       final rawItems = imported['items'] as List? ?? const [];
                       final initialItems = rawItems
                           .whereType<Map>()
