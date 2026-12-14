@@ -97,7 +97,7 @@ class _SuppliersScreenState extends State<SuppliersScreen> {
     if (approved != true || !mounted) return;
 
     try {
-      final existing = await AppDatabase.instance.getSuppliers();
+      final existing = List<Map<String, Object?>>.from(await AppDatabase.instance.getSuppliers());
       String key(String value) => value.trim().toLowerCase().replaceAll(RegExp(r'\\s+'), ' ');
       var added = 0;
       var updated = 0;
