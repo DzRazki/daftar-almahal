@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 
 import '../db/app_database.dart';
 import 'invoice_html_pdf_service.dart';
+import 'monthly_report_pdf_service.dart';
 import '../models/customer.dart';
 import '../models/ledger_entry.dart';
 import '../utils/format.dart';
@@ -75,87 +76,8 @@ class ReportService {
     return '${names[month.month - 1]} ${month.year}';
   }
 
-  static Future<File> createMonthlyPdf(DateTime month) async {
-    final totals = await AppDatabase.instance.getMonthlyTotals(month);
-    final entries = await AppDatabase.instance.getMonthlyEntries(month);
-    final salesTotals = await AppDatabase.instance.getSalesTotals(month);
-
-    final debts = (totals['debts'] as num?)?.toDouble() ?? 0;
-    final payments = (totals['payments'] as num?)?.toDouble() ?? 0;
-    final operations = (totals['operations'] as num?)?.toInt() ?? 0;
-    final sales = (salesTotals['sales'] as num?)?.toDouble() ?? 0;
-    final cost = (salesTotals['cost'] as num?)?.toDouble() ?? 0;
-    final expenses = (salesTotals['expenses'] as num?)?.toDouble() ?? 0;
-
-    final sections = <PdfSection>[
-      PdfSection.h1('التقرير الشهري - دفتر المحل'),
-      PdfSection.h2(_monthName(month)),
-      PdfSection.divider(),
-      PdfSection.h2('ملخص الحسابات'),
-    ];
-
-    _metric(sections, 'إجمالي الديون المسجلة', formatMoney(debts));
-    _metric(sections, 'إجمالي الدفعات المحصلة', formatMoney(payments));
-    _metric(sections, 'صافي الحركة خلال الشهر', formatMoney(debts - payments));
-    _metric(sections, 'عدد العمليات', '$operations عملية');
-    sections.add(PdfSection.paragraph(
-      'ملاحظة: صافي الحركة هو الديون المسجلة خلال هذا الشهر ناقص الدفعات المحصلة خلال الشهر، ولا يمثل إجمالي الرصيد المتبقي على جميع الزبائن.',
-    ));
-
-    sections
-      ..add(PdfSection.divider())
-      ..add(PdfSection.h2('المبيعات والربحية'));
-    _metric(sections, 'إجمالي المبيعات', formatMoney(sales));
-    _metric(sections, 'تكلفة البضاعة المباعة', formatMoney(cost));
-    _metric(sections, 'مصاريف المحل', formatMoney(expenses));
-    _metric(
-      sections,
-      'الربح التقديري بعد المصاريف',
-      formatMoney(sales - cost - expenses),
-    );
-    sections.add(PdfSection.paragraph(
-      'الربح التقديري لا يشمل الضرائب أو التكاليف غير المسجلة.',
-    ));
-
-    sections
-      ..add(PdfSection.divider())
-      ..add(PdfSection.h2('تفاصيل العمليات'));
-
-    final fontSamples = <String>[];
-    if (entries.isEmpty) {
-      sections.add(PdfSection.paragraph('لا توجد عمليات خلال هذا الشهر.'));
-    } else {
-      for (final row in entries) {
-        final isDebt = row['type'] == 'debt';
-        final date = DateTime.tryParse(row['created_at'] as String? ?? '');
-        final dateText =
-            date == null ? '' : DateFormat('yyyy/MM/dd').format(date);
-        final name = row['customer_name'] as String? ?? 'زبون';
-        final note = (row['note'] as String? ?? '').trim();
-        final amount = (row['amount'] as num).toDouble();
-        fontSamples
-          ..add(name)
-          ..add(note);
-        final details = [
-          isDebt ? 'دين' : 'دفعة',
-          formatMoney(amount),
-          dateText,
-          if (note.isNotEmpty) note,
-        ].where((value) => value.isNotEmpty).join('  •  ');
-        sections.add(PdfSection.bullet('**$name**  —  $details'));
-      }
-    }
-
-    sections.add(PdfSection.paragraph(
-      'تم إنشاء هذا التقرير بواسطة تطبيق دفتر المحل.',
-    ));
-
-    return _generate(
-      title: 'التقرير الشهري - دفتر المحل',
-      sections: sections,
-      fontSamples: fontSamples,
-    );
-  }
+  static Future<File> createMonthlyPdf(DateTime month) =>
+      MonthlyReportPdfService.generate(month);
 
   static Future<File> createCustomerStatementPdf(
     Customer customer,
