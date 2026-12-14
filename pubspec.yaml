@@ -27,6 +27,8 @@ dependencies:
   flutter_local_notifications: ^18.0.1
   mobile_scanner: ^7.5.0
   excel: ^4.0.6
+  image_picker: ^1.1.2
+  tesseract_ocr: ^0.6.0
   crypto: ^3.0.6
 
 dev_dependencies:
@@ -40,6 +42,8 @@ flutter:
   uses-material-design: true
   assets:
     - assets/logo/
+    - assets/tessdata_config.json
+    - assets/tessdata/
     - assets/invoices/
     - assets/images/matjari_hero.webp
     - assets/images/gold_home.png
