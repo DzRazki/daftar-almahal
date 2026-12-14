@@ -63,7 +63,7 @@ class _StoreProfileImportPageState extends State<StoreProfileImportPage> {
 
   String _cleanKey(String value) => value.toLowerCase().trim()
       .replaceAll(RegExp(r'[:：#*]+'), '')
-      .replaceAll(RegExp(r'[\\s_\\-./]+'), '');
+      .replaceAll(RegExp(r'[\s_\-./]+'), '');
 
   String? _fieldForLabel(String label) {
     final key = _cleanKey(label);
@@ -77,8 +77,8 @@ class _StoreProfileImportPageState extends State<StoreProfileImportPage> {
 
   Map<String, String> _parseText(String text) {
     final result = <String, String>{};
-    for (final line in _normalize(text).split(RegExp(r'\\r?\\n'))) {
-      final match = RegExp(r'^\\s*(.{2,45}?)\\s*[:：=：]\\s*(.{1,})\\s*$').firstMatch(line);
+    for (final line in _normalize(text).split(RegExp(r'\r?\n'))) {
+      final match = RegExp(r'^\s*(.{2,45}?)\s*[:：=：]\s*(.{1,})\s*$').firstMatch(line);
       if (match == null) continue;
       final key = _fieldForLabel(match.group(1) ?? '');
       final value = (match.group(2) ?? '').trim();
