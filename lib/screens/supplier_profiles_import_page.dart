@@ -1,7 +1,7 @@
 // ignore_for_file: use_build_context_synchronously, deprecated_member_use
 import 'dart:typed_data';
 
-import 'package:excel/excel.dart';
+import 'package:table_parser/table_parser.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
@@ -56,8 +56,8 @@ class _SupplierProfilesImportPageState extends State<SupplierProfilesImportPage>
     return null;
   }
 
-  String _cell(List<Data?> row, int index) =>
-      index < 0 || index >= row.length ? '' : row[index]?.value?.toString().trim() ?? '';
+  String _cell(List<dynamic> row, int index) =>
+      index < 0 || index >= row.length ? '' : row[index]?.toString().trim() ?? '';
 
   Map<String, String> _parseLabeledText(String text) {
     final values = <String, String>{};
@@ -123,7 +123,7 @@ class _SupplierProfilesImportPageState extends State<SupplierProfilesImportPage>
     }
     setState(() { _busy = true; _error = null; _sourceName = picked.files.single.name; });
     try {
-      final workbook = Excel.decodeBytes(Uint8List.fromList(bytes));
+      final workbook = TableParser.decodeBytes(Uint8List.fromList(bytes));
       if (workbook.tables.isEmpty) throw Exception('الملف لا يحتوي على ورقة بيانات.');
       final rows = workbook.tables.values.first.rows;
       if (rows.isEmpty) throw Exception('ورقة Excel فارغة.');
