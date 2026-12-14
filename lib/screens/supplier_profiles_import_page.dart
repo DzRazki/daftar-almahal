@@ -17,7 +17,7 @@ class SupplierProfilesImportPage extends StatefulWidget {
 
 class _SupplierProfilesImportPageState extends State<SupplierProfilesImportPage> {
   static const _fields = <String, List<String>>{
-    'name': ['اسم المورد', 'اسم الشركة', 'اسم المؤسسة', 'المورد', 'الشركة', 'fournisseur', 'raison sociale', 'nom fournisseur', 'supplier', 'supplier name', 'company name', 'name'],
+    'name': ['اسم المورد', 'اسم الشركة', 'اسم المؤسسة', 'اسم التاجر', 'المورد', 'الشركة', 'المؤسسة', 'fournisseur', 'nom', 'nom fournisseur', 'nom commercial', 'raison sociale', 'dénomination sociale', 'denomination sociale', 'société', 'societe', 'entreprise', 'supplier', 'supplier name', 'vendor', 'vendor name', 'company', 'company name', 'business name', 'name'],
     'phone': ['الهاتف', 'رقم الهاتف', 'الهاتف المحمول', 'telephone', 'téléphone', 'tel', 'mobile', 'gsm', 'phone'],
     'address': ['العنوان', 'عنوان المورد', 'adresse', 'address'],
     'email': ['البريد الالكتروني', 'البريد الإلكتروني', 'email', 'e-mail'],
