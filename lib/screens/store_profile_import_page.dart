@@ -94,7 +94,7 @@ class _StoreProfileImportPageState extends State<StoreProfileImportPage> {
     try {
       final text = await TesseractOcr.extractText(
         file.path,
-        config: OCRConfig(
+        config: const OCRConfig(
           language: 'ara+fra+eng',
           engine: OCREngine.tesseract,
           options: {'preserve_interword_spaces': '1'},
