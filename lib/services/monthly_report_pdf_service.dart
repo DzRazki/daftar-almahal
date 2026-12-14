@@ -17,9 +17,9 @@ class MonthlyReportPdfService {
   }
 
   static String _safeJson(Object value) => jsonEncode(value)
-      .replaceAll('<', r'\\u003C')
-      .replaceAll('>', r'\\u003E')
-      .replaceAll('&', r'\\u0026');
+      .replaceAll('<', r'\u003C')
+      .replaceAll('>', r'\u003E')
+      .replaceAll('&', r'\u0026');
 
   static double _number(Object? value) => (value as num?)?.toDouble() ?? 0;
   static int _integer(Object? value) => (value as num?)?.toInt() ?? 0;
