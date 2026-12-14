@@ -128,6 +128,43 @@ class _SupplierProfilesImportPageState extends State<SupplierProfilesImportPage>
       final rows = workbook.tables.values.first.rows;
       if (rows.isEmpty) throw Exception('ورقة Excel فارغة.');
 
+      // Format B first: a table with one supplier per row and field names in the header.
+      // This must run before key/value parsing; otherwise a header row like
+      // "Nom | Téléphone | Adresse" can be mistaken for a supplier named "Téléphone".
+      var headerIndex = -1;
+      final columns = <int, String>{};
+      for (var r = 0; r < rows.length && r < 15; r++) {
+        final candidate = <int, String>{};
+        for (var c = 0; c < rows[r].length; c++) {
+          final key = _fieldForLabel(_cell(rows[r], c));
+          if (key != null) candidate[c] = key;
+        }
+        if (candidate.containsValue('name')) {
+          headerIndex = r;
+          columns
+            ..clear()
+            ..addAll(candidate);
+          break;
+        }
+      }
+
+      if (headerIndex >= 0) {
+        final parsed = <Map<String, String>>[];
+        for (var r = headerIndex + 1; r < rows.length; r++) {
+          final item = <String, String>{};
+          for (final entry in columns.entries) {
+            final value = _cell(rows[r], entry.key);
+            if (value.isNotEmpty) item[entry.value] = value;
+          }
+          if ((item['name'] ?? '').isNotEmpty) parsed.add(item);
+        }
+        if (parsed.isEmpty) {
+          throw Exception('لم أجد صفوف موردين بعد صف العناوين.');
+        }
+        _setRecords(parsed);
+        return;
+      }
+
       // Format A: one supplier, two columns (field name / value).
       final one = <String, String>{};
       for (final row in rows) {
@@ -141,33 +178,8 @@ class _SupplierProfilesImportPageState extends State<SupplierProfilesImportPage>
         return;
       }
 
-      // Format B: a table with one supplier per row and field names in the header.
-      var headerIndex = -1;
-      final columns = <int, String>{};
-      for (var r = 0; r < rows.length && r < 15; r++) {
-        final candidate = <int, String>{};
-        for (var c = 0; c < rows[r].length; c++) {
-          final key = _fieldForLabel(_cell(rows[r], c));
-          if (key != null) candidate[c] = key;
-        }
-        if (candidate.containsValue('name')) {
-          headerIndex = r;
-          columns.addAll(candidate);
-          break;
-        }
-      }
-      if (headerIndex < 0) throw Exception('لم أجد عمود اسم المورد. أضف عنواناً مثل اسم المورد أو Supplier name.');
-      final parsed = <Map<String, String>>[];
-      for (var r = headerIndex + 1; r < rows.length; r++) {
-        final item = <String, String>{};
-        for (final entry in columns.entries) {
-          final value = _cell(rows[r], entry.key);
-          if (value.isNotEmpty) item[entry.value] = value;
-        }
-        if ((item['name'] ?? '').isNotEmpty) parsed.add(item);
-      }
-      if (parsed.isEmpty) throw Exception('لم أجد صفوف موردين بعد صف العناوين.');
-      _setRecords(parsed);
+      throw Exception('لم أجد صف عناوين يحتوي على اسم المورد، ولا تنسيق الحقل والقيمة لمورد واحد.');
+
     } catch (e) {
       _error = 'تعذر استيراد الملف: $e';
     } finally {
