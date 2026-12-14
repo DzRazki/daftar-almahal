@@ -9,6 +9,7 @@ import 'supplier_return_form_page.dart';
 import 'supplier_document_detail_page.dart';
 import 'invoice_photo_import_page.dart';
 import 'invoice_excel_import_page.dart';
+import 'supplier_profiles_import_page.dart';
 
 class SuppliersScreen extends StatefulWidget {
   const SuppliersScreen({super.key});
@@ -73,6 +74,72 @@ class _SuppliersScreenState extends State<SuppliersScreen> {
     name.dispose(); phone.dispose(); address.dispose(); email.dispose();
     nif.dispose(); rc.dispose(); nis.dispose(); note.dispose();
     if (saved == true) _reload();
+  }
+
+  Future<void> _importSupplierProfiles() async {
+    final imported = await Navigator.push<List<Map<String, String>>>(
+      context,
+      MaterialPageRoute(builder: (_) => const SupplierProfilesImportPage()),
+    );
+    if (!mounted || imported == null || imported.isEmpty) return;
+
+    final approved = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('تأكيد استيراد الموردين'),
+        content: Text('سيتم فحص ${imported.length} سجل. المورد المطابق بالاسم سيُحدّث، والاسم الجديد سيُضاف. لن تُمس الفواتير أو الأرصدة أو الحركات المالية.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('إلغاء')),
+          FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('تأكيد الاستيراد')),
+        ],
+      ),
+    );
+    if (approved != true || !mounted) return;
+
+    try {
+      final existing = await AppDatabase.instance.getSuppliers();
+      String key(String value) => value.trim().toLowerCase().replaceAll(RegExp(r'\\s+'), ' ');
+      var added = 0;
+      var updated = 0;
+      for (final record in imported) {
+        final name = (record['name'] ?? '').trim();
+        if (name.isEmpty) continue;
+        Map<String, Object?>? old;
+        for (final supplier in existing) {
+          if (key(supplier['name']?.toString() ?? '') == key(name)) {
+            old = supplier;
+            break;
+          }
+        }
+        await AppDatabase.instance.saveSupplier(
+          id: old?['id'] as int?,
+          name: name,
+          phone: (record['phone'] ?? '').isNotEmpty ? record['phone']! : old?['phone']?.toString() ?? '',
+          address: (record['address'] ?? '').isNotEmpty ? record['address']! : old?['address']?.toString() ?? '',
+          email: (record['email'] ?? '').isNotEmpty ? record['email']! : old?['email']?.toString() ?? '',
+          nif: (record['nif'] ?? '').isNotEmpty ? record['nif']! : old?['nif']?.toString() ?? '',
+          rc: (record['rc'] ?? '').isNotEmpty ? record['rc']! : old?['rc']?.toString() ?? '',
+          nis: (record['nis'] ?? '').isNotEmpty ? record['nis']! : old?['nis']?.toString() ?? '',
+          note: (record['note'] ?? '').isNotEmpty ? record['note']! : old?['note']?.toString() ?? '',
+        );
+        if (old == null) {
+          added++;
+          existing.add({'name': name});
+        } else {
+          updated++;
+        }
+      }
+      _reload();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('اكتمل الاستيراد: إضافة $added مورد وتحديث $updated مورد.')),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('تعذر استيراد الموردين: $e')));
+      }
+    }
   }
 
   Future<void> _details(Map<String, Object?> supplier) async {
@@ -298,6 +365,14 @@ class _SuppliersScreenState extends State<SuppliersScreen> {
         padding: const EdgeInsets.all(16),
         child: TextField(controller: _search, onChanged: (_) => _reload(),
           decoration: const InputDecoration(prefixIcon: Icon(Icons.search), hintText: 'ابحث عن مورد بالاسم أو الهاتف')),
+      ),
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        child: OutlinedButton.icon(
+          onPressed: _importSupplierProfiles,
+          icon: const Icon(Icons.file_upload_outlined),
+          label: const Text('استيراد معلومات الموردين من صورة أو Excel'),
+        ),
       ),
       Expanded(child: FutureBuilder<List<Map<String, Object?>>>(
         future: _suppliers,
