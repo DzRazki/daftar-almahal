@@ -215,7 +215,7 @@ class _StoreProfileImportPageState extends State<StoreProfileImportPage> {
           _controllers[entry.key]!.text = entry.value;
         }
         if (cardValues.isNotEmpty) {
-          _rawText = '${_rawText}\n\n--- قراءة خلايا بطاقة المتجر ---\n${cardValues.entries.map((e) => '${e.key}: ${e.value}').join('\n')}';
+          _rawText = '$_rawText\n\n--- قراءة خلايا بطاقة المتجر ---\n${cardValues.entries.map((e) => '${e.key}: ${e.value}').join('\n')}';
         }
       }
     } catch (e) {
