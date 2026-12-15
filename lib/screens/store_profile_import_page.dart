@@ -112,8 +112,10 @@ class _StoreProfileImportPageState extends State<StoreProfileImportPage> {
   );
 
   String _cleanCropText(String value) => value
-      .replaceAll(RegExp(r'[|\\[\\]{}]'), ' ')
-      .replaceAll(RegExp(r'\\s+'), ' ')
+      .replaceAll('|', ' ')
+      .replaceAll('[', ' ')
+      .replaceAll(']', ' ')
+      .replaceAll(RegExp(r'\s+'), ' ')
       .trim();
 
   // The Matjari store-card template places values in a fixed left column.
@@ -148,13 +150,13 @@ class _StoreProfileImportPageState extends State<StoreProfileImportPage> {
       final recognized = _cleanCropText(await _runOcr(path));
       if (recognized.isNotEmpty) {
         if (entry.key == 'tvaRate') {
-          final match = RegExp(r'([0-9]{1,2}(?:[.,][0-9]+)?)\\s*%?').firstMatch(_normalize(recognized));
+          final match = RegExp(r'([0-9]{1,2}(?:[.,][0-9]+)?)\s*%?').firstMatch(_normalize(recognized));
           if (match != null) values['tvaRate'] = '${match.group(1)!.replaceAll(',', '.')}%';
         } else if (entry.key == 'phone') {
-          final match = RegExp(r'0[5-7](?:[ .-]?\\d){8}').firstMatch(_normalize(recognized));
+          final match = RegExp(r'0[5-7](?:[ .-]?\d){8}').firstMatch(_normalize(recognized));
           if (match != null) values['phone'] = match.group(0)!.replaceAll(RegExp(r'[ .-]'), '');
         } else if (entry.key == 'email') {
-          final match = RegExp(r'[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}', caseSensitive: false).firstMatch(recognized);
+          final match = RegExp(r'[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}', caseSensitive: false).firstMatch(recognized);
           if (match != null) values['email'] = match.group(0)!;
         } else {
           values[entry.key] = recognized;
@@ -213,7 +215,7 @@ class _StoreProfileImportPageState extends State<StoreProfileImportPage> {
           _controllers[entry.key]!.text = entry.value;
         }
         if (cardValues.isNotEmpty) {
-          _rawText = '${_rawText}\\n\\n--- قراءة خلايا بطاقة المتجر ---\\n${cardValues.entries.map((e) => '${e.key}: ${e.value}').join('\\n')}';
+          _rawText = '${_rawText}\n\n--- قراءة خلايا بطاقة المتجر ---\n${cardValues.entries.map((e) => '${e.key}: ${e.value}').join('\n')}';
         }
       }
     } catch (e) {
