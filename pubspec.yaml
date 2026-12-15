@@ -30,6 +30,7 @@ dependencies:
   table_parser: ^1.0.0
   image_picker: ^1.1.2
   tesseract_ocr: ^0.6.0
+  image: ^4.5.4
   crypto: ^3.0.6
 
 dev_dependencies:
