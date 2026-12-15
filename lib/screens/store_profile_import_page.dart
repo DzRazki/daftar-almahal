@@ -1,5 +1,9 @@
 // ignore_for_file: use_build_context_synchronously, deprecated_member_use
+import 'dart:io';
 import 'dart:typed_data';
+
+import 'package:image/image.dart' as img;
+import 'package:path_provider/path_provider.dart';
 
 import 'package:table_parser/table_parser.dart';
 import 'package:file_picker/file_picker.dart';
@@ -98,26 +102,118 @@ class _StoreProfileImportPageState extends State<StoreProfileImportPage> {
     return result;
   }
 
+  Future<String> _runOcr(String path) => TesseractOcr.extractText(
+    path,
+    config: const OCRConfig(
+      language: 'ara+fra+eng',
+      engine: OCREngine.tesseract,
+      options: {'preserve_interword_spaces': '1'},
+    ),
+  );
+
+  String _cleanCropText(String value) => value
+      .replaceAll(RegExp(r'[|\\[\\]{}]'), ' ')
+      .replaceAll(RegExp(r'\\s+'), ' ')
+      .trim();
+
+  // The Matjari store-card template places values in a fixed left column.
+  // Read each value cell separately so decorative labels/backgrounds do not
+  // confuse Tesseract's line ordering. Generic images still use full-page OCR.
+  Future<Map<String, String>> _readMatjariCard(img.Image source) async {
+    final ratio = source.width / source.height;
+    if (ratio < 0.86 || ratio > 0.94 || source.width < 800 || source.height < 900) {
+      return {};
+    }
+
+    final directory = await getTemporaryDirectory();
+    final values = <String, String>{};
+    final rows = <String, List<double>>{
+      'name': [0.392, 0.463],
+      'address': [0.466, 0.537],
+      'phone': [0.543, 0.612],
+      'email': [0.619, 0.690],
+      'tvaRate': [0.697, 0.776],
+    };
+
+    for (final entry in rows.entries) {
+      final x = (source.width * 0.035).round();
+      final y = (source.height * entry.value[0]).round();
+      final width = (source.width * 0.58).round();
+      final height = (source.height * (entry.value[1] - entry.value[0])).round();
+      final crop = img.copyCrop(source, x: x, y: y, width: width, height: height);
+      final enlarged = img.copyResize(crop, width: crop.width * 3);
+      img.grayscale(enlarged);
+      final path = '${directory.path}/matjari_ocr_${entry.key}.png';
+      await File(path).writeAsBytes(img.encodePng(enlarged), flush: true);
+      final recognized = _cleanCropText(await _runOcr(path));
+      if (recognized.isNotEmpty) {
+        if (entry.key == 'tvaRate') {
+          final match = RegExp(r'([0-9]{1,2}(?:[.,][0-9]+)?)\\s*%?').firstMatch(_normalize(recognized));
+          if (match != null) values['tvaRate'] = '${match.group(1)!.replaceAll(',', '.')}%';
+        } else if (entry.key == 'phone') {
+          final match = RegExp(r'0[5-7](?:[ .-]?\\d){8}').firstMatch(_normalize(recognized));
+          if (match != null) values['phone'] = match.group(0)!.replaceAll(RegExp(r'[ .-]'), '');
+        } else if (entry.key == 'email') {
+          final match = RegExp(r'[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}', caseSensitive: false).firstMatch(recognized);
+          if (match != null) values['email'] = match.group(0)!;
+        } else {
+          values[entry.key] = recognized;
+        }
+      }
+    }
+
+    // The thank-you phrase is centered in the footer, outside the data table.
+    final footer = img.copyCrop(
+      source,
+      x: (source.width * 0.20).round(),
+      y: (source.height * 0.82).round(),
+      width: (source.width * 0.78).round(),
+      height: (source.height * 0.13).round(),
+    );
+    final footerLarge = img.copyResize(footer, width: footer.width * 2);
+    img.grayscale(footerLarge);
+    final footerPath = '${directory.path}/matjari_ocr_footer.png';
+    await File(footerPath).writeAsBytes(img.encodePng(footerLarge), flush: true);
+    final thanks = _cleanCropText(await _runOcr(footerPath));
+    if (thanks.isNotEmpty) values['thanks'] = thanks;
+    return values;
+  }
+
   Future<void> _readImage(ImageSource source) async {
-    final file = await _picker.pickImage(source: source, imageQuality: 95);
+    final file = await _picker.pickImage(source: source, imageQuality: 100);
     if (file == null || !mounted) return;
     setState(() { _busy = true; _error = null; _sourceName = file.name; });
     try {
-      final text = await TesseractOcr.extractText(
-        file.path,
-        config: const OCRConfig(
-          language: 'ara+fra+eng',
-          engine: OCREngine.tesseract,
-          options: {'preserve_interword_spaces': '1'},
-        ),
+      final bytes = await File(file.path).readAsBytes();
+      final decoded = img.decodeImage(bytes);
+      if (decoded == null) throw Exception('تعذر فتح الصورة لمعالجتها.');
+
+      // Upscale and convert to grayscale before the general OCR pass.
+      final normalizedImage = img.copyResize(
+        decoded,
+        width: decoded.width < 1600 ? 1600 : decoded.width,
       );
+      img.grayscale(normalizedImage);
+      final directory = await getTemporaryDirectory();
+      final preparedPath = '${directory.path}/matjari_ocr_full.png';
+      await File(preparedPath).writeAsBytes(img.encodePng(normalizedImage), flush: true);
+      final text = await _runOcr(preparedPath);
       _rawText = text;
+
       final parsed = _parseText(text);
+      final cardValues = await _readMatjariCard(decoded);
+      for (final entry in cardValues.entries) {
+        if (entry.value.trim().isNotEmpty) parsed[entry.key] = entry.value.trim();
+      }
+
       if (parsed.isEmpty) {
-        _error = 'لم أتعرف على حقول معنونة بوضوح. تأكد أن أسماء البيانات ظاهرة بجانب قيمها، ويمكنك تعديل ملف Excel واستخدامه.';
+        _error = 'لم أتعرف على بيانات واضحة. جرّب صورة مستقيمة وواضحة أو استورد ملف Excel.';
       } else {
         for (final entry in parsed.entries) {
           _controllers[entry.key]!.text = entry.value;
+        }
+        if (cardValues.isNotEmpty) {
+          _rawText = '${_rawText}\\n\\n--- قراءة خلايا بطاقة المتجر ---\\n${cardValues.entries.map((e) => '${e.key}: ${e.value}').join('\\n')}';
         }
       }
     } catch (e) {
