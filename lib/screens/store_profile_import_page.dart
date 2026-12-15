@@ -28,7 +28,7 @@ class _StoreProfileImportPageState extends State<StoreProfileImportPage> {
     'nif': ['الرقم الجبائي', 'رقم التعريف الجبائي', 'nif'],
     'rc': ['السجل التجاري', 'رقم السجل التجاري', 'registre du commerce', 'rc'],
     'nis': ['nis'],
-    'ai': ['ai', 'article d imposition', 'article d\\'imposition'],
+    'ai': ['ai', "article d'imposition"],
     'bank': ['اسم البنك', 'البنك', 'banque', 'bank'],
     'rib': ['رقم الحساب البنكي', 'الحساب البنكي', 'rib', 'iban'],
     'thanks': ['عبارة أسفل الفاتورة', 'شكرا', 'merci', 'thank you', 'thanks'],
