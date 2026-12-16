@@ -143,26 +143,7 @@ class OcrTextUtils {
       final name = line.replaceAll(numberPattern, ' ')
           .replaceAll(RegExp(r'[|:;•*]+'), ' ')
           .replaceAll(RegExp(r'\s+'), ' ').trim();
-      if (name.length < 2 || RegExp(r'^[-./\s]+ ||
-          quantity <= 0 || unitCost < 0) continue;
-
-      final expectedTotal = quantity * unitCost;
-      final totalMatches = lineTotal == null
-          ? null
-          : (expectedTotal - lineTotal).abs() <=
-              (lineTotal.abs() * 0.01).clamp(0.05, 1.0);
-      parsed.add({
-        'product_name': name,
-        'quantity': quantity,
-        'unit_cost': unitCost,
-        'ocr_line_total': lineTotal,
-        'ocr_total_matches': totalMatches,
-      });
-      if (parsed.length >= 30) break;
-    }
-    return parsed;
-  }
-}).hasMatch(name) ||
+      if (name.length < 2 || RegExp(r'^[-./\s]+$').hasMatch(name) ||
           quantity <= 0 || unitCost < 0) continue;
 
       final expectedTotal = quantity * unitCost;
