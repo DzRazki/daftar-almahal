@@ -15,10 +15,10 @@ class PinGate extends StatefulWidget {
 }
 
 class _PinGateState extends State<PinGate> with WidgetsBindingObserver {
-  final _pin = TextEditingController();
   Future<String?>? _storedPin;
   bool _unlocked = false;
   bool _initialSplashComplete = false;
+  String _pin = '';
   String? _error;
 
   @override
@@ -26,8 +26,8 @@ class _PinGateState extends State<PinGate> with WidgetsBindingObserver {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _storedPin = _readPin();
-    // Keep the existing branded splash visible before asking for the PIN.
-    Future<void>.delayed(const Duration(seconds: 2), () {
+    // Keep the branded splash visible before asking for the PIN.
+    Future<void>.delayed(const Duration(milliseconds: 1900), () {
       if (mounted) setState(() => _initialSplashComplete = true);
     });
   }
@@ -41,13 +41,11 @@ class _PinGateState extends State<PinGate> with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    // Lock only when the app actually moves to the background. "inactive"
-    // can be triggered by temporary system UI such as permission dialogs.
     if (state == AppLifecycleState.paused && _unlocked && mounted) {
       setState(() {
         _unlocked = false;
         _error = null;
-        _pin.clear();
+        _pin = '';
       });
     }
   }
@@ -55,7 +53,6 @@ class _PinGateState extends State<PinGate> with WidgetsBindingObserver {
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
-    _pin.dispose();
     super.dispose();
   }
 
@@ -65,42 +62,130 @@ class _PinGateState extends State<PinGate> with WidgetsBindingObserver {
       future: _storedPin,
       builder: (context, snapshot) {
         if (snapshot.connectionState != ConnectionState.done) {
-          return const Scaffold(body: Center(child: CircularProgressIndicator()));
+          return const Scaffold(
+            body: Center(child: CircularProgressIndicator()),
+          );
         }
+
         final stored = snapshot.data;
-        if (stored == null || _unlocked || !_initialSplashComplete) {
-          return widget.child;
-        }
-        return Directionality(
-          textDirection: TextDirection.rtl,
-          child: Scaffold(
-            body: Center(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.all(28),
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 360),
-                  child: Column(mainAxisSize: MainAxisSize.min, children: [
-                    const Icon(Icons.lock_outline, size: 64, color: Color(0xFF176B57)),
+        final showGate =
+            stored != null && !_unlocked && _initialSplashComplete;
+
+        // Keep the root Navigator mounted beneath the gate. Replacing it
+        // removes its Overlay and can break routes and text input internals.
+        return Stack(
+          fit: StackFit.expand,
+          children: [
+            IgnorePointer(
+              ignoring: showGate,
+              child: ExcludeSemantics(
+                excluding: showGate,
+                child: widget.child,
+              ),
+            ),
+            if (showGate)
+              Positioned.fill(
+                child: _buildPinScreen(stored),
+              ),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _buildPinScreen(String stored) {
+    const digits = <String>[
+      '1', '2', '3',
+      '4', '5', '6',
+      '7', '8', '9',
+      'حذف', '0', 'مسح',
+    ];
+
+    return Directionality(
+      textDirection: TextDirection.rtl,
+      child: Scaffold(
+        backgroundColor: const Color(0xFFF5F7F6),
+        body: SafeArea(
+          child: Center(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(24),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 360),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(
+                      Icons.lock_outline,
+                      size: 64,
+                      color: Color(0xFF176B57),
+                    ),
                     const SizedBox(height: 18),
-                    const Text('دفتر المحل', style: TextStyle(fontSize: 25, fontWeight: FontWeight.bold)),
+                    const Text(
+                      'دفتر المحل',
+                      style: TextStyle(
+                        fontSize: 25,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
                     const SizedBox(height: 8),
                     const Text('أدخل رمز PIN لفتح التطبيق'),
                     const SizedBox(height: 20),
-                    TextField(
-                      controller: _pin,
-                      autofocus: true,
-                      obscureText: true,
-                      keyboardType: TextInputType.number,
-                      maxLength: 6,
-                      textAlign: TextAlign.center,
-                      decoration: InputDecoration(
-                        hintText: '••••',
-                        errorText: _error,
-                        border: const OutlineInputBorder(),
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.symmetric(vertical: 16),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(14),
                       ),
-                      onSubmitted: (_) => _unlock(stored),
+                      child: Text(
+                        List.filled(_pin.length, '●').join('  '),
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                          fontSize: 25,
+                          letterSpacing: 5,
+                          color: Color(0xFF176B57),
+                        ),
+                      ),
                     ),
-                    const SizedBox(height: 10),
+                    if (_error != null) ...[
+                      const SizedBox(height: 8),
+                      Text(
+                        _error!,
+                        style: const TextStyle(color: Colors.red),
+                      ),
+                    ],
+                    const SizedBox(height: 16),
+                    GridView.count(
+                      crossAxisCount: 3,
+                      shrinkWrap: true,
+                      physics: const NeverScrollableScrollPhysics(),
+                      mainAxisSpacing: 10,
+                      crossAxisSpacing: 10,
+                      childAspectRatio: 1.55,
+                      children: digits.map((digit) {
+                        return FilledButton.tonal(
+                          onPressed: () {
+                            setState(() {
+                              _error = null;
+                              if (digit == 'حذف') {
+                                if (_pin.isNotEmpty) {
+                                  _pin = _pin.substring(0, _pin.length - 1);
+                                }
+                              } else if (digit == 'مسح') {
+                                _pin = '';
+                              } else if (_pin.length < 6) {
+                                _pin += digit;
+                              }
+                            });
+                          },
+                          child: Text(
+                            digit == 'حذف' ? '⌫' : digit == 'مسح' ? 'مسح' : digit,
+                            style: const TextStyle(fontSize: 21),
+                          ),
+                        );
+                      }).toList(),
+                    ),
+                    const SizedBox(height: 14),
                     SizedBox(
                       width: double.infinity,
                       child: FilledButton(
@@ -108,26 +193,27 @@ class _PinGateState extends State<PinGate> with WidgetsBindingObserver {
                         child: const Text('فتح التطبيق'),
                       ),
                     ),
-                  ]),
+                  ],
                 ),
               ),
             ),
           ),
-        );
-      },
+        ),
+      ),
     );
   }
 
   void _unlock(String stored) {
-    if (_hash(_pin.text) == stored) {
+    if (_hash(_pin) == stored) {
       setState(() {
         _unlocked = true;
         _error = null;
+        _pin = '';
       });
     } else {
       setState(() {
         _error = 'رمز PIN غير صحيح';
-        _pin.clear();
+        _pin = '';
       });
     }
   }
