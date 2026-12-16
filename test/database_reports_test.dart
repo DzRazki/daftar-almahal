@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -784,6 +785,13 @@ void main() {
     await raw.delete('customers');
     await db.importData(jsonEncode(backup));
 
+    final databasePath = await getDatabasesPath();
+    final safetyCopy = File('$databasePath/pre_restore_backup.json');
+    expect(await safetyCopy.exists(), isTrue);
+    final safetyData = jsonDecode(await safetyCopy.readAsString()) as Map;
+    expect(safetyData['format'], 'daftar-almahal-backup');
+    expect(safetyData['customers'], isEmpty);
+
     final customers = await db.getCustomers();
     expect(customers, hasLength(1));
     expect(customers.single.name, 'عميل النسخة');
@@ -796,6 +804,15 @@ void main() {
     await expectLater(
       db.importData(jsonEncode(incompleteBackup)),
       throwsFormatException,
+    );
+    expect((await db.getCustomers()).single.name, 'عميل النسخة');
+    expect(await db.getEntries(customerId), hasLength(1));
+
+    final malformedRows = Map<String, dynamic>.from(backup)
+      ..['customers'] = [{'id': 999999}];
+    await expectLater(
+      db.importData(jsonEncode(malformedRows)),
+      throwsA(isA<Exception>()),
     );
     expect((await db.getCustomers()).single.name, 'عميل النسخة');
     expect(await db.getEntries(customerId), hasLength(1));
