@@ -46,6 +46,8 @@ class _PinGateState extends State<PinGate> with WidgetsBindingObserver {
         _unlocked = false;
         _error = null;
         _pin = '';
+        // Reload the PIN after settings changes it while the app was open.
+        _storedPin = _readPin();
       });
     }
   }
