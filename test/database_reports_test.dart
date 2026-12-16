@@ -808,7 +808,10 @@ void main() {
     expect(migratedRefunds, hasLength(1));
     expect((migratedRefunds.single['amount'] as num).toDouble(), 10);
 
-    expect(() => db.importData('{"format":"wrong"}'), throwsFormatException);
+    await expectLater(
+      db.importData('{"format":"wrong"}'),
+      throwsFormatException,
+    );
   });
   test('duplicate products are blocked, invoice number can be edited and zero stock can be archived', () async {
     final db = AppDatabase.instance;
