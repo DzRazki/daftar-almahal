@@ -25,7 +25,7 @@ class _PinGateState extends State<PinGate> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    _storedPin = _readPin();
+    _storedPin = _loadPin();
     // Keep the branded splash visible before asking for the PIN.
     Future<void>.delayed(const Duration(milliseconds: 1900), () {
       if (mounted) setState(() => _initialSplashComplete = true);
@@ -35,6 +35,15 @@ class _PinGateState extends State<PinGate> with WidgetsBindingObserver {
   Future<String?> _readPin() async {
     final prefs = await SharedPreferences.getInstance();
     return prefs.getString('app_pin_hash');
+  }
+
+  String? _cachedPin;
+
+  Future<String?> _loadPin() {
+    return _readPin().then((value) {
+      _cachedPin = value;
+      return value;
+    });
   }
 
 
@@ -47,7 +56,7 @@ class _PinGateState extends State<PinGate> with WidgetsBindingObserver {
         _error = null;
         _pin = '';
         // Reload the PIN after settings changes it while the app was open.
-        _storedPin = _readPin();
+        _storedPin = _loadPin();
       });
     }
   }
@@ -69,7 +78,11 @@ class _PinGateState extends State<PinGate> with WidgetsBindingObserver {
           );
         }
 
-        final stored = snapshot.data;
+        // Keep the last known PIN while a refreshed preference read is pending.
+        // This prevents a brief blank frame from exposing the app after resume.
+        final stored = snapshot.connectionState == ConnectionState.done
+            ? snapshot.data
+            : _cachedPin;
         final showGate =
             stored != null && !_unlocked && _initialSplashComplete;
 
