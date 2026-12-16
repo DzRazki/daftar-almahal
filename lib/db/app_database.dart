@@ -1447,6 +1447,30 @@ class AppDatabase {
     """, ['%$query%', '%$query%', '%$query%']);
   }
 
+  Future<double> getInventoryStockValue() async {
+    final db = await database;
+    final rows = await db.rawQuery('''
+      SELECT COALESCE(SUM(
+        CASE
+          WHEN COALESCE(b.batch_quantity, 0) > 0
+            THEN COALESCE(b.batch_value, 0)
+              + MAX(p.quantity - b.batch_quantity, 0) * p.buy_price
+          ELSE p.quantity * p.buy_price
+        END
+      ), 0) AS stock_value
+      FROM products p
+      LEFT JOIN (
+        SELECT product_id,
+          SUM(remaining_quantity) AS batch_quantity,
+          SUM(remaining_quantity * unit_cost) AS batch_value
+        FROM stock_batches
+        GROUP BY product_id
+      ) b ON b.product_id = p.id
+      WHERE COALESCE(p.is_archived, 0) = 0
+    ''');
+    return (rows.first['stock_value'] as num).toDouble();
+  }
+
   Future<List<Map<String, Object?>>> getLowStockProducts() async {
     final db = await database;
     return db.query('products',
