@@ -1,5 +1,7 @@
 import 'dart:convert';
+import 'dart:io';
 import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
 import 'package:sqflite/sqflite.dart';
 import '../models/customer.dart';
 import '../models/ledger_entry.dart';
@@ -1777,6 +1779,15 @@ class AppDatabase {
       throw const FormatException('ملف النسخة الاحتياطية غير صالح.');
     }
     _validateBackup(decoded);
+
+    // Keep a recoverable snapshot of the current database before replacement.
+    // The SQLite transaction below remains atomic; this file is an additional
+    // safety net if a later app-level recovery is needed.
+    final currentSnapshot = jsonEncode(await exportData());
+    final supportDirectory = await getApplicationSupportDirectory();
+    final safetyCopy = File(p.join(supportDirectory.path, 'pre_restore_backup.json'));
+    await safetyCopy.writeAsString(currentSnapshot, flush: true);
+
     final db = await database;
     await db.transaction((txn) async {
       await txn.delete('entries');
