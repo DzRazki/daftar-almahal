@@ -103,102 +103,114 @@ class _PinGateState extends State<PinGate> with WidgetsBindingObserver {
 
     return Directionality(
       textDirection: TextDirection.rtl,
-      child: Scaffold(
-        backgroundColor: const Color(0xFFF5F7F6),
-        body: SafeArea(
-          child: Center(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.all(24),
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 360),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Icon(
-                      Icons.lock_outline,
-                      size: 64,
-                      color: Color(0xFF176B57),
-                    ),
-                    const SizedBox(height: 18),
-                    const Text(
-                      'دفتر المحل',
-                      style: TextStyle(
-                        fontSize: 25,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    const Text('أدخل رمز PIN لفتح التطبيق'),
-                    const SizedBox(height: 20),
-                    Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.symmetric(vertical: 16),
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                      child: Text(
-                        List.filled(_pin.length, '●').join('  '),
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(
-                          fontSize: 25,
-                          letterSpacing: 5,
-                          color: Color(0xFF176B57),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final compact = MediaQuery.sizeOf(context).height < 700;
+          final horizontalPadding = compact ? 16.0 : 24.0;
+          return Scaffold(
+            backgroundColor: const Color(0xFFF5F7F6),
+            body: SafeArea(
+              child: Center(
+                child: SingleChildScrollView(
+                  padding: EdgeInsets.all(horizontalPadding),
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 360),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          Icons.lock_outline,
+                          size: compact ? 48 : 64,
+                          color: const Color(0xFF176B57),
                         ),
-                      ),
-                    ),
-                    if (_error != null) ...[
-                      const SizedBox(height: 8),
-                      Text(
-                        _error!,
-                        style: const TextStyle(color: Colors.red),
-                      ),
-                    ],
-                    const SizedBox(height: 16),
-                    GridView.count(
-                      crossAxisCount: 3,
-                      shrinkWrap: true,
-                      physics: const NeverScrollableScrollPhysics(),
-                      mainAxisSpacing: 10,
-                      crossAxisSpacing: 10,
-                      childAspectRatio: 1.55,
-                      children: digits.map((digit) {
-                        return FilledButton.tonal(
-                          onPressed: () {
-                            setState(() {
-                              _error = null;
-                              if (digit == 'حذف') {
-                                if (_pin.isNotEmpty) {
-                                  _pin = _pin.substring(0, _pin.length - 1);
-                                }
-                              } else if (digit == 'مسح') {
-                                _pin = '';
-                              } else if (_pin.length < 6) {
-                                _pin += digit;
-                              }
-                            });
-                          },
-                          child: Text(
-                            digit == 'حذف' ? '⌫' : digit == 'مسح' ? 'مسح' : digit,
-                            style: const TextStyle(fontSize: 21),
+                        SizedBox(height: compact ? 8 : 18),
+                        Text(
+                          'دفتر المحل',
+                          style: TextStyle(
+                            fontSize: compact ? 22 : 25,
+                            fontWeight: FontWeight.bold,
                           ),
-                        );
-                      }).toList(),
+                        ),
+                        const SizedBox(height: 6),
+                        const Text('أدخل رمز PIN لفتح التطبيق'),
+                        SizedBox(height: compact ? 10 : 20),
+                        Container(
+                          width: double.infinity,
+                          padding: EdgeInsets.symmetric(
+                            vertical: compact ? 10 : 16,
+                          ),
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                          child: Text(
+                            List.filled(_pin.length, '●').join('  '),
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              fontSize: compact ? 22 : 25,
+                              letterSpacing: 5,
+                              color: const Color(0xFF176B57),
+                            ),
+                          ),
+                        ),
+                        if (_error != null) ...[
+                          const SizedBox(height: 8),
+                          Text(
+                            _error!,
+                            style: const TextStyle(color: Colors.red),
+                          ),
+                        ],
+                        SizedBox(height: compact ? 10 : 16),
+                        GridView.count(
+                          crossAxisCount: 3,
+                          shrinkWrap: true,
+                          physics: const NeverScrollableScrollPhysics(),
+                          mainAxisSpacing: compact ? 7 : 10,
+                          crossAxisSpacing: compact ? 7 : 10,
+                          childAspectRatio: compact ? 2.0 : 1.55,
+                          children: digits.map((digit) {
+                            return FilledButton.tonal(
+                              onPressed: () {
+                                setState(() {
+                                  _error = null;
+                                  if (digit == 'حذف') {
+                                    if (_pin.isNotEmpty) {
+                                      _pin = _pin.substring(0, _pin.length - 1);
+                                    }
+                                  } else if (digit == 'مسح') {
+                                    _pin = '';
+                                  } else if (_pin.length < 6) {
+                                    _pin += digit;
+                                  }
+                                });
+                              },
+                              child: Text(
+                                digit == 'حذف'
+                                    ? '⌫'
+                                    : digit == 'مسح'
+                                        ? 'مسح'
+                                        : digit,
+                                style: TextStyle(fontSize: compact ? 18 : 21),
+                              ),
+                            );
+                          }).toList(),
+                        ),
+                        SizedBox(height: compact ? 10 : 14),
+                        SizedBox(
+                          width: double.infinity,
+                          child: FilledButton(
+                            onPressed: () => _unlock(stored),
+                            child: const Text('فتح التطبيق'),
+                          ),
+                        ),
+                      ],
                     ),
-                    const SizedBox(height: 14),
-                    SizedBox(
-                      width: double.infinity,
-                      child: FilledButton(
-                        onPressed: () => _unlock(stored),
-                        child: const Text('فتح التطبيق'),
-                      ),
-                    ),
-                  ],
+                  ),
                 ),
               ),
             ),
-          ),
-        ),
+          );
+        },
       ),
     );
   }
