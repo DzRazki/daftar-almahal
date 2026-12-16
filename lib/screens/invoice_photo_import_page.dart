@@ -26,6 +26,8 @@ class _InvoiceDraftLine {
     'product_name': name.text.trim(),
     'quantity': double.tryParse(quantity.text.trim().replaceAll(',', '.')) ?? 0,
     'unit_cost': double.tryParse(unitCost.text.trim().replaceAll(',', '.')) ?? 0,
+    'ocr_line_total': double.tryParse(ocrLineTotal.text.trim().replaceAll(',', '.')),
+    'ocr_total_matches': ocrTotalMatches,
   };
 }
 
@@ -48,17 +50,6 @@ class _InvoicePhotoImportPageState extends State<InvoicePhotoImportPage> {
   String? _error;
 
   String _normalizeDigits(String value) => OcrTextUtils.normalizeDigits(value);
-
-  double? _parseNumber(String value) => OcrTextUtils.parseLocalizedNumber(value);
-
-  bool _isSummaryLine(String line) {
-    final value = line.toLowerCase();
-    return value.contains('total') || value.contains('sous-total') ||
-        value.contains('tva') || value.contains('taxe') ||
-        value.contains('المجموع') || value.contains('الإجمالي') ||
-        value.contains('المبلغ') || value.contains('الضريبة') ||
-        value.contains('net à payer') || value.contains('reste');
-  }
 
   String _extractLabeled(String text, List<String> labels) {
     for (final label in labels) {
@@ -257,6 +248,24 @@ class _InvoicePhotoImportPageState extends State<InvoicePhotoImportPage> {
                     const SizedBox(width: 8),
                     Expanded(child: TextField(controller: line.unitCost, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'سعر الوحدة', border: OutlineInputBorder()))),
                   ]),
+                  if (line.ocrLineTotal.text.isNotEmpty) ...[
+                    const SizedBox(height: 6),
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: Text(
+                        'إجمالي السطر المقروء: ${line.ocrLineTotal.text} دج',
+                        style: TextStyle(
+                          color: line.ocrTotalMatches == false ? Colors.red : Colors.green,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                    if (line.ocrTotalMatches == false)
+                      const Align(
+                        alignment: Alignment.centerRight,
+                        child: Text('تحقق من الكمية والسعر والإجمالي قبل الحفظ', style: TextStyle(color: Colors.red)),
+                      ),
+                  ],
                 ]),
               ),
             );
