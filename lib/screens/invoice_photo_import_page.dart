@@ -84,6 +84,25 @@ class _InvoicePhotoImportPageState extends State<InvoicePhotoImportPage> {
     }
   }
 
+  void _refreshOcrTotalMatch(_InvoiceDraftLine line) {
+    if (line.ocrLineTotal.text.isEmpty) return;
+    final quantity = OcrTextUtils.parseLocalizedNumber(line.quantity.text);
+    final unitCost = OcrTextUtils.parseLocalizedNumber(line.unitCost.text);
+    final lineTotal = OcrTextUtils.parseLocalizedNumber(line.ocrLineTotal.text);
+    if (quantity == null || unitCost == null || lineTotal == null || quantity <= 0) {
+      line.ocrTotalMatches = null;
+    } else {
+      final expected = quantity * unitCost;
+      line.ocrTotalMatches = (expected - lineTotal).abs() <=
+          (lineTotal.abs() * 0.01).clamp(0.05, 1.0);
+    }
+    if (_lines.any((item) => item.ocrTotalMatches == false)) {
+      _error = 'بعض إجماليات الأسطر لا تطابق الكمية × سعر الوحدة. راجع القيم قبل المتابعة.';
+    } else if (_error?.startsWith('بعض إجماليات الأسطر') == true) {
+      _error = null;
+    }
+  }
+
   void _parseRecognizedText(String text) {
     _invoiceNumber.clear();
     _parseSupplierDetails(text);
@@ -244,9 +263,9 @@ class _InvoicePhotoImportPageState extends State<InvoicePhotoImportPage> {
                   TextField(controller: line.name, decoration: const InputDecoration(labelText: 'اسم الصنف', border: OutlineInputBorder())),
                   const SizedBox(height: 8),
                   Row(children: [
-                    Expanded(child: TextField(controller: line.quantity, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'الكمية', border: OutlineInputBorder()))),
+                    Expanded(child: TextField(controller: line.quantity, keyboardType: const TextInputType.numberWithOptions(decimal: true), onChanged: (_) => setState(() => _refreshOcrTotalMatch(line)), decoration: const InputDecoration(labelText: 'الكمية', border: OutlineInputBorder()))),
                     const SizedBox(width: 8),
-                    Expanded(child: TextField(controller: line.unitCost, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'سعر الوحدة', border: OutlineInputBorder()))),
+                    Expanded(child: TextField(controller: line.unitCost, keyboardType: const TextInputType.numberWithOptions(decimal: true), onChanged: (_) => setState(() => _refreshOcrTotalMatch(line)), decoration: const InputDecoration(labelText: 'سعر الوحدة', border: OutlineInputBorder()))),
                   ]),
                   if (line.ocrLineTotal.text.isNotEmpty) ...[
                     const SizedBox(height: 6),
