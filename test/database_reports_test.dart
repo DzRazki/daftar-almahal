@@ -880,4 +880,31 @@ void main() {
     expect((await raw.query('products', where: 'id=?', whereArgs: [otherVariantId])).single['is_archived'], 1);
   });
 
+  test('sale amount uses two-decimal rounding consistently', () async {
+    final db = AppDatabase.instance;
+    final raw = await db.database;
+    final productId = await db.saveProduct({
+      'name': 'اختبار التقريب ${DateTime.now().microsecondsSinceEpoch}',
+      'category': 'اختبار',
+      'barcode': '',
+      'buy_price': 0.1,
+      'sell_price': 0.3,
+      'quantity': 1.0,
+      'min_quantity': 0.0,
+    });
+
+    final saleId = await db.createSaleCart(
+      items: [{
+        'product_id': productId,
+        'quantity': 1.0,
+        'unit_price': 0.3,
+      }],
+      paid: 0.1 + 0.2,
+    );
+
+    final sale = (await raw.query('sales', where: 'id=?', whereArgs: [saleId])).single;
+    expect((sale['total'] as num).toDouble(), 0.3);
+    expect((sale['paid'] as num).toDouble(), 0.3);
+  });
+
 }
