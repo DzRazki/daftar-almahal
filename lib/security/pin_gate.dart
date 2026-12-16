@@ -72,17 +72,21 @@ class _PinGateState extends State<PinGate> with WidgetsBindingObserver {
     return FutureBuilder<String?>(
       future: _storedPin,
       builder: (context, snapshot) {
-        if (snapshot.connectionState != ConnectionState.done) {
+        // A lifecycle refresh must never replace the root Navigator with a
+        // loading screen: doing so disposes every pushed route (including an
+        // invoice) before the PIN overlay is shown. Reuse the last known PIN
+        // while SharedPreferences is being refreshed.
+        final stored = snapshot.connectionState == ConnectionState.done
+            ? snapshot.data
+            : _cachedPin;
+
+        if (stored == null &&
+            snapshot.connectionState != ConnectionState.done) {
           return const Scaffold(
             body: Center(child: CircularProgressIndicator()),
           );
         }
 
-        // Keep the last known PIN while a refreshed preference read is pending.
-        // This prevents a brief blank frame from exposing the app after resume.
-        final stored = snapshot.connectionState == ConnectionState.done
-            ? snapshot.data
-            : _cachedPin;
         final showGate =
             stored != null && !_unlocked && _initialSplashComplete;
 
