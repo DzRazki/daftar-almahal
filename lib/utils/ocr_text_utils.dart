@@ -56,7 +56,6 @@ class OcrTextUtils {
   /// Rows are never persisted here; callers must show them for review.
   static List<Map<String, Object?>> parseInvoiceRows(String rawText) {
     final lines = rawText.split(RegExp(r'\r?\n'));
-    final numberPattern = RegExp(r'\d+(?:[ .\u00A0\u202F]\d{3})*(?:[.,]\d{1,2})?');
     var hasHeader = false;
     for (final raw in lines) {
       final header = normalizeArabic(raw).toLowerCase();
@@ -72,6 +71,10 @@ class OcrTextUtils {
       }
     }
 
+    // OCR frequently inserts spaces between the quantity and the unit price.
+    // Tokenize decimal/integer values separately, then read the numeric columns
+    // from the right: line total, unit price, quantity.
+    final numberToken = RegExp(r'\d+(?:[.,]\d{1,2})?');
     final parsed = <Map<String, Object?>>[];
     for (final rawLine in lines) {
       final line = rawLine.trim();
@@ -84,30 +87,45 @@ class OcrTextUtils {
         continue;
       }
 
-      final matches = numberPattern.allMatches(normalizeDigits(line)).toList();
+      final normalizedLine = normalizeDigits(line);
+      final matches = numberToken.allMatches(normalizedLine).toList();
       if (matches.length < 2) continue;
-      final values = matches
-          .map((match) => parseLocalizedNumber(match.group(0) ?? ''))
-          .toList();
-      if (values.any((value) => value == null)) continue;
-      final numericValues = values.cast<double>();
-      final quantity = numericValues.first;
-      final unitCost = numericValues[1];
-      final lineTotal = numericValues.length >= 3 ? numericValues.last : null;
+      final tokens = matches.map((m) => m.group(0)!).toList();
+      final values = tokens.map(parseLocalizedNumber).toList();
+      if (values.any((v) => v == null)) continue;
 
-      final name = line.replaceAll(numberPattern, ' ')
+      // The last amount is the line total; the previous amount is unit price.
+      // If OCR split a thousands-grouped unit price ("1 250,00"), merge that
+      // group only when another numeric token remains for the quantity.
+      var totalIndex = tokens.length - 1;
+      var unitIndex = totalIndex - 1;
+      if (unitIndex < 1) continue;
+      var quantityIndex = unitIndex - 1;
+      var unitCost = values[unitIndex]!;
+      final possibleThousands = tokens[quantityIndex];
+      final unitToken = tokens[unitIndex];
+      final unitIntegerPart = unitToken.split(RegExp(r'[.,]')).first;
+      if (quantityIndex >= 1 &&
+          RegExp(r'^\d{1,3}$').hasMatch(possibleThousands) &&
+          RegExp(r'^\d{3}[.,]\d{1,2}$').hasMatch(unitToken)) {
+        unitCost = parseLocalizedNumber(possibleThousands + unitToken)!;
+        quantityIndex -= 1;
+      }
+      if (quantityIndex < 0) continue;
+      final quantity = values[quantityIndex]!;
+      final lineTotal = values[totalIndex]!;
+      if (quantity <= 0 || unitCost < 0) continue;
+
+      // The product description is everything before the first numeric column.
+      final nameEnd = matches[quantityIndex].start;
+      final name = normalizedLine.substring(0, nameEnd)
           .replaceAll(RegExp(r'[|:;•*]+'), ' ')
           .replaceAll(RegExp(r'\s+'), ' ').trim();
-      if (name.length < 2 || RegExp(r'^[-./\s]+$').hasMatch(name) ||
-          quantity <= 0 || unitCost < 0) {
-        continue;
-      }
+      if (name.length < 2 || RegExp(r'^[-./\s]+$').hasMatch(name)) continue;
 
       final expectedTotal = quantity * unitCost;
-      final totalMatches = lineTotal == null
-          ? null
-          : (expectedTotal - lineTotal).abs() <=
-              (lineTotal.abs() * 0.01).clamp(0.05, 1.0);
+      final totalMatches = (expectedTotal - lineTotal).abs() <=
+          (lineTotal.abs() * 0.01).clamp(0.05, 1.0);
       parsed.add({
         'product_name': name,
         'quantity': quantity,
