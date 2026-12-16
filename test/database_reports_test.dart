@@ -180,11 +180,8 @@ void main() {
   test('supplier accounts track purchases, payments and backup restore', () async {
     final db = AppDatabase.instance;
     final raw = await db.database;
-    await raw.delete('supplier_entries');
-    await raw.delete('suppliers');
-
     final id = await db.saveSupplier(
-      name: 'مورد الاختبار', phone: '0550000000', note: '',
+      name: 'مورد الاختبار المختلط', phone: '0550000000', note: '',
       address: 'شارع أول نوفمبر، الجزائر', email: 'supplier@example.com',
       nif: '123456789012345', rc: '16/00-1234567B20', nis: '1600123456789',
     );
@@ -199,7 +196,7 @@ void main() {
          'quantity': 1.0, 'unit_cost': 2000.0, 'sell_price': 2500.0},
       ],
     );
-    final suppliers = await db.getSuppliers(query: 'الاختبار');
+    final suppliers = await db.getSuppliers(query: 'مورد الاختبار المختلط');
     expect(suppliers, hasLength(1));
     // Legacy ledger balance (2500 - 1000) plus the unpaid purchase invoice.
     expect((suppliers.single['balance'] as num).toDouble(), 3500);
@@ -209,10 +206,9 @@ void main() {
 
     final backup = await db.exportData();
     expect(backup['version'], 13);
-    await raw.delete('supplier_entries');
-    await raw.delete('suppliers');
+    // importData must replace related supplier invoices and ledger rows safely.
     await db.importData(jsonEncode(backup));
-    final restored = await db.getSuppliers();
+    final restored = await db.getSuppliers(query: 'مورد الاختبار المختلط');
     expect(restored, hasLength(1));
     expect((restored.single['balance'] as num).toDouble(), 3500);
   });
@@ -279,7 +275,6 @@ void main() {
     expect((updated['quantity'] as num).toDouble(), 7);
     expect((updated['buy_price'] as num).toDouble(), closeTo((2 * 10 + 5 * 30) / 7, 0.0001));
     expect(await raw.query('stock_movements', where: "note LIKE 'فاتورة شراء رقم %'"), hasLength(2));
-
 
     await db.payPurchaseInvoice(invoiceId: invoiceId, amount: 50, note: 'دفعة أولى');
     var paidInvoice = (await db.getPurchaseInvoices(supplierId: supplierId)).single;
