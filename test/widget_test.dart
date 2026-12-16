@@ -47,6 +47,8 @@ void main() {
     SharedPreferences.setMockInitialValues({'app_pin_hash': hash});
 
     await tester.pumpWidget(const DaftarAlmahalApp());
+    // Show the splash first, then the global PIN screen.
+    await tester.pump(const Duration(seconds: 2));
     await tester.pump();
     expect(find.text('أدخل رمز PIN لفتح التطبيق'), findsOneWidget);
 
@@ -55,9 +57,6 @@ void main() {
     await tester.pump();
     expect(find.text('أدخل رمز PIN لفتح التطبيق'), findsNothing);
 
-    // Let the branded splash finish, then place a page above the dashboard.
-    await tester.pump(const Duration(seconds: 2));
-    await tester.pump();
     final navigator = tester.state<NavigatorState>(find.byType(Navigator).first);
     navigator.push(MaterialPageRoute<void>(
       builder: (_) => const Scaffold(body: Center(child: Text('فاتورة تجريبية'))),
