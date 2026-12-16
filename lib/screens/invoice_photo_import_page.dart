@@ -19,7 +19,9 @@ class _InvoiceDraftLine {
   final name = TextEditingController();
   final quantity = TextEditingController(text: '1');
   final unitCost = TextEditingController();
-  void dispose() { name.dispose(); quantity.dispose(); unitCost.dispose(); }
+  final ocrLineTotal = TextEditingController();
+  bool? ocrTotalMatches;
+  void dispose() { name.dispose(); quantity.dispose(); unitCost.dispose(); ocrLineTotal.dispose(); }
   Map<String, Object?> toMap() => {
     'product_name': name.text.trim(),
     'quantity': double.tryParse(quantity.text.trim().replaceAll(',', '.')) ?? 0,
@@ -103,28 +105,20 @@ class _InvoicePhotoImportPageState extends State<InvoicePhotoImportPage> {
 
     for (final line in _lines) { line.dispose(); }
     _lines.clear();
-    final numberPattern = RegExp(r'\d+(?:[ .\u00A0]\d{3})*(?:[.,]\d{1,2})?');
-    for (final rawLine in normalized.split(RegExp(r'\r?\n'))) {
-      final trimmed = rawLine.trim();
-      if (trimmed.length < 4 || _isSummaryLine(trimmed)) continue;
-      final matches = numberPattern.allMatches(trimmed).toList();
-      if (matches.length < 2) continue;
-      final values = matches.map((m) => _parseNumber(m.group(0) ?? '')).whereType<double>().toList();
-      if (values.length < 2) continue;
-      final name = trimmed.replaceAll(numberPattern, ' ').replaceAll(RegExp(r'[|:;•*]+'), ' ')
-          .replaceAll(RegExp(r'\s+'), ' ').trim();
-      if (name.length < 2 || RegExp(r'^[-./\s]+$').hasMatch(name)) continue;
-      // Typical layout: item, quantity, unit price, line total.
-      // Values are suggestions only and remain editable by the user.
-      final quantity = values.first;
-      final unitCost = values[1];
-      if (quantity <= 0 || unitCost < 0) continue;
+    final parsedRows = OcrTextUtils.parseInvoiceRows(normalized);
+    for (final row in parsedRows) {
       final draft = _InvoiceDraftLine();
-      draft.name.text = name;
-      draft.quantity.text = quantity.toString();
-      draft.unitCost.text = unitCost.toString();
+      draft.name.text = (row['product_name'] ?? '').toString();
+      draft.quantity.text = (row['quantity'] ?? 1).toString();
+      draft.unitCost.text = (row['unit_cost'] ?? '').toString();
+      if (row['ocr_line_total'] != null) {
+        draft.ocrLineTotal.text = row['ocr_line_total'].toString();
+      }
+      draft.ocrTotalMatches = row['ocr_total_matches'] as bool?;
       _lines.add(draft);
-      if (_lines.length >= 30) break;
+    }
+    if (parsedRows.any((row) => row['ocr_total_matches'] == false)) {
+      _error = 'بعض إجماليات الأسطر لا تطابق الكمية × سعر الوحدة. راجع القيم قبل المتابعة.';
     }
   }
 
