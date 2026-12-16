@@ -78,6 +78,7 @@ void main() {
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     await tester.pump();
+    await tester.pumpAndSettle();
 
     // The route must remain mounted underneath the gate; it is intentionally
     // still in the widget tree, but excluded from semantics and interaction.
