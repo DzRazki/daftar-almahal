@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:table_parser/table_parser.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import '../utils/ocr_text_utils.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:tesseract_ocr/ocr_engine_config.dart';
 import 'package:tesseract_ocr/tesseract_ocr.dart';
@@ -34,15 +35,7 @@ class _SupplierProfilesImportPageState extends State<SupplierProfilesImportPage>
   String? _sourceName;
   String _rawText = '';
 
-  String _normalize(String value) {
-    const arabic = '٠١٢٣٤٥٦٧٨٩';
-    const persian = '۰۱۲۳۴۵۶۷۸۹';
-    var result = value;
-    for (var i = 0; i < 10; i++) {
-      result = result.replaceAll(arabic[i], '$i').replaceAll(persian[i], '$i');
-    }
-    return result.replaceAll('أ', 'ا').replaceAll('إ', 'ا').replaceAll('آ', 'ا');
-  }
+  String _normalize(String value) => OcrTextUtils.normalizeArabic(value);
 
   String _cleanKey(String value) => _normalize(value).toLowerCase().trim()
       .replaceAll(RegExp(r'[:：#*]+'), '')
