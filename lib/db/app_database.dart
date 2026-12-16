@@ -1743,6 +1743,26 @@ class AppDatabase {
       throw const FormatException('ملف النسخة الاحتياطية غير صالح أو إصدارها غير مدعوم.');
     }
 
+    // Reject unknown top-level keys before writing the safety copy or touching SQLite.
+    // Keep all known table names here so older backup versions remain compatible.
+    const allowedTopLevelKeys = <String>{
+      'format', 'version', 'created_at',
+      'customers', 'entries', 'products', 'stock_movements', 'expenses',
+      'sales', 'sale_items', 'suppliers', 'supplier_entries',
+      'purchase_invoices', 'purchase_items', 'stock_batches', 'purchase_payments',
+      'supplier_returns', 'supplier_return_items', 'inventory_adjustments',
+      'expiry_settings', 'supplier_return_settlements',
+      'sale_item_batch_allocations', 'supplier_return_cash_refunds', 'store_profile',
+    };
+    final unknownTopLevelKeys = decoded.keys
+        .where((key) => key is! String || !allowedTopLevelKeys.contains(key))
+        .toList();
+    if (unknownTopLevelKeys.isNotEmpty) {
+      throw FormatException(
+        'النسخة الاحتياطية تحتوي على بيانات غير معروفة: ${unknownTopLevelKeys.join(', ')}',
+      );
+    }
+
     final requiredTables = <String>[
       'customers', 'entries',
       if (version >= 2) 'products',

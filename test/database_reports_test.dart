@@ -886,6 +886,17 @@ void main() {
       throwsFormatException,
     );
 
+    // Unknown top-level fields must be rejected before restore starts.
+    final unknownTopLevelBackup = Map<String, dynamic>.from(backup)
+      ..['unexpected_payload'] = {'note': 'not-supported'};
+    await expectLater(
+      db.importData(jsonEncode(unknownTopLevelBackup)),
+      throwsFormatException,
+    );
+    expect((await db.getCustomers()).single.name, 'عميل النسخة');
+    expect((await db.getCustomers()).single.balance, 450);
+    expect(await db.getEntries(customerId), hasLength(1));
+
     final missingRequiredColumnBackup = Map<String, dynamic>.from(backup)
       ..['customers'] = [
         Map<String, dynamic>.from((backup['customers'] as List).single)
