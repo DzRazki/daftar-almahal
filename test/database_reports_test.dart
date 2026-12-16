@@ -179,7 +179,6 @@ void main() {
 
   test('supplier accounts track purchases, payments and backup restore', () async {
     final db = AppDatabase.instance;
-    final raw = await db.database;
     final id = await db.saveSupplier(
       name: 'مورد الاختبار المختلط', phone: '0550000000', note: '',
       address: 'شارع أول نوفمبر، الجزائر', email: 'supplier@example.com',
