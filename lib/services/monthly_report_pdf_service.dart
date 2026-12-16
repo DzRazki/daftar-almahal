@@ -83,15 +83,12 @@ class MonthlyReportPdfService {
       'SELECT COUNT(*) count FROM customers WHERE created_at>=? AND created_at<?',
       [start, end],
     );
-    final supplierRows = await db.rawQuery('''
-      SELECT COALESCE(SUM(
-        pi.total - pi.paid - COALESCE((
-          SELECT SUM(srs.amount) FROM supplier_return_settlements srs
-          WHERE srs.invoice_id=pi.id
-        ),0)
-      ),0) balance
-      FROM purchase_invoices pi
-    ''');
+    // Use the same balance calculation as the supplier list so legacy
+    // supplier ledger entries and modern purchase invoices are both included.
+    final supplierRows = await AppDatabase.instance.getSuppliers();
+    final supplierDebt = supplierRows.fold<double>(
+      0, (sum, row) => sum + _number(row['balance']),
+    );
     final topCustomerRows = await db.rawQuery('''
       SELECT COALESCE(c.name,'زبون نقدي') name, COUNT(s.id) count,
         COALESCE(SUM(s.total),0) total
@@ -134,7 +131,7 @@ class MonthlyReportPdfService {
       'expired': expired,
       'newCustomers': _integer(newCustomerRows.first['count']),
       'customerDebt': _number(customerRows.first['balance']),
-      'supplierDebt': _number(supplierRows.first['balance']),
+      'supplierDebt': supplierDebt,
       'topCustomers': topCustomerRows.map((r) => {
         'name': r['name']?.toString() ?? 'زبون',
         'count': _integer(r['count']),
