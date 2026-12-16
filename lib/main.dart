@@ -29,11 +29,14 @@ class DaftarAlmahalApp extends StatelessWidget {
     return MaterialApp(
       title: AppBrand.nameArabic,
       debugShowCheckedModeBanner: false,
-      // Keep every route clear of Android status/navigation system controls.
-      builder: (context, child) => SafeArea(
-        top: true,
-        bottom: true,
-        child: child ?? const SizedBox.shrink(),
+      // The PIN gate wraps the root Navigator, so it also covers every
+      // pushed route (invoices, customers, suppliers, settings, and others).
+      builder: (context, child) => PinGate(
+        child: SafeArea(
+          top: true,
+          bottom: true,
+          child: child ?? const SizedBox.shrink(),
+        ),
       ),
       locale: const Locale('ar'),
       supportedLocales: const [Locale('ar'), Locale('fr')],
@@ -63,10 +66,12 @@ class DaftarAlmahalApp extends StatelessWidget {
           ),
         ),
       ),
-      home: const SplashScreen(child: PinGate(child: Directionality(
-        textDirection: TextDirection.rtl,
-        child: HomeScreen(),
-      ))),
+      home: const SplashScreen(
+        child: Directionality(
+          textDirection: TextDirection.rtl,
+          child: HomeScreen(),
+        ),
+      ),
     );
   }
 }
