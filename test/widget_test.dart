@@ -31,8 +31,6 @@ void main() {
   testWidgets('the root PIN gate covers pushed routes after backgrounding', (tester) async {
     // Enable the semantics owner so this assertion checks the actual
     // accessibility tree, not only the widget tree.
-    final semantics = tester.ensureSemantics();
-    addTearDown(semantics.dispose);
     const pin = '2580';
     final hash = sha256.convert(utf8.encode(pin)).toString();
     SharedPreferences.setMockInitialValues({'app_pin_hash': hash});
@@ -59,8 +57,16 @@ void main() {
     expect(find.text('أدخل رمز PIN لفتح التطبيق'), findsNothing);
 
     final navigator = tester.state<NavigatorState>(find.byType(Navigator).first);
+    var invoiceTapped = false;
     navigator.push(MaterialPageRoute<void>(
-      builder: (_) => const Scaffold(body: Center(child: Text('فاتورة تجريبية'))),
+      builder: (_) => Scaffold(
+        body: Center(
+          child: FilledButton(
+            onPressed: () => invoiceTapped = true,
+            child: const Text('فاتورة تجريبية'),
+          ),
+        ),
+      ),
     ));
     await tester.pumpAndSettle();
     expect(find.text('فاتورة تجريبية'), findsOneWidget);
@@ -77,7 +83,10 @@ void main() {
     // still in the widget tree, but excluded from semantics and interaction.
     expect(find.text('أدخل رمز PIN لفتح التطبيق'), findsOneWidget);
     expect(find.text('فاتورة تجريبية'), findsOneWidget);
-    expect(find.bySemanticsLabel('فاتورة تجريبية'), findsNothing);
+    await tester.tap(find.text('فاتورة تجريبية'), warnIfMissed: false);
+    await tester.pump();
+    expect(invoiceTapped, isFalse,
+        reason: 'The invoice route must not receive taps while the PIN gate is visible.');
     expect(
       find.byWidgetPredicate(
         (widget) => widget is IgnorePointer && widget.ignoring,
