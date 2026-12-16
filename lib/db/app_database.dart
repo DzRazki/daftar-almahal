@@ -1,7 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
 import 'package:path/path.dart' as p;
-import 'package:path_provider/path_provider.dart';
 import 'package:sqflite/sqflite.dart';
 import '../models/customer.dart';
 import '../models/ledger_entry.dart';
@@ -1784,8 +1783,8 @@ class AppDatabase {
     // The SQLite transaction below remains atomic; this file is an additional
     // safety net if a later app-level recovery is needed.
     final currentSnapshot = jsonEncode(await exportData());
-    final supportDirectory = await getApplicationSupportDirectory();
-    final safetyCopy = File(p.join(supportDirectory.path, 'pre_restore_backup.json'));
+    final databaseDirectory = await getDatabasesPath();
+    final safetyCopy = File(p.join(databaseDirectory, 'pre_restore_backup.json'));
     await safetyCopy.writeAsString(currentSnapshot, flush: true);
 
     final db = await database;
