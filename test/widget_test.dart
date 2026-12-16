@@ -69,7 +69,16 @@ void main() {
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     await tester.pump();
 
+    // The route must remain mounted underneath the gate; it is intentionally
+    // still in the widget tree, but excluded from semantics and interaction.
     expect(find.text('أدخل رمز PIN لفتح التطبيق'), findsOneWidget);
-    expect(find.text('فاتورة تجريبية'), findsNothing);
+    expect(find.text('فاتورة تجريبية'), findsOneWidget);
+    expect(find.bySemanticsLabel('فاتورة تجريبية'), findsNothing);
+    expect(
+      find.byWidgetPredicate(
+        (widget) => widget is IgnorePointer && widget.ignoring,
+      ),
+      findsOneWidget,
+    );
   });
 }
