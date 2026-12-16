@@ -2,7 +2,7 @@
 import 'dart:convert';
 import 'dart:io';
 import 'package:excel/excel.dart';
-import 'package:crypto/crypto.dart';
+import '../security/pin_security.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:path_provider/path_provider.dart';
@@ -163,7 +163,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
           const SnackBar(content: Text('تأكد من إدخال 4 إلى 6 أرقام متطابقة')));
       } else {
         final prefs = await SharedPreferences.getInstance();
-        await prefs.setString('app_pin_hash', sha256.convert(utf8.encode(first.text)).toString());
+        await prefs.setString('app_pin_hash', PinSecurity.createHash(first.text));
+        await prefs.remove('pin_failed_attempts');
+        await prefs.remove('pin_lock_until_ms');
         if (mounted) ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('تم تعيين رمز PIN. سيُطلب عند فتح التطبيق مجدداً.')));
       }
@@ -185,8 +187,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
         FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('تأكيد')),
       ],
     ));
-    if (ok == true && sha256.convert(utf8.encode(controller.text)).toString() == stored) {
+    if (ok == true && PinSecurity.verify(controller.text, stored)) {
       await prefs.remove('app_pin_hash');
+      await prefs.remove('pin_failed_attempts');
+      await prefs.remove('pin_lock_until_ms');
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('تم إلغاء رمز PIN')));
     } else if (ok == true && mounted) {
