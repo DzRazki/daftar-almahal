@@ -94,6 +94,25 @@ class OcrTextUtils {
       final values = tokens.map(parseLocalizedNumber).toList();
       if (values.any((v) => v == null)) continue;
 
+      if (tokens.length == 2) {
+        final quantity = values[0]!;
+        final unitCost = values[1]!;
+        final name = normalizedLine.substring(0, matches[0].start)
+            .replaceAll(RegExp(r'[|:;•*]+'), ' ')
+            .replaceAll(RegExp(r'\\s+'), ' ').trim();
+        if (name.length >= 2 && quantity > 0 && unitCost >= 0) {
+          parsed.add({
+            'product_name': name,
+            'quantity': quantity,
+            'unit_cost': unitCost,
+            'ocr_line_total': null,
+            'ocr_total_matches': null,
+            'has_detected_header': hasHeader,
+          });
+        }
+        continue;
+      }
+
       // The last amount is the line total; the previous amount is unit price.
       // If OCR split a thousands-grouped unit price ("1 250,00"), merge that
       // group only when another numeric token remains for the quantity.
@@ -104,7 +123,6 @@ class OcrTextUtils {
       var unitCost = values[unitIndex]!;
       final possibleThousands = tokens[quantityIndex];
       final unitToken = tokens[unitIndex];
-      final unitIntegerPart = unitToken.split(RegExp(r'[.,]')).first;
       if (quantityIndex >= 1 &&
           RegExp(r'^\d{1,3}$').hasMatch(possibleThousands) &&
           RegExp(r'^\d{3}[.,]\d{1,2}$').hasMatch(unitToken)) {
