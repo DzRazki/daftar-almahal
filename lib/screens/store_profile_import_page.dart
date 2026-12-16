@@ -123,24 +123,37 @@ class _StoreProfileImportPageState extends State<StoreProfileImportPage> {
   // confuse Tesseract's line ordering. Generic images still use full-page OCR.
   Future<Map<String, String>> _readMatjariCard(img.Image source) async {
     final ratio = source.width / source.height;
-    if (ratio < 0.86 || ratio > 0.94 || source.width < 800 || source.height < 900) {
-      return {};
-    }
+    // Support both the original near-square card and the newer landscape
+    // Matjari card. The previous narrow ratio gate skipped landscape images.
+    final isLandscapeCard = ratio >= 1.30 && ratio <= 1.70 &&
+        source.width >= 1000 && source.height >= 650;
+    final isSquareCard = ratio >= 0.86 && ratio <= 0.94 &&
+        source.width >= 800 && source.height >= 900;
+    if (!isLandscapeCard && !isSquareCard) return {};
 
     final directory = await getTemporaryDirectory();
     final values = <String, String>{};
-    final rows = <String, List<double>>{
-      'name': [0.392, 0.463],
-      'address': [0.466, 0.537],
-      'phone': [0.543, 0.612],
-      'email': [0.619, 0.690],
-      'tvaRate': [0.697, 0.776],
-    };
+    final rows = isLandscapeCard
+        ? <String, List<double>>{
+            // Store name is the large heading above the contact table.
+            'name': [0.075, 0.285],
+            'address': [0.365, 0.462],
+            'phone': [0.468, 0.562],
+            'email': [0.572, 0.665],
+            'tvaRate': [0.675, 0.775],
+          }
+        : <String, List<double>>{
+            'name': [0.392, 0.463],
+            'address': [0.466, 0.537],
+            'phone': [0.543, 0.612],
+            'email': [0.619, 0.690],
+            'tvaRate': [0.697, 0.776],
+          };
 
     for (final entry in rows.entries) {
-      final x = (source.width * 0.035).round();
+      final x = (source.width * (isLandscapeCard && entry.key == 'name' ? 0.18 : 0.035)).round();
       final y = (source.height * entry.value[0]).round();
-      final width = (source.width * 0.58).round();
+      final width = (source.width * (isLandscapeCard && entry.key == 'name' ? 0.64 : 0.58)).round();
       final height = (source.height * (entry.value[1] - entry.value[0])).round();
       final crop = img.copyCrop(source, x: x, y: y, width: width, height: height);
       final enlarged = img.copyResize(crop, width: crop.width * 3);
@@ -150,13 +163,13 @@ class _StoreProfileImportPageState extends State<StoreProfileImportPage> {
       final recognized = _cleanCropText(await _runOcr(path));
       if (recognized.isNotEmpty) {
         if (entry.key == 'tvaRate') {
-          final match = RegExp(r'([0-9]{1,2}(?:[.,][0-9]+)?)\s*%?').firstMatch(_normalize(recognized));
+          final match = RegExp(r'([0-9]{1,2}(?:[.,][0-9]+)?)\\s*%?').firstMatch(_normalize(recognized));
           if (match != null) values['tvaRate'] = '${match.group(1)!.replaceAll(',', '.')}%';
         } else if (entry.key == 'phone') {
-          final match = RegExp(r'0[5-7](?:[ .-]?\d){8}').firstMatch(_normalize(recognized));
+          final match = RegExp(r'0[5-7](?:[ .-]?\\d){8}').firstMatch(_normalize(recognized));
           if (match != null) values['phone'] = match.group(0)!.replaceAll(RegExp(r'[ .-]'), '');
         } else if (entry.key == 'email') {
-          final match = RegExp(r'[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}', caseSensitive: false).firstMatch(recognized);
+          final match = RegExp(r'[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}', caseSensitive: false).firstMatch(recognized);
           if (match != null) values['email'] = match.group(0)!;
         } else {
           values[entry.key] = recognized;
@@ -164,11 +177,11 @@ class _StoreProfileImportPageState extends State<StoreProfileImportPage> {
       }
     }
 
-    // The thank-you phrase is centered in the footer, outside the data table.
+    // Footer location differs slightly between the square and landscape cards.
     final footer = img.copyCrop(
       source,
-      x: (source.width * 0.20).round(),
-      y: (source.height * 0.82).round(),
+      x: (source.width * (isLandscapeCard ? 0.20 : 0.20)).round(),
+      y: (source.height * (isLandscapeCard ? 0.82 : 0.82)).round(),
       width: (source.width * 0.78).round(),
       height: (source.height * 0.13).round(),
     );
