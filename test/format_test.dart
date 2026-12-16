@@ -27,7 +27,7 @@ void main() {
 
     test('parses invoice rows by detected quantity and unit-price columns', () {
       final rows = OcrTextUtils.parseInvoiceRows(
-        'Désignation Qté P.U Montant\\nJus Orange 2 150,00 300,00\\nRiz 3 120,00 350,00',
+        'Désignation Qté P.U Montant\nJus Orange 2 150,00 300,00\nRiz 3 120,00 350,00',
       );
       expect(rows, hasLength(2));
       expect(rows[0]['product_name'], 'Jus Orange');
@@ -40,7 +40,7 @@ void main() {
 
     test('parses Arabic invoice table headings', () {
       final rows = OcrTextUtils.parseInvoiceRows(
-        'الصنف الكمية سعر الوحدة المبلغ\\nعصير 2 150,00 300,00',
+        'الصنف الكمية سعر الوحدة المبلغ\nعصير 2 150,00 300,00',
       );
       expect(rows, hasLength(1));
       expect(rows.single['quantity'], 2);
