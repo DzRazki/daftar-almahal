@@ -1736,12 +1736,13 @@ class AppDatabase {
     };
   }
 
-  void _validateBackup(Map decoded) {
+  Future<void> _validateBackup(Map decoded, DatabaseExecutor db) async {
     final version = decoded['version'];
     if (decoded['format'] != 'daftar-almahal-backup' ||
         version is! int || version < 1 || version > 13) {
       throw const FormatException('ملف النسخة الاحتياطية غير صالح أو إصدارها غير مدعوم.');
     }
+
     final requiredTables = <String>[
       'customers', 'entries',
       if (version >= 2) 'products',
@@ -1764,10 +1765,46 @@ class AppDatabase {
       if (version >= 8) 'supplier_return_cash_refunds',
       if (version >= 10) 'store_profile',
     ];
+
+    // Check the live table schema before making a safety copy. The restore
+    // transaction still enforces SQLite CHECK and foreign-key constraints.
     for (final table in requiredTables) {
       final rows = decoded[table];
       if (rows is! List || rows.any((row) => row is! Map)) {
         throw FormatException('النسخة الاحتياطية ناقصة أو تالفة: $table');
+      }
+      final schema = await db.rawQuery('PRAGMA table_info("$table")');
+      if (schema.isEmpty) {
+        throw FormatException('جدول غير معروف في قاعدة البيانات: $table');
+      }
+      final knownColumns = schema.map((column) => column['name'] as String).toSet();
+      final requiredColumns = schema.where((column) =>
+          (column['notnull'] as int? ?? 0) == 1 &&
+          column['dflt_value'] == null &&
+          (column['pk'] as int? ?? 0) == 0)
+          .map((column) => column['name'] as String).toList();
+      final primaryKeyColumns = schema.where((column) =>
+          (column['pk'] as int? ?? 0) > 0)
+          .map((column) => column['name'] as String).toList();
+      final seenPrimaryKeys = <String>{};
+      for (var index = 0; index < rows.length; index++) {
+        final row = Map<String, Object?>.from(rows[index] as Map);
+        final unknownColumns = row.keys.where((key) => !knownColumns.contains(key)).toList();
+        if (unknownColumns.isNotEmpty) {
+          throw FormatException('حقل غير معروف في $table (السطر ${index + 1}): ${unknownColumns.join(', ')}');
+        }
+        for (final column in requiredColumns) {
+          if (!row.containsKey(column) || row[column] == null) {
+            throw FormatException('بيانات ناقصة في $table: الحقل $column في السطر ${index + 1}.');
+          }
+        }
+        if (primaryKeyColumns.isNotEmpty &&
+            primaryKeyColumns.every((column) => row[column] != null)) {
+          final key = primaryKeyColumns.map((column) => row[column].toString()).join('|');
+          if (!seenPrimaryKeys.add(key)) {
+            throw FormatException('معرّف مكرر في جدول $table: $key');
+          }
+        }
       }
     }
   }
@@ -1777,7 +1814,8 @@ class AppDatabase {
     if (decoded is! Map) {
       throw const FormatException('ملف النسخة الاحتياطية غير صالح.');
     }
-    _validateBackup(decoded);
+    final db = await database;
+    await _validateBackup(decoded, db);
 
     // Keep a recoverable snapshot of the current database before replacement.
     // The SQLite transaction below remains atomic; this file is an additional
@@ -1787,7 +1825,6 @@ class AppDatabase {
     final safetyCopy = File(p.join(databaseDirectory, 'pre_restore_backup.json'));
     await safetyCopy.writeAsString(currentSnapshot, flush: true);
 
-    final db = await database;
     await db.transaction((txn) async {
       await txn.delete('entries');
       await txn.delete('store_profile');
