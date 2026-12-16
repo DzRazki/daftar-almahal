@@ -67,7 +67,10 @@ class MonthlyReportPdfService {
       FROM expenses WHERE created_at>=? AND created_at<? AND category!='supplier_payment'
       GROUP BY name ORDER BY amount DESC
     ''', [start, end]);
-    final stockValue = await AppDatabase.instance.getInventoryStockValue();
+    final stockRows = await db.rawQuery('''
+      SELECT COALESCE(SUM(p.quantity*p.buy_price),0) stock_value
+      FROM products p WHERE COALESCE(p.is_archived,0)=0
+    ''');
     final lowStock = await AppDatabase.instance.getLowStockProducts();
     final alerts = await AppDatabase.instance.getExpiryAlerts();
     final expired = alerts.where((r) => _integer(r['days_left']) < 0).length;
@@ -125,7 +128,7 @@ class MonthlyReportPdfService {
         'name': r['name']?.toString() ?? 'أخرى',
         'amount': _number(r['amount']),
       }).toList(),
-      'stockValue': stockValue,
+      'stockValue': _number(stockRows.first['stock_value']),
       'lowStock': lowStock.length,
       'nearExpiry': nearExpiry,
       'expired': expired,
