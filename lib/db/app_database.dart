@@ -841,12 +841,17 @@ class AppDatabase {
     paid: paid,
   );
 
+  double _roundMoney(double value) => (value * 100).roundToDouble() / 100;
+
   Future<int> createSaleCart({
     required List<Map<String, Object?>> items,
     int? customerId,
     required double paid,
   }) async {
-    if (items.isEmpty || paid < 0) throw ArgumentError('أضف منتجاً واحداً على الأقل');
+    if (items.isEmpty || !paid.isFinite || paid < 0) {
+      throw ArgumentError('أضف منتجاً واحداً على الأقل وأدخل مبلغاً صالحاً');
+    }
+    final paidAmount = _roundMoney(paid);
     final db = await database;
     return db.transaction((txn) async {
       final prepared = <Map<String, Object?>>[];
@@ -860,8 +865,9 @@ class AppDatabase {
       for (final item in items) {
         final productId = item['product_id'] as int?;
         final quantity = (item['quantity'] as num?)?.toDouble() ?? 0;
-        final unitPrice = (item['unit_price'] as num?)?.toDouble() ?? -1;
-        if (productId == null || quantity <= 0 || unitPrice < 0) {
+        final rawUnitPrice = (item['unit_price'] as num?)?.toDouble() ?? -1;
+        final unitPrice = _roundMoney(rawUnitPrice);
+        if (productId == null || !quantity.isFinite || quantity <= 0 || !rawUnitPrice.isFinite || rawUnitPrice < 0) {
           throw ArgumentError('بيانات أحد المنتجات غير صالحة');
         }
         final products = await txn.query('products', where: 'id=?', whereArgs: [productId]);
@@ -942,8 +948,8 @@ class AppDatabase {
         }
         if (left > 0.000001) throw StateError('تعذر توزيع كمية البيع على دفعات المخزون');
         remaining[productId] = productAvailable - quantity;
-        final lineTotal = quantity * unitPrice;
-        total += lineTotal;
+        final lineTotal = _roundMoney(quantity * unitPrice);
+        total = _roundMoney(total + lineTotal);
         prepared.add({
           'product_id': productId,
           'product_name': product['name'],
@@ -960,7 +966,7 @@ class AppDatabase {
       final subtotal = total;
       const tvaRate = 0.0;
       const tvaAmount = 0.0;
-      if (paid > total) throw StateError('المبلغ المدفوع أكبر من قيمة الفاتورة');
+      if (paidAmount - total > 0.001) throw StateError('المبلغ المدفوع أكبر من قيمة الفاتورة');
       if (customerId == null && paid < total) {
         throw StateError('اختر زبوناً لتسجيل المبلغ المتبقي كدين، أو ادفع قيمة الفاتورة كاملة');
       }
@@ -971,7 +977,7 @@ class AppDatabase {
       final now = DateTime.now().toIso8601String();
       final saleId = await txn.insert('sales', {
         'customer_id': customerId, 'total': total, 'subtotal': subtotal,
-        'tva_rate': tvaRate, 'tva_amount': tvaAmount, 'paid': paid,
+        'tva_rate': tvaRate, 'tva_amount': tvaAmount, 'paid': paidAmount,
         'store_profile_json': storeSnapshot, 'created_at': now,
       });
       for (final item in prepared) {
@@ -1005,8 +1011,8 @@ class AppDatabase {
         await txn.update('stock_batches', {'remaining_quantity': entry.value},
           where: 'id=?', whereArgs: [entry.key]);
       }
-      final remainder = total - paid;
-      if (customerId != null && remainder > 0) {
+      final remainder = _roundMoney(total - paidAmount);
+      if (customerId != null && remainder > 0.001) {
         await txn.insert('entries', {
           'customer_id': customerId, 'type': 'debt', 'amount': remainder,
           'note': 'باقي فاتورة البيع رقم $saleId', 'created_at': now,
@@ -1729,13 +1735,48 @@ class AppDatabase {
     };
   }
 
+  void _validateBackup(Map decoded) {
+    final version = decoded['version'];
+    if (decoded['format'] != 'daftar-almahal-backup' ||
+        version is! int || version < 1 || version > 13) {
+      throw const FormatException('ملف النسخة الاحتياطية غير صالح أو إصدارها غير مدعوم.');
+    }
+    final requiredTables = <String>[
+      'customers', 'entries',
+      if (version >= 2) 'products',
+      if (version >= 2) 'stock_movements',
+      if (version >= 2) 'expenses',
+      if (version >= 3) 'sales',
+      if (version >= 3) 'sale_items',
+      if (version >= 4) 'suppliers',
+      if (version >= 4) 'supplier_entries',
+      if (version >= 5) 'purchase_invoices',
+      if (version >= 5) 'purchase_items',
+      if (version >= 5) 'stock_batches',
+      if (version >= 5) 'purchase_payments',
+      if (version >= 5) 'supplier_returns',
+      if (version >= 5) 'supplier_return_items',
+      if (version >= 5) 'inventory_adjustments',
+      if (version >= 5) 'expiry_settings',
+      if (version >= 6) 'supplier_return_settlements',
+      if (version >= 7) 'sale_item_batch_allocations',
+      if (version >= 8) 'supplier_return_cash_refunds',
+      if (version >= 10) 'store_profile',
+    ];
+    for (final table in requiredTables) {
+      final rows = decoded[table];
+      if (rows is! List || rows.any((row) => row is! Map)) {
+        throw FormatException('النسخة الاحتياطية ناقصة أو تالفة: $table');
+      }
+    }
+  }
+
   Future<void> importData(String jsonText) async {
     final decoded = jsonDecode(jsonText);
-    if (decoded is! Map || decoded['format'] != 'daftar-almahal-backup' ||
-        (decoded['version'] != 1 && decoded['version'] != 2 && decoded['version'] != 3 && decoded['version'] != 4 && decoded['version'] != 5 && decoded['version'] != 6 && decoded['version'] != 7 && decoded['version'] != 8 && decoded['version'] != 9 && decoded['version'] != 10 && decoded['version'] != 11 && decoded['version'] != 12 && decoded['version'] != 13) || decoded['customers'] is! List ||
-        decoded['entries'] is! List) {
+    if (decoded is! Map) {
       throw const FormatException('ملف النسخة الاحتياطية غير صالح.');
     }
+    _validateBackup(decoded);
     final db = await database;
     await db.transaction((txn) async {
       await txn.delete('entries');
