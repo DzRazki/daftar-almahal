@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+import 'package:sqflite/sqflite.dart' show getDatabasesPath;
 
 import 'package:daftar_almahal/db/app_database.dart';
 import 'package:daftar_almahal/models/customer.dart';
