@@ -62,6 +62,35 @@ void main() {
     expect(customers.single.name, 'زبون يجب أن يبقى');
   });
 
+  test('restore failure rolls back and preserves the current database', () async {
+    final db = AppDatabase.instance;
+    final raw = await db.database;
+    await raw.delete('entries');
+    await raw.delete('customers');
+
+    final customerId = await db.addCustomer(Customer(
+      id: null,
+      name: 'بيانات أصلية يجب ألا تضيع',
+      createdAt: DateTime(2026, 12, 16),
+    ));
+
+    final invalidBackup = await db.exportData();
+    // The structure is valid, but this row violates the customers NOT NULL schema.
+    invalidBackup['customers'] = [
+      {'id': 999, 'phone': '', 'note': '', 'created_at': '2026-12-16T00:00:00.000'}
+    ];
+
+    await expectLater(
+      db.importData(jsonEncode(invalidBackup)),
+      throwsA(anything),
+    );
+
+    final customers = await db.getCustomers();
+    expect(customers, hasLength(1));
+    expect(customers.single.id, customerId);
+    expect(customers.single.name, 'بيانات أصلية يجب ألا تضيع');
+  });
+
   test('monthly totals include only entries inside the selected month', () async {
     final db = AppDatabase.instance;
     final raw = await db.database;
