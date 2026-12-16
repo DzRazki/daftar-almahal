@@ -190,12 +190,22 @@ void main() {
     );
     await db.addSupplierEntry(supplierId: id, type: 'purchase', amount: 2500, note: 'فاتورة توريد');
     await db.addSupplierEntry(supplierId: id, type: 'payment', amount: 1000, note: 'دفعة نقدية');
+    await db.createPurchaseInvoice(
+      supplierId: id,
+      invoiceNumber: 'INV-LEGACY-MIX',
+      receivedAt: DateTime(2026, 12, 10),
+      items: [
+        {'product_name': 'منتج رصيد المورد', 'category': 'اختبار',
+         'quantity': 1.0, 'unit_cost': 2000.0, 'sell_price': 2500.0},
+      ],
+    );
     final suppliers = await db.getSuppliers(query: 'الاختبار');
     expect(suppliers, hasLength(1));
-    expect((suppliers.single['balance'] as num).toDouble(), 1500);
+    // Legacy ledger balance (2500 - 1000) plus the unpaid purchase invoice.
+    expect((suppliers.single['balance'] as num).toDouble(), 3500);
     expect(suppliers.single['address'], 'شارع أول نوفمبر، الجزائر');
     expect(suppliers.single['nif'], '123456789012345');
-    expect(await db.getSupplierEntries(id), hasLength(2));
+    expect(await db.getSupplierEntries(id), hasLength(3));
 
     final backup = await db.exportData();
     expect(backup['version'], 13);
@@ -204,7 +214,7 @@ void main() {
     await db.importData(jsonEncode(backup));
     final restored = await db.getSuppliers();
     expect(restored, hasLength(1));
-    expect((restored.single['balance'] as num).toDouble(), 1500);
+    expect((restored.single['balance'] as num).toDouble(), 3500);
   });
 
   test('purchase invoice is unpaid and creates supplier-linked stock batches atomically', () async {
