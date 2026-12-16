@@ -1,8 +1,8 @@
 // ignore_for_file: deprecated_member_use
 
-import 'dart:convert';
+import 'package:shared_preferences/shared_preferences.dart';
 
-import 'package:crypto/crypto.dart';
+import 'pin_security.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -17,6 +17,7 @@ class PinGate extends StatefulWidget {
 class _PinGateState extends State<PinGate> with WidgetsBindingObserver {
   Future<String?>? _storedPin;
   bool _unlocked = false;
+  bool _checking = false;
   bool _initialSplashComplete = false;
   String _pin = '';
   String? _error;
@@ -37,11 +38,11 @@ class _PinGateState extends State<PinGate> with WidgetsBindingObserver {
     return prefs.getString('app_pin_hash');
   }
 
-  String _hash(String value) => sha256.convert(utf8.encode(value)).toString();
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.paused && _unlocked && mounted) {
+    if ((state == AppLifecycleState.hidden || state == AppLifecycleState.paused) &&
+        _unlocked && mounted) {
       setState(() {
         _unlocked = false;
         _error = null;
@@ -170,7 +171,7 @@ class _PinGateState extends State<PinGate> with WidgetsBindingObserver {
                           childAspectRatio: compact ? 2.0 : 1.55,
                           children: digits.map((digit) {
                             return FilledButton.tonal(
-                              onPressed: () {
+                              onPressed: _checking ? null : () {
                                 setState(() {
                                   _error = null;
                                   if (digit == 'حذف') {
@@ -199,7 +200,7 @@ class _PinGateState extends State<PinGate> with WidgetsBindingObserver {
                         SizedBox(
                           width: double.infinity,
                           child: FilledButton(
-                            onPressed: () => _unlock(stored),
+                            onPressed: _checking ? null : () => _unlock(stored),
                             child: const Text('فتح التطبيق'),
                           ),
                         ),
@@ -215,18 +216,63 @@ class _PinGateState extends State<PinGate> with WidgetsBindingObserver {
     );
   }
 
-  void _unlock(String stored) {
-    if (_hash(_pin) == stored) {
-      setState(() {
-        _unlocked = true;
-        _error = null;
-        _pin = '';
-      });
-    } else {
-      setState(() {
-        _error = 'رمز PIN غير صحيح';
-        _pin = '';
-      });
+  Future<void> _unlock(String stored) async {
+    if (_checking) return;
+    setState(() => _checking = true);
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final now = DateTime.now().millisecondsSinceEpoch;
+      final lockedUntil = prefs.getInt('pin_lock_until_ms') ?? 0;
+      if (lockedUntil > now) {
+        final seconds = ((lockedUntil - now) / 1000).ceil();
+        setState(() {
+          _error = 'محاولات كثيرة. أعد المحاولة بعد $seconds ثانية.';
+          _pin = '';
+        });
+        return;
+      }
+
+      if (PinSecurity.verify(_pin, stored)) {
+        if (PinSecurity.needsUpgrade(stored)) {
+          await prefs.setString('app_pin_hash', PinSecurity.createHash(_pin));
+        }
+        await prefs.remove('pin_failed_attempts');
+        await prefs.remove('pin_lock_until_ms');
+        if (!mounted) return;
+        setState(() {
+          _unlocked = true;
+          _error = null;
+          _pin = '';
+        });
+      } else {
+        final attempts = (prefs.getInt('pin_failed_attempts') ?? 0) + 1;
+        await prefs.setInt('pin_failed_attempts', attempts);
+        var lockDuration = 0;
+        if (attempts >= 12) {
+          lockDuration = 15 * 60;
+        } else if (attempts >= 10) {
+          lockDuration = 5 * 60;
+        } else if (attempts >= 7) {
+          lockDuration = 60;
+        } else if (attempts >= 5) {
+          lockDuration = 30;
+        }
+        if (lockDuration > 0) {
+          await prefs.setInt(
+            'pin_lock_until_ms',
+            now + lockDuration * 1000,
+          );
+        }
+        if (!mounted) return;
+        setState(() {
+          _error = lockDuration > 0
+              ? 'رمز PIN غير صحيح. تم إيقاف المحاولات لمدة $lockDuration ثانية.'
+              : 'رمز PIN غير صحيح';
+          _pin = '';
+        });
+      }
+    } finally {
+      if (mounted) setState(() => _checking = false);
     }
   }
 }
