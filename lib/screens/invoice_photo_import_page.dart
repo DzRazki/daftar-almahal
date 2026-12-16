@@ -2,6 +2,7 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import '../utils/ocr_text_utils.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:tesseract_ocr/ocr_engine_config.dart';
 import 'package:tesseract_ocr/tesseract_ocr.dart';
@@ -44,20 +45,9 @@ class _InvoicePhotoImportPageState extends State<InvoicePhotoImportPage> {
   bool _reading = false;
   String? _error;
 
-  String _normalizeDigits(String value) {
-    const arabic = '٠١٢٣٤٥٦٧٨٩';
-    const persian = '۰۱۲۳۴۵۶۷۸۹';
-    var result = value;
-    for (var i = 0; i < 10; i++) {
-      result = result.replaceAll(arabic[i], '$i').replaceAll(persian[i], '$i');
-    }
-    return result;
-  }
+  String _normalizeDigits(String value) => OcrTextUtils.normalizeDigits(value);
 
-  double? _parseNumber(String value) {
-    final normalized = _normalizeDigits(value).replaceAll(' ', '').replaceAll(',', '.');
-    return double.tryParse(normalized);
-  }
+  double? _parseNumber(String value) => OcrTextUtils.parseLocalizedNumber(value);
 
   bool _isSummaryLine(String line) {
     final value = line.toLowerCase();
