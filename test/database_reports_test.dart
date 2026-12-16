@@ -269,6 +269,8 @@ void main() {
     expect((updated['quantity'] as num).toDouble(), 7);
     expect((updated['buy_price'] as num).toDouble(), closeTo((2 * 10 + 5 * 30) / 7, 0.0001));
     expect(await raw.query('stock_movements', where: "note LIKE 'فاتورة شراء رقم %'"), hasLength(2));
+    // Batch costs are the source of truth after purchases at different prices.
+    expect(await db.getInventoryStockValue(), closeTo(200, 0.0001));
 
     await db.payPurchaseInvoice(invoiceId: invoiceId, amount: 50, note: 'دفعة أولى');
     var paidInvoice = (await db.getPurchaseInvoices(supplierId: supplierId)).single;
