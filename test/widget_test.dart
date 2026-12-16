@@ -44,7 +44,13 @@ void main() {
       await tester.tap(find.widgetWithText(FilledButton, digit).first);
       await tester.pump();
     }
-    await tester.tap(find.text('فتح التطبيق'));
+
+    // On short test/device viewports, bring the confirmation button into
+    // view before tapping it. The production layout is compact on these
+    // screens so the keypad and confirmation remain easy to reach.
+    final unlockButton = find.text('فتح التطبيق');
+    await tester.ensureVisible(unlockButton);
+    await tester.tap(unlockButton);
     await tester.pump();
     expect(find.text('أدخل رمز PIN لفتح التطبيق'), findsNothing);
 
