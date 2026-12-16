@@ -103,7 +103,7 @@ class _InvoicePhotoImportPageState extends State<InvoicePhotoImportPage> {
 
     for (final line in _lines) { line.dispose(); }
     _lines.clear();
-    final numberPattern = RegExp(r'\d+(?:[.,]\d{1,3})?');
+    final numberPattern = RegExp(r'\d+(?:[ .\u00A0]\d{3})*(?:[.,]\d{1,2})?');
     for (final rawLine in normalized.split(RegExp(r'\r?\n'))) {
       final trimmed = rawLine.trim();
       if (trimmed.length < 4 || _isSummaryLine(trimmed)) continue;
