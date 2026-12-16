@@ -39,11 +39,16 @@ class _PinGateState extends State<PinGate> with WidgetsBindingObserver {
 
   String _hash(String value) => sha256.convert(utf8.encode(value)).toString();
 
+  void _hideKeyboard() {
+    FocusManager.instance.primaryFocus?.unfocus();
+  }
+
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     // Lock only when the app actually moves to the background. "inactive"
     // can be triggered by temporary system UI such as permission dialogs.
     if (state == AppLifecycleState.paused && _unlocked && mounted) {
+      _hideKeyboard();
       setState(() {
         _unlocked = false;
         _error = null;
@@ -120,11 +125,13 @@ class _PinGateState extends State<PinGate> with WidgetsBindingObserver {
 
   void _unlock(String stored) {
     if (_hash(_pin.text) == stored) {
+      _hideKeyboard();
       setState(() {
         _unlocked = true;
         _error = null;
       });
     } else {
+      _hideKeyboard();
       setState(() {
         _error = 'رمز PIN غير صحيح';
         _pin.clear();
