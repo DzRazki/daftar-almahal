@@ -55,8 +55,8 @@ class OcrTextUtils {
   /// Extracts conservative purchase-invoice suggestions from OCR text.
   /// Rows are never persisted here; callers must show them for review.
   static List<Map<String, Object?>> parseInvoiceRows(String rawText) {
-    final lines = rawText.split(RegExp(r'\\r?\\n'));
-    final numberPattern = RegExp(r'\\d+(?:[ .\\u00A0\\u202F]\\d{3})*(?:[.,]\\d{1,2})?');
+    final lines = rawText.split(RegExp(r'\r?\n'));
+    final numberPattern = RegExp(r'\d+(?:[ .\u00A0\u202F]\d{3})*(?:[.,]\d{1,2})?');
     String normalizedHeader = '';
     for (final raw in lines) {
       final candidate = normalizeArabic(raw).toLowerCase();
@@ -142,8 +142,27 @@ class OcrTextUtils {
 
       final name = line.replaceAll(numberPattern, ' ')
           .replaceAll(RegExp(r'[|:;•*]+'), ' ')
-          .replaceAll(RegExp(r'\\s+'), ' ').trim();
-      if (name.length < 2 || RegExp(r'^[-./\\s]+).hasMatch(name) ||
+          .replaceAll(RegExp(r'\s+'), ' ').trim();
+      if (name.length < 2 || RegExp(r'^[-./\s]+ ||
+          quantity <= 0 || unitCost < 0) continue;
+
+      final expectedTotal = quantity * unitCost;
+      final totalMatches = lineTotal == null
+          ? null
+          : (expectedTotal - lineTotal).abs() <=
+              (lineTotal.abs() * 0.01).clamp(0.05, 1.0);
+      parsed.add({
+        'product_name': name,
+        'quantity': quantity,
+        'unit_cost': unitCost,
+        'ocr_line_total': lineTotal,
+        'ocr_total_matches': totalMatches,
+      });
+      if (parsed.length >= 30) break;
+    }
+    return parsed;
+  }
+}).hasMatch(name) ||
           quantity <= 0 || unitCost < 0) continue;
 
       final expectedTotal = quantity * unitCost;
