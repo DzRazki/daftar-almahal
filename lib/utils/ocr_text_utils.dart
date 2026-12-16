@@ -109,7 +109,7 @@ class OcrTextUtils {
         values.removeAt(left + 1);
         starts.removeAt(left + 1);
       }
-      if (tokens.length >= 3 && isThousandsPair(tokens.length - 3, tokens.length - 2)) {
+      if (tokens.length >= 4 && isThousandsPair(tokens.length - 3, tokens.length - 2)) {
         final left = tokens.length - 3;
         tokens[left] = tokens[left] + tokens[left + 1];
         values[left] = parseLocalizedNumber(tokens[left]);
