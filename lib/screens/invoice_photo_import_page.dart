@@ -258,7 +258,13 @@ class _InvoicePhotoImportPageState extends State<InvoicePhotoImportPage> {
                 child: Column(children: [
                   Row(children: [
                     Expanded(child: Text('الصنف \${index + 1}', style: const TextStyle(fontWeight: FontWeight.bold))),
-                    IconButton(onPressed: () => setState(() { _lines.removeAt(index).dispose(); }), icon: const Icon(Icons.delete_outline)),
+                    IconButton(onPressed: () => setState(() {
+                      _lines.removeAt(index).dispose();
+                      if (!_lines.any((item) => item.ocrTotalMatches == false) &&
+                          _error?.startsWith('بعض إجماليات الأسطر') == true) {
+                        _error = null;
+                      }
+                    }), icon: const Icon(Icons.delete_outline)),
                   ]),
                   TextField(controller: line.name, decoration: const InputDecoration(labelText: 'اسم الصنف', border: OutlineInputBorder())),
                   const SizedBox(height: 8),
