@@ -57,48 +57,27 @@ class OcrTextUtils {
   static List<Map<String, Object?>> parseInvoiceRows(String rawText) {
     final lines = rawText.split(RegExp(r'\r?\n'));
     final numberPattern = RegExp(r'\d+(?:[ .\u00A0\u202F]\d{3})*(?:[.,]\d{1,2})?');
-    String normalizedHeader = '';
+    var hasHeader = false;
     for (final raw in lines) {
-      final candidate = normalizeArabic(raw).toLowerCase();
-      final hasQuantity = candidate.contains('qte') || candidate.contains('qté') ||
-          candidate.contains('quantite') || candidate.contains('quantité') || candidate.contains('الكمية') ||
-          candidate.contains('كمية');
-      final hasUnitPrice = candidate.contains('p.u') ||
-          candidate.contains('pu') || candidate.contains('prix unitaire') ||
-          candidate.contains('سعر الوحدة') || candidate.contains('ثمن الوحدة');
+      final header = normalizeArabic(raw).toLowerCase();
+      final hasQuantity = header.contains('qte') || header.contains('qté') ||
+          header.contains('quantite') || header.contains('quantité') ||
+          header.contains('الكمية') || header.contains('كمية');
+      final hasUnitPrice = header.contains('p.u') || header.contains('pu') ||
+          header.contains('prix unitaire') || header.contains('سعر الوحدة') ||
+          header.contains('ثمن الوحدة');
       if (hasQuantity && hasUnitPrice) {
-        normalizedHeader = candidate;
+        hasHeader = true;
         break;
       }
     }
-
-    int headerPosition(List<String> labels) {
-      var found = -1;
-      for (final label in labels) {
-        final position = normalizedHeader.indexOf(label);
-        if (position >= 0 && (found < 0 || position < found)) found = position;
-      }
-      return found;
-    }
-
-    final hasHeader = normalizedHeader.isNotEmpty;
-    final quantityHeader = headerPosition(['qte', 'qté', 'quantite', 'quantité', 'الكمية', 'كمية']);
-    final unitHeader = headerPosition(['prix unitaire', 'p.u', 'pu', 'سعر الوحدة', 'ثمن الوحدة']);
-    final totalHeader = headerPosition(['montant', 'total', 'المبلغ', 'الإجمالي', 'المجموع']);
-    final hasCodeColumn = hasHeader && (
-        normalizedHeader.contains('reference') ||
-        normalizedHeader.contains('référence') ||
-        normalizedHeader.contains('code') ||
-        normalizedHeader.contains('باركود') ||
-        normalizedHeader.contains('رمز'));
 
     final parsed = <Map<String, Object?>>[];
     for (final rawLine in lines) {
       final line = rawLine.trim();
       if (line.length < 4) continue;
       final lower = normalizeArabic(line).toLowerCase();
-      if (lower == normalizedHeader ||
-          lower.contains('sous-total') || lower.contains('net a payer') ||
+      if (lower.contains('sous-total') || lower.contains('net a payer') ||
           lower.contains('tva') || lower.contains('taxe') ||
           lower.contains('المجموع') || lower.contains('الإجمالي') ||
           lower.contains('الضريبة') || lower.contains('المبلغ المستحق')) {
@@ -111,58 +90,15 @@ class OcrTextUtils {
           .map((match) => parseLocalizedNumber(match.group(0) ?? ''))
           .toList();
       if (values.any((value) => value == null)) continue;
-      var numericValues = values.cast<double>();
-      if (hasCodeColumn && numericValues.length >= 4) {
-        numericValues = numericValues.skip(1).toList();
-      }
-      if (numericValues.length < 2) continue;
-
-      double quantity;
-      double unitCost;
-      double? lineTotal;
-      if (hasHeader && quantityHeader >= 0 && unitHeader >= 0 &&
-          totalHeader >= 0 && numericValues.length >= 3) {
-        final ordered = <MapEntry<int, String>>[
-          MapEntry(quantityHeader, 'quantity'),
-          MapEntry(unitHeader, 'unit'),
-          MapEntry(totalHeader, 'total'),
-        ]..sort((a, b) => a.key.compareTo(b.key));
-        final byColumn = <String, double>{};
-        for (var i = 0; i < ordered.length; i++) {
-          if (i < numericValues.length) byColumn[ordered[i].value] = numericValues[i];
-        }
-        quantity = byColumn['quantity'] ?? numericValues.first;
-        unitCost = byColumn['unit'] ?? numericValues[1];
-        lineTotal = byColumn['total'];
-      } else {
-        quantity = numericValues.first;
-        unitCost = numericValues[1];
-        if (numericValues.length >= 3) lineTotal = numericValues.last;
-      }
+      final numericValues = values.cast<double>();
+      final quantity = numericValues.first;
+      final unitCost = numericValues[1];
+      final lineTotal = numericValues.length >= 3 ? numericValues.last : null;
 
       final name = line.replaceAll(numberPattern, ' ')
           .replaceAll(RegExp(r'[|:;•*]+'), ' ')
           .replaceAll(RegExp(r'\s+'), ' ').trim();
-      if (name.length < 2 || RegExp(r'^[-./\s]+
-
-      final expectedTotal = quantity * unitCost;
-      final totalMatches = lineTotal == null
-          ? null
-          : (expectedTotal - lineTotal).abs() <=
-              (lineTotal.abs() * 0.01).clamp(0.05, 1.0);
-      parsed.add({
-        'product_name': name,
-        'quantity': quantity,
-        'unit_cost': unitCost,
-        'ocr_line_total': lineTotal,
-        'ocr_total_matches': totalMatches,
-      });
-      if (parsed.length >= 30) break;
-    }
-    return parsed;
-  }
-}
-).hasMatch(name) ||
+      if (name.length < 2 || RegExp(r'^[-./\s]+$').hasMatch(name) ||
           quantity <= 0 || unitCost < 0) {
         continue;
       }
@@ -178,9 +114,11 @@ class OcrTextUtils {
         'unit_cost': unitCost,
         'ocr_line_total': lineTotal,
         'ocr_total_matches': totalMatches,
+        'has_detected_header': hasHeader,
       });
       if (parsed.length >= 30) break;
     }
     return parsed;
   }
+}
 }
