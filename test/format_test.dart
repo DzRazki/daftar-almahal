@@ -50,7 +50,7 @@ void main() {
 
     test('keeps quantity separate from unit price and supports grouped unit prices', () {
       final rows = OcrTextUtils.parseInvoiceRows(
-        'Désignation Qté P.U Montant\\nEau 2 150,00 300,00\\nHuile 3 1 250,00 3 750,00',
+        'Désignation Qté P.U Montant\nEau 2 150,00 300,00\nHuile 3 1 250,00 3 750,00',
       );
       expect(rows, hasLength(2));
       expect(rows[0]['quantity'], 2);
