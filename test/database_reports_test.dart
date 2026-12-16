@@ -791,6 +791,15 @@ void main() {
     expect(await db.getEntries(customerId), hasLength(1));
     expect(await raw.query('supplier_return_cash_refunds'), hasLength(1));
 
+    final incompleteBackup = Map<String, dynamic>.from(backup)
+      ..remove('products');
+    await expectLater(
+      db.importData(jsonEncode(incompleteBackup)),
+      throwsFormatException,
+    );
+    expect((await db.getCustomers()).single.name, 'عميل النسخة');
+    expect(await db.getEntries(customerId), hasLength(1));
+
     final legacyBackup = Map<String, dynamic>.from(backup)
       ..['version'] = 7
       ..remove('supplier_return_cash_refunds');
