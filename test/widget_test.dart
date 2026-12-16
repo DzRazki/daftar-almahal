@@ -29,6 +29,10 @@ void main() {
   });
 
   testWidgets('the root PIN gate covers pushed routes after backgrounding', (tester) async {
+    // Enable the semantics owner so this assertion checks the actual
+    // accessibility tree, not only the widget tree.
+    final semantics = tester.ensureSemantics();
+    addTearDown(semantics.dispose);
     const pin = '2580';
     final hash = sha256.convert(utf8.encode(pin)).toString();
     SharedPreferences.setMockInitialValues({'app_pin_hash': hash});
