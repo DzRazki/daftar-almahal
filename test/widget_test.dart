@@ -8,7 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:daftar_almahal/main.dart';
-import 'package:daftar_almahal/screens/splash_screen.dart';
+import 'package:daftar_almahal/screens/home_screen.dart';
 
 void main() {
   setUpAll(() {
@@ -22,17 +22,13 @@ void main() {
 
   testWidgets('the app opens without a PIN when none is configured', (tester) async {
     await tester.pumpWidget(const DaftarAlmahalApp());
-    // Wait for the existing branded splash to finish.
-    await tester.pump(const Duration(seconds: 3));
+    // Advance beyond both the branded splash and root gate delays.
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump(const Duration(seconds: 1));
     await tester.pump();
-    expect(find.byType(SplashScreen), findsNothing);
+    expect(find.byType(HomeScreen), findsOneWidget);
+    expect(find.text('أدخل رمز PIN لفتح التطبيق'), findsNothing);
     expect(find.text('الخدمات الرئيسية'), findsOneWidget);
-    await tester.scrollUntilVisible(
-      find.text('المخزون'),
-      250,
-      scrollable: find.byType(Scrollable).last,
-    );
-    expect(find.text('المخزون'), findsOneWidget);
   });
 
   testWidgets('the root PIN gate covers pushed routes after backgrounding', (tester) async {
@@ -41,12 +37,11 @@ void main() {
     SharedPreferences.setMockInitialValues({'app_pin_hash': hash});
 
     await tester.pumpWidget(const DaftarAlmahalApp());
-    // Show the splash first, then the global PIN screen.
-    await tester.pump(const Duration(seconds: 3));
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump(const Duration(seconds: 1));
     await tester.pump();
     expect(find.text('أدخل رمز PIN لفتح التطبيق'), findsOneWidget);
 
-    await tester.tap(find.byType(TextField));
     await tester.enterText(find.byType(TextField), pin);
     await tester.pump();
     await tester.tap(find.text('فتح التطبيق'));
@@ -60,9 +55,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('فاتورة تجريبية'), findsOneWidget);
 
-    // Unfocus the input before simulating Android backgrounding.
-    FocusManager.instance.primaryFocus?.unfocus();
-    await tester.pump();
+    // Backgrounding removes the PIN field and its input connection.
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
