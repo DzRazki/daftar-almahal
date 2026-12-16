@@ -60,8 +60,8 @@ class OcrTextUtils {
     String normalizedHeader = '';
     for (final raw in lines) {
       final candidate = normalizeArabic(raw).toLowerCase();
-      final hasQuantity = candidate.contains('qte') ||
-          candidate.contains('quantite') || candidate.contains('الكمية') ||
+      final hasQuantity = candidate.contains('qte') || candidate.contains('qté') ||
+          candidate.contains('quantite') || candidate.contains('quantité') || candidate.contains('الكمية') ||
           candidate.contains('كمية');
       final hasUnitPrice = candidate.contains('p.u') ||
           candidate.contains('pu') || candidate.contains('prix unitaire') ||
@@ -82,7 +82,7 @@ class OcrTextUtils {
     }
 
     final hasHeader = normalizedHeader.isNotEmpty;
-    final quantityHeader = headerPosition(['qte', 'quantite', 'الكمية', 'كمية']);
+    final quantityHeader = headerPosition(['qte', 'qté', 'quantite', 'quantité', 'الكمية', 'كمية']);
     final unitHeader = headerPosition(['prix unitaire', 'p.u', 'pu', 'سعر الوحدة', 'ثمن الوحدة']);
     final totalHeader = headerPosition(['montant', 'total', 'المبلغ', 'الإجمالي', 'المجموع']);
     final hasCodeColumn = hasHeader && (
