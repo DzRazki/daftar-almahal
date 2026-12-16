@@ -20,6 +20,8 @@ class OcrTextUtils {
   /// 1.250,00 and 1,250.00 without treating a thousands separator as decimal.
   static double? parseLocalizedNumber(String value) {
     var text = normalizeDigits(value).toLowerCase()
+        .replaceAll('٫', ',')
+        .replaceAll('٬', '')
         .replaceAll('\u00A0', '')
         .replaceAll(RegExp(r'[\s\u202F]'), '')
         .replaceAll(RegExp(r'(dzd|da|دج)'), '')
