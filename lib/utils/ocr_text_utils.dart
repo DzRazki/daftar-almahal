@@ -121,4 +121,3 @@ class OcrTextUtils {
     return parsed;
   }
 }
-}
