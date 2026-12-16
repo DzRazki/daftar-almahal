@@ -99,7 +99,7 @@ class OcrTextUtils {
         final unitCost = values[1]!;
         final name = normalizedLine.substring(0, matches[0].start)
             .replaceAll(RegExp(r'[|:;•*]+'), ' ')
-            .replaceAll(RegExp(r'\\s+'), ' ').trim();
+            .replaceAll(RegExp(r'\s+'), ' ').trim();
         if (name.length >= 2 && quantity > 0 && unitCost >= 0) {
           parsed.add({
             'product_name': name,
