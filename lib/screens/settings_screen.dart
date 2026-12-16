@@ -226,6 +226,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   Future<void> _setPin() async {
+    final prefs = await SharedPreferences.getInstance();
+    final existingPin = prefs.getString('app_pin_hash');
+    if (existingPin != null && existingPin.isNotEmpty) {
+      if (!await _confirmPinForDataProtection()) return;
+    }
     final first = TextEditingController();
     final second = TextEditingController();
     final ok = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
@@ -260,28 +265,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Future<void> _removePin() async {
     final prefs = await SharedPreferences.getInstance();
     final stored = prefs.getString('app_pin_hash');
-    if (stored == null) return;
-    final controller = TextEditingController();
-    final ok = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
-      title: const Text('إلغاء رمز PIN'),
-      content: TextField(controller: controller, keyboardType: TextInputType.number,
-        obscureText: true, decoration: const InputDecoration(labelText: 'أدخل الرمز الحالي')),
-      actions: [
-        TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('رجوع')),
-        FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('تأكيد')),
-      ],
-    ));
-    if (ok == true && PinSecurity.verify(controller.text, stored)) {
-      await prefs.remove('app_pin_hash');
-      await prefs.remove('pin_failed_attempts');
-      await prefs.remove('pin_lock_until_ms');
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('تم إلغاء رمز PIN')));
-    } else if (ok == true && mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('الرمز غير صحيح')));
-    }
-    controller.dispose();
+    if (stored == null || stored.isEmpty) return;
+    if (!await _confirmPinForDataProtection()) return;
+    await prefs.remove('app_pin_hash');
+    await prefs.remove('pin_failed_attempts');
+    await prefs.remove('pin_lock_until_ms');
+    if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('تم إلغاء رمز PIN')));
   }
 
   @override
