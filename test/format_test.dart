@@ -48,6 +48,20 @@ void main() {
       expect(rows.single['ocr_total_matches'], isTrue);
     });
 
+    test('keeps quantity separate from unit price and supports grouped unit prices', () {
+      final rows = OcrTextUtils.parseInvoiceRows(
+        'Désignation Qté P.U Montant\\nEau 2 150,00 300,00\\nHuile 3 1 250,00 3 750,00',
+      );
+      expect(rows, hasLength(2));
+      expect(rows[0]['quantity'], 2);
+      expect(rows[0]['unit_cost'], 150);
+      expect(rows[0]['ocr_total_matches'], isTrue);
+      expect(rows[1]['quantity'], 3);
+      expect(rows[1]['unit_cost'], 1250);
+      expect(rows[1]['ocr_line_total'], 3750);
+      expect(rows[1]['ocr_total_matches'], isTrue);
+    });
+
     test('normalizes Arabic and Persian digits and rejects invalid text', () {
       expect(OcrTextUtils.normalizeDigits('١٢٣٤۵'), '12345');
       expect(OcrTextUtils.parseLocalizedNumber('غير معروف'), isNull);
