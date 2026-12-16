@@ -91,59 +91,49 @@ class OcrTextUtils {
       final matches = numberToken.allMatches(normalizedLine).toList();
       if (matches.length < 2) continue;
       final tokens = matches.map((m) => m.group(0)!).toList();
+      final starts = matches.map((m) => m.start).toList();
       final values = tokens.map(parseLocalizedNumber).toList();
       if (values.any((v) => v == null)) continue;
 
-      if (tokens.length == 2) {
-        final quantity = values[0]!;
-        final unitCost = values[1]!;
-        final name = normalizedLine.substring(0, matches[0].start)
-            .replaceAll(RegExp(r'[|:;•*]+'), ' ')
-            .replaceAll(RegExp(r'\s+'), ' ').trim();
-        if (name.length >= 2 && quantity > 0 && unitCost >= 0) {
-          parsed.add({
-            'product_name': name,
-            'quantity': quantity,
-            'unit_cost': unitCost,
-            'ocr_line_total': null,
-            'ocr_total_matches': null,
-            'has_detected_header': hasHeader,
-          });
-        }
-        continue;
+      // Rejoin OCR-split thousands groups from the right, but only when a
+      // separate quantity and unit-price column remain to their left.
+      bool isThousandsPair(int left, int right) =>
+          left >= 0 &&
+          RegExp(r'^\d{1,3}$').hasMatch(tokens[left]) &&
+          RegExp(r'^\d{3}[.,]\d{1,2}$').hasMatch(tokens[right]);
+      if (tokens.length >= 4 && isThousandsPair(tokens.length - 2, tokens.length - 1)) {
+        final left = tokens.length - 2;
+        tokens[left] = tokens[left] + tokens[left + 1];
+        values[left] = parseLocalizedNumber(tokens[left]);
+        tokens.removeAt(left + 1);
+        values.removeAt(left + 1);
+        starts.removeAt(left + 1);
+      }
+      if (tokens.length >= 3 && isThousandsPair(tokens.length - 3, tokens.length - 2)) {
+        final left = tokens.length - 3;
+        tokens[left] = tokens[left] + tokens[left + 1];
+        values[left] = parseLocalizedNumber(tokens[left]);
+        tokens.removeAt(left + 1);
+        values.removeAt(left + 1);
+        starts.removeAt(left + 1);
       }
 
-      // The last amount is the line total; the previous amount is unit price.
-      // If OCR split a thousands-grouped unit price ("1 250,00"), merge that
-      // group only when another numeric token remains for the quantity.
-      var totalIndex = tokens.length - 1;
-      var unitIndex = totalIndex - 1;
-      if (unitIndex < 1) continue;
-      var quantityIndex = unitIndex - 1;
-      var unitCost = values[unitIndex]!;
-      final possibleThousands = tokens[quantityIndex];
-      final unitToken = tokens[unitIndex];
-      if (quantityIndex >= 1 &&
-          RegExp(r'^\d{1,3}$').hasMatch(possibleThousands) &&
-          RegExp(r'^\d{3}[.,]\d{1,2}$').hasMatch(unitToken)) {
-        unitCost = parseLocalizedNumber(possibleThousands + unitToken)!;
-        quantityIndex -= 1;
-      }
-      if (quantityIndex < 0) continue;
-      final quantity = values[quantityIndex]!;
-      final lineTotal = values[totalIndex]!;
+      if (tokens.length < 2 || values.any((v) => v == null)) continue;
+      final quantity = values[0]!;
+      final unitCost = values[1]!;
+      final lineTotal = tokens.length >= 3 ? values[2] : null;
       if (quantity <= 0 || unitCost < 0) continue;
 
-      // The product description is everything before the first numeric column.
-      final nameEnd = matches[quantityIndex].start;
-      final name = normalizedLine.substring(0, nameEnd)
+      final name = normalizedLine.substring(0, starts[0])
           .replaceAll(RegExp(r'[|:;•*]+'), ' ')
           .replaceAll(RegExp(r'\s+'), ' ').trim();
       if (name.length < 2 || RegExp(r'^[-./\s]+$').hasMatch(name)) continue;
 
       final expectedTotal = quantity * unitCost;
-      final totalMatches = (expectedTotal - lineTotal).abs() <=
-          (lineTotal.abs() * 0.01).clamp(0.05, 1.0);
+      final totalMatches = lineTotal == null
+          ? null
+          : (expectedTotal - lineTotal).abs() <=
+              (lineTotal.abs() * 0.01).clamp(0.05, 1.0);
       parsed.add({
         'product_name': name,
         'quantity': quantity,
