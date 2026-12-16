@@ -875,6 +875,42 @@ void main() {
     expect((await db.getCustomers()).single.name, 'عميل النسخة');
     expect(await db.getEntries(customerId), hasLength(1));
 
+    // Reject structurally invalid rows before the live database is touched.
+    final unknownColumnBackup = Map<String, dynamic>.from(backup)
+      ..['customers'] = [
+        Map<String, dynamic>.from((backup['customers'] as List).single)
+          ..['unexpected_field'] = 'not-supported',
+      ];
+    await expectLater(
+      db.importData(jsonEncode(unknownColumnBackup)),
+      throwsFormatException,
+    );
+
+    final missingRequiredColumnBackup = Map<String, dynamic>.from(backup)
+      ..['customers'] = [
+        Map<String, dynamic>.from((backup['customers'] as List).single)
+          ..remove('name'),
+      ];
+    await expectLater(
+      db.importData(jsonEncode(missingRequiredColumnBackup)),
+      throwsFormatException,
+    );
+
+    final brokenRelationBackup = Map<String, dynamic>.from(backup)
+      ..['entries'] = [
+        Map<String, dynamic>.from((backup['entries'] as List).single)
+          ..['customer_id'] = 999999,
+      ];
+    await expectLater(
+      db.importData(jsonEncode(brokenRelationBackup)),
+      throwsA(isA<Exception>()),
+    );
+
+    // Every rejected import must leave the current customer and ledger intact.
+    expect((await db.getCustomers()).single.name, 'عميل النسخة');
+    expect((await db.getCustomers()).single.balance, 450);
+    expect(await db.getEntries(customerId), hasLength(1));
+
     final legacyBackup = Map<String, dynamic>.from(backup)
       ..['version'] = 7
       ..remove('supplier_return_cash_refunds');
