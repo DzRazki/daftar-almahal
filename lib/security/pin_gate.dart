@@ -18,6 +18,7 @@ class _PinGateState extends State<PinGate> with WidgetsBindingObserver {
   final _pin = TextEditingController();
   Future<String?>? _storedPin;
   bool _unlocked = false;
+  bool _initialSplashComplete = false;
   String? _error;
 
   @override
@@ -25,6 +26,10 @@ class _PinGateState extends State<PinGate> with WidgetsBindingObserver {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _storedPin = _readPin();
+    // Keep the existing branded splash visible before asking for the PIN.
+    Future<void>.delayed(const Duration(seconds: 2), () {
+      if (mounted) setState(() => _initialSplashComplete = true);
+    });
   }
 
   Future<String?> _readPin() async {
@@ -63,7 +68,9 @@ class _PinGateState extends State<PinGate> with WidgetsBindingObserver {
           return const Scaffold(body: Center(child: CircularProgressIndicator()));
         }
         final stored = snapshot.data;
-        if (stored == null || _unlocked) return widget.child;
+        if (stored == null || _unlocked || !_initialSplashComplete) {
+          return widget.child;
+        }
         return Directionality(
           textDirection: TextDirection.rtl,
           child: Scaffold(
