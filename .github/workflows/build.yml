@@ -25,6 +25,14 @@ jobs:
             curl --fail --location --retry 3 --output "assets/tessdata/${language}.traineddata" "https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/main/${language}.traineddata"
             test -s "assets/tessdata/${language}.traineddata"
           done
+      - name: Download Arabic PDF font
+        run: |
+          mkdir -p assets/fonts
+          FONT_REVISION="35ddfc50b8c0dda6a1e0eb5d48d962c26a2ec5ff"
+          curl --fail --location --retry 3 --output assets/fonts/NotoNaskhArabic.ttf "https://raw.githubusercontent.com/google/fonts/${FONT_REVISION}/ofl/notonaskharabic/NotoNaskhArabic%5Bwght%5D.ttf"
+          test -s assets/fonts/NotoNaskhArabic.ttf
+          curl --fail --location --retry 3 --output assets/fonts/OFL.txt "https://raw.githubusercontent.com/google/fonts/${FONT_REVISION}/ofl/notonaskharabic/OFL.txt"
+          test -s assets/fonts/OFL.txt
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
         with:

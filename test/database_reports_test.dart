@@ -38,6 +38,30 @@ void main() {
     expect(await db.getStoreProfile(), containsPair('name', 'متجر النسخة'));
   });
 
+  test('incomplete backup is rejected without replacing current data', () async {
+    final db = AppDatabase.instance;
+    final raw = await db.database;
+    await raw.delete('entries');
+    await raw.delete('customers');
+    final customerId = await db.addCustomer(Customer(
+      id: null,
+      name: 'زبون يجب أن يبقى',
+      createdAt: DateTime(2026, 12, 16),
+    ));
+
+    final backup = await db.exportData();
+    backup.remove('sales');
+    await expectLater(
+      db.importData(jsonEncode(backup)),
+      throwsA(isA<FormatException>()),
+    );
+
+    final customers = await db.getCustomers();
+    expect(customers, hasLength(1));
+    expect(customers.single.id, customerId);
+    expect(customers.single.name, 'زبون يجب أن يبقى');
+  });
+
   test('monthly totals include only entries inside the selected month', () async {
     final db = AppDatabase.instance;
     final raw = await db.database;

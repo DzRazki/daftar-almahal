@@ -47,6 +47,7 @@ flutter:
     - assets/tessdata_config.json
     - assets/tessdata/
     - assets/invoices/
+    - assets/fonts/
     - assets/images/matjari_hero.webp
     - assets/images/gold_home.png
     - assets/images/gold_invoices.png

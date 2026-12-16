@@ -7,6 +7,7 @@ import 'package:intl/intl.dart';
 import 'package:path_provider/path_provider.dart';
 
 import '../db/app_database.dart';
+import 'pdf_arabic_font.dart';
 
 class MonthlyReportPdfService {
   static final HtmlToPdfConverter _converter = HtmlToPdfConverter();
@@ -143,10 +144,10 @@ class MonthlyReportPdfService {
     };
 
     final template = await rootBundle.loadString('assets/invoices/monthly-report.html');
-    final html = template.replaceFirst(
+    final html = await PdfArabicFont.embed(template.replaceFirst(
       '</body>',
       '<script>renderMonthlyReport(${_safeJson(data)});</script></body>',
-    );
+    ));
     final directory = await getTemporaryDirectory();
     return _converter.convertHtmlToPdf(
       html: html,

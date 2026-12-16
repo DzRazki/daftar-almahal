@@ -55,7 +55,90 @@ class _SettingsScreenState extends State<SettingsScreen> {
     }
   }
 
+  Future<bool> _confirmPinForDataProtection() async {
+    final prefs = await SharedPreferences.getInstance();
+    final stored = prefs.getString('app_pin_hash');
+    if (stored == null || stored.isEmpty) return true;
+
+    final now = DateTime.now().millisecondsSinceEpoch;
+    final lockedUntil = prefs.getInt('pin_lock_until_ms') ?? 0;
+    if (lockedUntil > now) {
+      final seconds = ((lockedUntil - now) / 1000).ceil();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('محاولات كثيرة. أعد المحاولة بعد $seconds ثانية.')),
+        );
+      }
+      return false;
+    }
+
+    final controller = TextEditingController();
+    final entered = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('تأكيد رمز PIN'),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          keyboardType: TextInputType.number,
+          maxLength: 6,
+          obscureText: true,
+          decoration: const InputDecoration(
+            labelText: 'أدخل رمز PIN للمتابعة',
+            border: OutlineInputBorder(),
+          ),
+          onSubmitted: (value) => Navigator.pop(ctx, value.trim()),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('إلغاء')),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, controller.text.trim()),
+            child: const Text('تأكيد'),
+          ),
+        ],
+      ),
+    );
+    controller.dispose();
+    if (entered == null) return false;
+
+    if (PinSecurity.verify(entered, stored)) {
+      if (PinSecurity.needsUpgrade(stored)) {
+        await prefs.setString('app_pin_hash', PinSecurity.createHash(entered));
+      }
+      await prefs.remove('pin_failed_attempts');
+      await prefs.remove('pin_lock_until_ms');
+      return true;
+    }
+
+    final attempts = (prefs.getInt('pin_failed_attempts') ?? 0) + 1;
+    await prefs.setInt('pin_failed_attempts', attempts);
+    var lockDuration = 0;
+    if (attempts >= 12) {
+      lockDuration = 15 * 60;
+    } else if (attempts >= 10) {
+      lockDuration = 5 * 60;
+    } else if (attempts >= 7) {
+      lockDuration = 60;
+    } else if (attempts >= 5) {
+      lockDuration = 30;
+    }
+    if (lockDuration > 0) {
+      await prefs.setInt('pin_lock_until_ms', now + lockDuration * 1000);
+    }
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(lockDuration > 0
+              ? 'رمز PIN غير صحيح. أوقفنا المحاولات لمدة $lockDuration ثانية.'
+              : 'رمز PIN غير صحيح.'),
+        ),
+      );
+    }
+    return false;
+  }
+
   Future<void> _backup() => _run(() async {
+    if (!await _confirmPinForDataProtection()) return;
     final data = await AppDatabase.instance.exportData();
     final bytes = utf8.encode(const JsonEncoder.withIndent('  ').convert(data));
     final file = await _writeTemp('daftar-almahal-backup.json', bytes);
@@ -75,6 +158,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       ],
     ));
     if (yes != true) return;
+    if (!await _confirmPinForDataProtection()) return;
     await AppDatabase.instance.importData(utf8.decode(picked.files.single.bytes!));
     if (mounted) ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(content: Text('تم استرجاع البيانات بنجاح')));

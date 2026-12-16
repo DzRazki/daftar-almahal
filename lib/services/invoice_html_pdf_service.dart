@@ -6,6 +6,7 @@ import 'package:intl/intl.dart';
 import 'package:path_provider/path_provider.dart';
 
 import '../db/app_database.dart';
+import 'pdf_arabic_font.dart';
 
 class InvoiceHtmlPdfService {
   static final HtmlToPdfConverter _converter = HtmlToPdfConverter();
@@ -39,7 +40,7 @@ class InvoiceHtmlPdfService {
       'if (false) render${function == 'renderInvoice' ? 'Invoice' : 'Receipt'}(SAMPLE);',
     );
     final script = '<script>$function(${_safeJson(data)});</script>';
-    return html.replaceFirst('</body>', '$script</body>');
+    return PdfArabicFont.embed(html.replaceFirst('</body>', '$script</body>'));
   }
 
   static Future<File> _convert({
