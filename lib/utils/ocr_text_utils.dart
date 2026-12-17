@@ -144,7 +144,7 @@ class OcrTextUtils {
         'unit_cost': unitCost,
         'ocr_line_total': lineTotal,
         'ocr_total_matches': totalMatches,
-        'has_detected_header': hasHeader,
+        'has_detected_header': true,
       });
       if (parsed.length >= 30) break;
     }
