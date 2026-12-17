@@ -32,6 +32,7 @@ dependencies:
   tesseract_ocr: ^0.6.0
   image: ^4.3.0
   crypto: ^3.0.6
+  supabase_flutter: ^2.18.5
 
 dev_dependencies:
   sqflite_common_ffi: ^2.3.4
