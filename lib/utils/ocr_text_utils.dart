@@ -56,9 +56,9 @@ class OcrTextUtils {
   /// Rows are never persisted here; callers must show them for review.
   static List<Map<String, Object?>> parseInvoiceRows(String rawText) {
     final lines = rawText.split(RegExp(r'\r?\n'));
-    var hasHeader = false;
-    for (final raw in lines) {
-      final header = normalizeArabic(raw).toLowerCase();
+    var headerIndex = -1;
+    for (var i = 0; i < lines.length; i++) {
+      final header = normalizeArabic(lines[i]).toLowerCase();
       final hasQuantity = header.contains('qte') || header.contains('qté') ||
           header.contains('quantite') || header.contains('quantité') ||
           header.contains('الكمية') || header.contains('كمية');
@@ -66,17 +66,21 @@ class OcrTextUtils {
           header.contains('prix unitaire') || header.contains('سعر الوحدة') ||
           header.contains('ثمن الوحدة');
       if (hasQuantity && hasUnitPrice) {
-        hasHeader = true;
+        headerIndex = i;
         break;
       }
     }
+
+    // Never interpret dates, invoice numbers, phone numbers or store details
+    // above the item-table header as product quantities or prices.
+    if (headerIndex < 0) return <Map<String, Object?>>[];
 
     // OCR frequently inserts spaces between the quantity and the unit price.
     // Tokenize decimal/integer values separately, then read the numeric columns
     // from the right: line total, unit price, quantity.
     final numberToken = RegExp(r'\d+(?:[.,]\d{1,2})?');
     final parsed = <Map<String, Object?>>[];
-    for (final rawLine in lines) {
+    for (final rawLine in lines.skip(headerIndex + 1)) {
       final line = rawLine.trim();
       if (line.length < 4) continue;
       final lower = normalizeArabic(line).toLowerCase();
