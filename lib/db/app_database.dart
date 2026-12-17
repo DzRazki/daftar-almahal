@@ -148,6 +148,7 @@ class AppDatabase {
       await txn.update('sales', {'store_profile_json': snapshot}, where: "store_profile_json='{}'");
       await txn.update('purchase_invoices', {'store_profile_json': snapshot}, where: "store_profile_json='{}'");
     });
+    await _refreshAutomaticBackup();
   }
 
   Future<void> _createInvoiceStoreSnapshots(DatabaseExecutor db) async {
@@ -698,6 +699,7 @@ class AppDatabase {
       if (rows.isEmpty) throw StateError('فاتورة الشراء غير موجودة');
       await txn.update('purchase_invoices', {'invoice_number': invoiceNumber.trim()}, where: 'id=?', whereArgs: [invoiceId]);
     });
+    await _refreshAutomaticBackup();
   }
 
   Future<Map<String, Object?>?> getPurchaseInvoiceDetails(int invoiceId) async {
@@ -826,9 +828,12 @@ class AppDatabase {
       'email': email.trim(), 'nif': nif.trim(), 'rc': rc.trim(), 'nis': nis.trim(), 'note': note.trim(),
     };
     if (values['name']!.isEmpty) throw ArgumentError('اسم المورد مطلوب');
-    if (id == null) return db.insert('suppliers', {...values, 'created_at': DateTime.now().toIso8601String()});
-    await db.update('suppliers', values, where: 'id=?', whereArgs: [id]);
-    return id;
+    final savedId = id == null
+        ? await db.insert('suppliers', {...values, 'created_at': DateTime.now().toIso8601String()})
+        : id;
+    if (id != null) await db.update('suppliers', values, where: 'id=?', whereArgs: [id]);
+    await _refreshAutomaticBackup();
+    return savedId;
   }
 
   Future<int> addSupplierEntry({required int supplierId, required String type, required double amount, String note = ''}) async {
@@ -838,10 +843,12 @@ class AppDatabase {
     final db = await database;
     final found = await db.query('suppliers', columns: ['id'], where: 'id=?', whereArgs: [supplierId]);
     if (found.isEmpty) throw StateError('المورد غير موجود');
-    return db.insert('supplier_entries', {
+    final id = await db.insert('supplier_entries', {
       'supplier_id': supplierId, 'type': type, 'amount': amount,
       'note': note, 'created_at': DateTime.now().toIso8601String(),
     });
+    await _refreshAutomaticBackup();
+    return id;
   }
 
   Future<List<Map<String, Object?>>> getSupplierEntries(int supplierId) async {
@@ -1148,6 +1155,7 @@ class AppDatabase {
       'alert_days': alertDays,
       'daily_notification': dailyNotification ? 1 : 0,
     }, conflictAlgorithm: ConflictAlgorithm.replace);
+    await _refreshAutomaticBackup();
   }
 
   Future<List<Map<String, Object?>>> getExpiryAlerts({int? alertDays}) async {
@@ -1510,9 +1518,10 @@ class AppDatabase {
     final db = await database;
     final now = DateTime.now().toIso8601String();
     final values = <String, Object?>{...product, 'updated_at': now};
+    late final int savedId;
     if (values['id'] == null) {
       values['created_at'] = now;
-      final result = await db.transaction((txn) async {
+      savedId = await db.transaction((txn) async {
         final duplicates = await txn.rawQuery('''
           SELECT id FROM products
           WHERE lower(trim(name))=lower(trim(?)) AND buy_price=? AND sell_price=?
@@ -1523,44 +1532,45 @@ class AppDatabase {
         }
         return txn.insert('products', values..remove('id'));
       });
+    } else {
+      final id = values.remove('id') as int;
+      savedId = await db.transaction((txn) async {
+        final rows = await txn.query('products', where: 'id=?', whereArgs: [id]);
+        if (rows.isEmpty) throw StateError('المنتج غير موجود');
+        final duplicates = await txn.rawQuery('''
+          SELECT id FROM products
+          WHERE lower(trim(name))=lower(trim(?)) AND buy_price=? AND sell_price=? AND id!=?
+          LIMIT 1
+        ''', [values['name'], values['buy_price'], values['sell_price'], id]);
+        if (duplicates.isNotEmpty) {
+          throw StateError('يوجد منتج آخر بنفس الاسم وسعر الشراء وسعر البيع');
+        }
+        final current = (rows.first['quantity'] as num).toDouble();
+        final next = (values['quantity'] as num?)?.toDouble() ?? current;
+        final batchRows = await txn.rawQuery(
+          'SELECT COALESCE(SUM(remaining_quantity),0) AS quantity FROM stock_batches WHERE product_id=?',
+          [id],
+        );
+        final tracked = (batchRows.first['quantity'] as num).toDouble();
+        if (next < tracked - 0.000001) {
+          throw StateError('لا يمكن تخفيض الكمية إلى أقل من مجموع دفعات الشراء المتبقية. استخدم تسوية الدفعة من تفاصيل الصلاحية.');
+        }
+        await txn.update('products', values, where: 'id=?', whereArgs: [id]);
+        final delta = next - current;
+        if (delta.abs() > 0.000001) {
+          await txn.insert('stock_movements', {
+            'product_id': id,
+            'type': delta > 0 ? 'in' : 'out',
+            'quantity': delta.abs(),
+            'note': 'تعديل كمية المنتج من بطاقة المنتج',
+            'created_at': now,
+          });
+        }
+        return id;
+      });
     }
-    final id = values.remove('id') as int;
-    return db.transaction((txn) async {
-      final rows = await txn.query('products', where: 'id=?', whereArgs: [id]);
-      if (rows.isEmpty) throw StateError('المنتج غير موجود');
-      final duplicates = await txn.rawQuery('''
-        SELECT id FROM products
-        WHERE lower(trim(name))=lower(trim(?)) AND buy_price=? AND sell_price=? AND id!=?
-        LIMIT 1
-      ''', [values['name'], values['buy_price'], values['sell_price'], id]);
-      if (duplicates.isNotEmpty) {
-        throw StateError('يوجد منتج آخر بنفس الاسم وسعر الشراء وسعر البيع');
-      }
-      final current = (rows.first['quantity'] as num).toDouble();
-      final next = (values['quantity'] as num?)?.toDouble() ?? current;
-      final batchRows = await txn.rawQuery(
-        'SELECT COALESCE(SUM(remaining_quantity),0) AS quantity FROM stock_batches WHERE product_id=?',
-        [id],
-      );
-      final tracked = (batchRows.first['quantity'] as num).toDouble();
-      if (next < tracked - 0.000001) {
-        throw StateError('لا يمكن تخفيض الكمية إلى أقل من مجموع دفعات الشراء المتبقية. استخدم تسوية الدفعة من تفاصيل الصلاحية.');
-      }
-      await txn.update('products', values, where: 'id=?', whereArgs: [id]);
-      final delta = next - current;
-      if (delta.abs() > 0.000001) {
-        await txn.insert('stock_movements', {
-          'product_id': id,
-          'type': delta > 0 ? 'in' : 'out',
-          'quantity': delta.abs(),
-          'note': 'تعديل كمية المنتج من بطاقة المنتج',
-          'created_at': now,
-        });
-      }
-      return id;
-    });
     await _refreshAutomaticBackup();
-    return result;
+    return savedId;
   }
 
   Future<void> archiveProduct(int productId) async {
