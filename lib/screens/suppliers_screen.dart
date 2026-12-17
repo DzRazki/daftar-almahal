@@ -98,7 +98,7 @@ class _SuppliersScreenState extends State<SuppliersScreen> {
 
     try {
       final existing = List<Map<String, Object?>>.from(await AppDatabase.instance.getSuppliers());
-      String key(String value) => value.trim().toLowerCase().replaceAll(RegExp(r'\\s+'), ' ');
+      String key(String value) => value.trim().toLowerCase().replaceAll(RegExp(r'\s+'), ' ');
       var added = 0;
       var updated = 0;
       for (final record in imported) {
@@ -317,9 +317,9 @@ class _SuppliersScreenState extends State<SuppliersScreen> {
                           break;
                         }
                         final allSuppliers = await AppDatabase.instance.getSuppliers();
-                        final normalized = supplierName.toLowerCase().replaceAll(RegExp(r'\\s+'), ' ').trim();
+                        final normalized = supplierName.toLowerCase().replaceAll(RegExp(r'\s+'), ' ').trim();
                         final matched = allSuppliers.where((item) =>
-                          item['name'].toString().toLowerCase().replaceAll(RegExp(r'\\s+'), ' ').trim() == normalized
+                          item['name'].toString().toLowerCase().replaceAll(RegExp(r'\s+'), ' ').trim() == normalized
                         ).toList();
                         final supplierId = matched.isNotEmpty
                           ? matched.first['id'] as int
