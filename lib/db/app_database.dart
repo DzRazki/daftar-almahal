@@ -10,12 +10,28 @@ class AppDatabase {
   static final AppDatabase instance = AppDatabase._();
   Database? _db;
   bool _autoBackupRunning = false;
+  bool _autoBackupPending = false;
+  bool _autoBackupInitialized = false;
 
   /// Refreshes one local backup using a validated temporary file and atomic rename.
   /// A failed refresh never deletes or overwrites the last known-good backup.
   Future<void> _refreshAutomaticBackup() async {
-    if (_autoBackupRunning) return;
+    if (_autoBackupRunning) {
+      _autoBackupPending = true;
+      return;
+    }
     _autoBackupRunning = true;
+    try {
+      do {
+        _autoBackupPending = false;
+        await _writeAutomaticBackupSnapshot();
+      } while (_autoBackupPending);
+    } finally {
+      _autoBackupRunning = false;
+    }
+  }
+
+  Future<void> _writeAutomaticBackupSnapshot() async {
     File? temporary;
     try {
       final db = await database;
@@ -28,22 +44,19 @@ class AppDatabase {
       if (decoded is! Map) throw const FormatException('Invalid automatic backup snapshot');
       await _validateBackup(decoded, db);
       await temporary.writeAsString(encoded, flush: true);
-      // Re-read the completed file before replacing the previous backup.
       final check = jsonDecode(await temporary.readAsString());
       if (check is! Map || check['format'] != 'daftar-almahal-backup' ||
           check['version'] != 13) {
         throw const FormatException('Automatic backup verification failed');
       }
       await _validateBackup(check, db);
+      // On Android, rename within the same directory atomically replaces the old file.
       await temporary.rename(target.path);
     } catch (error, stack) {
-      // Keep the previous backup intact; the business transaction already committed.
       stderr.writeln('Automatic backup refresh failed: $error\n$stack');
       if (temporary != null && await temporary.exists()) {
         try { await temporary.delete(); } catch (_) {}
       }
-    } finally {
-      _autoBackupRunning = false;
     }
   }
 
@@ -114,6 +127,10 @@ class AppDatabase {
       },
       onConfigure: (db) async => db.execute('PRAGMA foreign_keys = ON'),
     );
+    if (!_autoBackupInitialized) {
+      _autoBackupInitialized = true;
+      await _refreshAutomaticBackup();
+    }
     return _db!;
   }
 
