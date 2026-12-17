@@ -5,14 +5,23 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_pdf_export/flutter_pdf_export.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import 'app_brand.dart';
 import 'services/expiry_notification_service.dart';
 import 'screens/home_screen.dart';
 import 'screens/splash_screen.dart';
 import 'security/pin_gate.dart';
 
-void main() {
+const supabaseUrl = 'https://kgyfnzmnodgbnywxvyea.supabase.co';
+const supabasePublishableKey = 'sb_publishable_OaL9OV5BeFp_NmvPb58Aww_qrQQYETW';
+
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  try {
+    await Supabase.initialize(url: supabaseUrl, publishableKey: supabasePublishableKey);
+  } catch (_) {
+    // Account services must never prevent offline SQLite startup.
+  }
   runApp(const DaftarAlmahalApp());
   unawaited(ExpiryNotificationService.initialize().catchError((_) {}));
   // Download/cache the Arabic font while connectivity is available so later
