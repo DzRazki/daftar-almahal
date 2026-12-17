@@ -1,4 +1,4 @@
-// ignore_for_file: use_build_context_synchronously
+// ignore_for_file: use_build_context_synchronously, deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -21,7 +21,11 @@ class _AccountScreenState extends State<AccountScreen> {
   bool _messageIsError = false;
 
   SupabaseClient? get _client {
-    try { return Supabase.instance.client; } catch (_) { return null; }
+    try {
+      return Supabase.instance.client;
+    } catch (_) {
+      return null;
+    }
   }
 
   @override
@@ -42,7 +46,10 @@ class _AccountScreenState extends State<AccountScreen> {
       });
       return;
     }
-    setState(() { _busy = true; _message = null; });
+    setState(() {
+      _busy = true;
+      _message = null;
+    });
     try {
       if (_creating) {
         final response = await client.auth.signUp(
@@ -76,11 +83,23 @@ class _AccountScreenState extends State<AccountScreen> {
 
   String _friendlyAuthError(AuthException error) {
     final message = error.message.toLowerCase();
-    if (message.contains('invalid login credentials')) return 'البريد الإلكتروني أو كلمة المرور غير صحيحة.';
-    if (message.contains('already registered') || message.contains('user already registered')) return 'هذا البريد مسجل مسبقاً. اختر تسجيل الدخول.';
-    if (message.contains('password') && (message.contains('weak') || message.contains('short'))) return 'كلمة المرور ضعيفة. استخدم 8 أحرف على الأقل.';
-    if (message.contains('email not confirmed')) return 'أكد بريدك الإلكتروني أولاً من رسالة Supabase.';
-    if (message.contains('rate limit')) return 'محاولات كثيرة. انتظر قليلاً ثم أعد المحاولة.';
+    if (message.contains('invalid login credentials')) {
+      return 'البريد الإلكتروني أو كلمة المرور غير صحيحة.';
+    }
+    if (message.contains('already registered') ||
+        message.contains('user already registered')) {
+      return 'هذا البريد مسجل مسبقاً. اختر تسجيل الدخول.';
+    }
+    if (message.contains('password') &&
+        (message.contains('weak') || message.contains('short'))) {
+      return 'كلمة المرور ضعيفة. استخدم 8 أحرف على الأقل.';
+    }
+    if (message.contains('email not confirmed')) {
+      return 'أكد بريدك الإلكتروني أولاً من رسالة Supabase.';
+    }
+    if (message.contains('rate limit')) {
+      return 'محاولات كثيرة. انتظر قليلاً ثم أعد المحاولة.';
+    }
     return 'تعذر إتمام العملية: ${error.message}';
   }
 
@@ -90,15 +109,19 @@ class _AccountScreenState extends State<AccountScreen> {
     setState(() => _busy = true);
     try {
       await client.auth.signOut();
-      if (mounted) setState(() {
-        _message = 'تم تسجيل الخروج. بياناتك المحلية لم تتغير.';
-        _messageIsError = false;
-      });
+      if (mounted) {
+        setState(() {
+          _message = 'تم تسجيل الخروج. بياناتك المحلية لم تتغير.';
+          _messageIsError = false;
+        });
+      }
     } catch (_) {
-      if (mounted) setState(() {
-        _message = 'تعذر تسجيل الخروج. حاول مجدداً.';
-        _messageIsError = true;
-      });
+      if (mounted) {
+        setState(() {
+          _message = 'تعذر تسجيل الخروج. حاول مجدداً.';
+          _messageIsError = true;
+        });
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -118,17 +141,19 @@ class _AccountScreenState extends State<AccountScreen> {
               padding: const EdgeInsets.all(18),
               child: Column(
                 children: [
-                  const Icon(Icons.cloud_done_outlined, size: 44, color: Color(0xFF176B57)),
+                  const Icon(Icons.cloud_done_outlined,
+                      size: 44, color: Color(0xFF176B57)),
                   const SizedBox(height: 10),
                   Text(
                     user == null ? 'حساب متجري' : 'الحساب متصل',
-                    style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+                    style: const TextStyle(
+                        fontSize: 20, fontWeight: FontWeight.bold),
                   ),
                   const SizedBox(height: 6),
                   Text(
                     user == null
-                      ? 'أنشئ حساباً لحماية إمكانية استرجاع بيانات متجرك عند تغيير الهاتف.'
-                      : user.email ?? '',
+                        ? 'أنشئ حساباً لحماية إمكانية استرجاع بيانات متجرك عند تغيير الهاتف.'
+                        : user.email ?? '',
                     textAlign: TextAlign.center,
                   ),
                 ],
@@ -140,7 +165,8 @@ class _AccountScreenState extends State<AccountScreen> {
             const Card(
               child: Padding(
                 padding: EdgeInsets.all(14),
-                child: Text('تم ربط الحساب. المزامنة ونقل بيانات SQLite إلى السحابة لم يتم تفعيلهما بعد؛ بيانات هذا الهاتف تبقى محلية كما هي.'),
+                child: Text(
+                    'تم ربط الحساب. المزامنة ونقل بيانات SQLite إلى السحابة لم يتم تفعيلهما بعد؛ بيانات هذا الهاتف تبقى محلية كما هي.'),
               ),
             ),
             const SizedBox(height: 12),
@@ -152,14 +178,22 @@ class _AccountScreenState extends State<AccountScreen> {
           ] else ...[
             SegmentedButton<bool>(
               segments: const [
-                ButtonSegment(value: false, label: Text('تسجيل الدخول'), icon: Icon(Icons.login)),
-                ButtonSegment(value: true, label: Text('إنشاء حساب'), icon: Icon(Icons.person_add_alt_1)),
+                ButtonSegment(
+                    value: false,
+                    label: Text('تسجيل الدخول'),
+                    icon: Icon(Icons.login)),
+                ButtonSegment(
+                    value: true,
+                    label: Text('إنشاء حساب'),
+                    icon: Icon(Icons.person_add_alt_1)),
               ],
               selected: {_creating},
-              onSelectionChanged: _busy ? null : (value) => setState(() {
-                _creating = value.first;
-                _message = null;
-              }),
+              onSelectionChanged: _busy
+                  ? null
+                  : (value) => setState(() {
+                        _creating = value.first;
+                        _message = null;
+                      }),
             ),
             const SizedBox(height: 16),
             Form(
@@ -170,9 +204,12 @@ class _AccountScreenState extends State<AccountScreen> {
                     TextFormField(
                       controller: _storeName,
                       textInputAction: TextInputAction.next,
-                      decoration: const InputDecoration(labelText: 'اسم المتجر'),
-                      validator: (value) => _creating && (value == null || value.trim().isEmpty)
-                        ? 'أدخل اسم المتجر.' : null,
+                      decoration:
+                          const InputDecoration(labelText: 'اسم المتجر'),
+                      validator: (value) =>
+                          _creating && (value == null || value.trim().isEmpty)
+                              ? 'أدخل اسم المتجر.'
+                              : null,
                     ),
                     const SizedBox(height: 12),
                   ],
@@ -196,13 +233,18 @@ class _AccountScreenState extends State<AccountScreen> {
                   TextFormField(
                     controller: _password,
                     obscureText: _obscure,
-                    onFieldSubmitted: (_) { if (!_busy) _submit(); },
+                    onFieldSubmitted: (_) {
+                      if (!_busy) _submit();
+                    },
                     decoration: InputDecoration(
                       labelText: 'كلمة المرور',
                       prefixIcon: const Icon(Icons.lock_outline),
                       suffixIcon: IconButton(
-                        onPressed: () => setState(() => _obscure = !_obscure),
-                        icon: Icon(_obscure ? Icons.visibility_outlined : Icons.visibility_off_outlined),
+                        onPressed: () =>
+                            setState(() => _obscure = !_obscure),
+                        icon: Icon(_obscure
+                            ? Icons.visibility_outlined
+                            : Icons.visibility_off_outlined),
                       ),
                     ),
                     validator: (value) {
@@ -220,11 +262,12 @@ class _AccountScreenState extends State<AccountScreen> {
                     child: FilledButton(
                       onPressed: _busy ? null : _submit,
                       child: _busy
-                        ? const SizedBox(
-                            width: 20, height: 20,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : Text(_creating ? 'إنشاء الحساب' : 'تسجيل الدخول'),
+                          ? const SizedBox(
+                              width: 20,
+                              height: 20,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : Text(_creating ? 'إنشاء الحساب' : 'تسجيل الدخول'),
                     ),
                   ),
                 ],
@@ -235,7 +278,10 @@ class _AccountScreenState extends State<AccountScreen> {
             const SizedBox(height: 14),
             Text(
               _message!,
-              style: TextStyle(color: _messageIsError ? Colors.red.shade700 : const Color(0xFF176B57)),
+              style: TextStyle(
+                  color: _messageIsError
+                      ? Colors.red.shade700
+                      : const Color(0xFF176B57)),
               textAlign: TextAlign.center,
             ),
           ],
