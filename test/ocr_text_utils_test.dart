@@ -9,7 +9,7 @@ Fournisseur: Marché Central
 Facture N°: 2026-12-17
 Date: 17/12/2026
 Qte | Désignation | P.U | Total
-10 | Lait longue durée | 90 | 900
+Lait longue durée | 10 | 90 | 900
 ''';
 
       final rows = OcrTextUtils.parseInvoiceRows(text);
