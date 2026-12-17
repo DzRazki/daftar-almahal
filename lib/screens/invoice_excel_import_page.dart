@@ -156,10 +156,12 @@ class _InvoiceExcelImportPageState extends State<InvoiceExcelImportPage> {
         });
       }
     } catch (e) {
-      if (mounted) setState(() {
-        _invoices.clear();
-        _error = e.toString().replaceFirst('Exception: ', '');
-      });
+      if (mounted) {
+        setState(() {
+          _invoices.clear();
+          _error = e.toString().replaceFirst('Exception: ', '');
+        });
+      }
     } finally {
       if (mounted) setState(() => _reading = false);
     }
