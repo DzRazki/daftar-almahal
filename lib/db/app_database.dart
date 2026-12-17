@@ -9,6 +9,48 @@ class AppDatabase {
   AppDatabase._();
   static final AppDatabase instance = AppDatabase._();
   Database? _db;
+  bool _autoBackupRunning = false;
+
+  /// Refreshes one local backup using a validated temporary file and atomic rename.
+  /// A failed refresh never deletes or overwrites the last known-good backup.
+  Future<void> _refreshAutomaticBackup() async {
+    if (_autoBackupRunning) return;
+    _autoBackupRunning = true;
+    File? temporary;
+    try {
+      final db = await database;
+      final directory = await getDatabasesPath();
+      final target = File(p.join(directory, 'daftar-almahal-auto-backup.json'));
+      temporary = File(p.join(directory, 'daftar-almahal-auto-backup.tmp'));
+      final snapshot = await exportData();
+      final encoded = jsonEncode(snapshot);
+      final decoded = jsonDecode(encoded);
+      if (decoded is! Map) throw const FormatException('Invalid automatic backup snapshot');
+      await _validateBackup(decoded, db);
+      await temporary.writeAsString(encoded, flush: true);
+      // Re-read the completed file before replacing the previous backup.
+      final check = jsonDecode(await temporary.readAsString());
+      if (check is! Map || check['format'] != 'daftar-almahal-backup' ||
+          check['version'] != 13) {
+        throw const FormatException('Automatic backup verification failed');
+      }
+      await _validateBackup(check, db);
+      await temporary.rename(target.path);
+    } catch (error, stack) {
+      // Keep the previous backup intact; the business transaction already committed.
+      stderr.writeln('Automatic backup refresh failed: $error\n$stack');
+      if (temporary != null && await temporary.exists()) {
+        try { await temporary.delete(); } catch (_) {}
+      }
+    } finally {
+      _autoBackupRunning = false;
+    }
+  }
+
+  Future<bool> hasAutomaticBackup() async {
+    final directory = await getDatabasesPath();
+    return File(p.join(directory, 'daftar-almahal-auto-backup.json')).exists();
+  }
 
   Future<Database> get database async {
     if (_db != null) return _db!;
@@ -385,7 +427,7 @@ class AppDatabase {
   }) async {
     if (items.isEmpty) throw ArgumentError('أضف صنفاً واحداً على الأقل');
     final db = await database;
-    return db.transaction((txn) async {
+    final result = await db.transaction((txn) async {
       final supplier = await txn.query('suppliers', columns: ['id'], where: 'id=?', whereArgs: [supplierId]);
       if (supplier.isEmpty) throw StateError('المورد غير موجود');
       final now = (receivedAt ?? DateTime.now()).toIso8601String();
@@ -561,6 +603,8 @@ class AppDatabase {
       }
       return invoiceId;
     });
+    await _refreshAutomaticBackup();
+    return result;
   }
 
   Future<List<Map<String, Object?>>> getPurchaseInvoices({int? supplierId}) async {
@@ -599,7 +643,7 @@ class AppDatabase {
   }) async {
     if (amount <= 0) throw ArgumentError('قيمة الدفعة يجب أن تكون أكبر من صفر');
     final db = await database;
-    return db.transaction((txn) async {
+    final result = await db.transaction((txn) async {
       final rows = await txn.query('purchase_invoices', where: 'id=?', whereArgs: [invoiceId]);
       if (rows.isEmpty) throw StateError('فاتورة الشراء غير موجودة');
       final invoice = rows.first;
@@ -638,6 +682,8 @@ class AppDatabase {
       }, where: 'id=?', whereArgs: [invoiceId]);
       return expenseId;
     });
+    await _refreshAutomaticBackup();
+    return result;
   }
 
   Future<List<Map<String, Object?>>> getPurchaseInvoiceItems(int invoiceId) async {
@@ -854,7 +900,7 @@ class AppDatabase {
     }
     final paidAmount = _roundMoney(paid);
     final db = await database;
-    return db.transaction((txn) async {
+    final result = await db.transaction((txn) async {
       final prepared = <Map<String, Object?>>[];
       final remaining = <int, double>{};
       final batchRemaining = <int, double>{};
@@ -1021,6 +1067,8 @@ class AppDatabase {
       }
       return saleId;
     });
+    await _refreshAutomaticBackup();
+    return result;
   }
 
   Future<List<Map<String, Object?>>> getSales({DateTime? from, DateTime? to}) async {
@@ -1313,7 +1361,7 @@ class AppDatabase {
       throw ArgumentError('بيانات تسوية المخزون غير صالحة');
     }
     final db = await database;
-    return db.transaction((txn) async {
+    final result = await db.transaction((txn) async {
       final rows = await txn.query('stock_batches', where: 'id=?', whereArgs: [batchId]);
       if (rows.isEmpty) throw StateError('دفعة المخزون غير موجودة');
       final batch = rows.first;
@@ -1356,6 +1404,8 @@ class AppDatabase {
         'created_at': now,
       });
     });
+    await _refreshAutomaticBackup();
+    return result;
   }
 
   Future<int> replaceExpiredBatch({
@@ -1366,7 +1416,7 @@ class AppDatabase {
   }) async {
     if (quantity <= 0) throw ArgumentError('الكمية غير صالحة');
     final db = await database;
-    return db.transaction((txn) async {
+    final result = await db.transaction((txn) async {
       final rows = await txn.query('stock_batches', where: 'id=?', whereArgs: [batchId]);
       if (rows.isEmpty) throw StateError('دفعة المخزون غير موجودة');
       final old = rows.first;
@@ -1418,6 +1468,8 @@ class AppDatabase {
       });
       return nextBatchId;
     });
+    await _refreshAutomaticBackup();
+    return result;
   }
 
   Future<List<Map<String, Object?>>> getProducts({String query = ''}) async {
@@ -1460,7 +1512,7 @@ class AppDatabase {
     final values = <String, Object?>{...product, 'updated_at': now};
     if (values['id'] == null) {
       values['created_at'] = now;
-      return db.transaction((txn) async {
+      final result = await db.transaction((txn) async {
         final duplicates = await txn.rawQuery('''
           SELECT id FROM products
           WHERE lower(trim(name))=lower(trim(?)) AND buy_price=? AND sell_price=?
@@ -1507,6 +1559,8 @@ class AppDatabase {
       }
       return id;
     });
+    await _refreshAutomaticBackup();
+    return result;
   }
 
   Future<void> archiveProduct(int productId) async {
