@@ -2,6 +2,7 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+/// Email authentication UI for the Metjari cloud account.
 class AccountScreen extends StatefulWidget {
   const AccountScreen({super.key});
 
