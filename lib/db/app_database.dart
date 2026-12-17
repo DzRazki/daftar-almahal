@@ -1357,6 +1357,8 @@ class AppDatabase {
       if (targetInvoiceId != null) await _refreshPurchaseInvoiceStatus(txn, targetInvoiceId);
       return returnId;
     });
+    await _refreshAutomaticBackup();
+    return result;
   }
 
   Future<int> disposeStockBatch({
@@ -1590,6 +1592,7 @@ class AppDatabase {
       await txn.update('products', {'is_archived': 1, 'updated_at': DateTime.now().toIso8601String()},
         where: 'id=?', whereArgs: [productId]);
     });
+    await _refreshAutomaticBackup();
   }
 
   Future<void> adjustStock(int productId, String type, double quantity, String note) async {
@@ -1614,6 +1617,7 @@ class AppDatabase {
       await txn.insert('stock_movements', {'product_id': productId, 'type': type,
         'quantity': quantity, 'note': note, 'created_at': DateTime.now().toIso8601String()});
     });
+    await _refreshAutomaticBackup();
   }
 
   Future<double> getExpensesTotal() async {
@@ -1635,8 +1639,10 @@ class AppDatabase {
 
   Future<int> addExpense({required String title, required String category, required double amount, required String note}) async {
     final db = await database;
-    return db.insert('expenses', {'title': title, 'category': category, 'amount': amount,
+    final id = await db.insert('expenses', {'title': title, 'category': category, 'amount': amount,
       'note': note, 'created_at': DateTime.now().toIso8601String()});
+    await _refreshAutomaticBackup();
+    return id;
   }
 
   Future<void> deleteExpense(int id) async {
@@ -1644,6 +1650,7 @@ class AppDatabase {
     final linked = await db.query('purchase_payments', columns: ['id'], where: 'expense_id=?', whereArgs: [id], limit: 1);
     if (linked.isNotEmpty) throw StateError('لا يمكن حذف دفعة مورد مرتبطة بفاتورة شراء');
     await db.delete('expenses', where: 'id=?', whereArgs: [id]);
+    await _refreshAutomaticBackup();
   }
 
   Future<List<Customer>> getCustomers({String query = ''}) async {
@@ -1675,7 +1682,9 @@ class AppDatabase {
 
   Future<int> addCustomer(Customer customer) async {
     final db = await database;
-    return db.insert('customers', customer.toMap()..remove('id'));
+    final id = await db.insert('customers', customer.toMap()..remove('id'));
+    await _refreshAutomaticBackup();
+    return id;
   }
 
   Future<void> updateCustomer(Customer customer) async {
@@ -1683,6 +1692,7 @@ class AppDatabase {
     final db = await database;
     await db.update('customers', customer.toMap()..remove('id'),
         where: 'id=?', whereArgs: [customer.id]);
+    await _refreshAutomaticBackup();
   }
 
   Future<void> deleteCustomer(int id) async {
@@ -1691,6 +1701,7 @@ class AppDatabase {
       await txn.delete('entries', where: 'customer_id=?', whereArgs: [id]);
       await txn.delete('customers', where: 'id=?', whereArgs: [id]);
     });
+    await _refreshAutomaticBackup();
   }
 
   Future<List<LedgerEntry>> getEntries(int customerId) async {
@@ -1703,7 +1714,9 @@ class AppDatabase {
 
   Future<int> addEntry(LedgerEntry entry) async {
     final db = await database;
-    return db.insert('entries', entry.toMap()..remove('id'));
+    final id = await db.insert('entries', entry.toMap()..remove('id'));
+    await _refreshAutomaticBackup();
+    return id;
   }
 
   Future<void> updateEntry(LedgerEntry entry) async {
@@ -1711,11 +1724,13 @@ class AppDatabase {
     final db = await database;
     await db.update('entries', entry.toMap()..remove('id'),
         where: 'id=?', whereArgs: [entry.id]);
+    await _refreshAutomaticBackup();
   }
 
   Future<void> deleteEntry(int id) async {
     final db = await database;
     await db.delete('entries', where: 'id=?', whereArgs: [id]);
+    await _refreshAutomaticBackup();
   }
 
   Future<double> getTotalDebt() async {
@@ -1979,5 +1994,6 @@ class AppDatabase {
         }
       }
     });
+    await _refreshAutomaticBackup();
   }
 }
