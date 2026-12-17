@@ -1,0 +1,252 @@
+// ignore_for_file: use_build_context_synchronously
+import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+class AccountScreen extends StatefulWidget {
+  const AccountScreen({super.key});
+
+  @override
+  State<AccountScreen> createState() => _AccountScreenState();
+}
+
+class _AccountScreenState extends State<AccountScreen> {
+  final _formKey = GlobalKey<FormState>();
+  final _email = TextEditingController();
+  final _password = TextEditingController();
+  final _storeName = TextEditingController(text: 'متجري');
+  bool _creating = false;
+  bool _busy = false;
+  bool _obscure = true;
+  String? _message;
+  bool _messageIsError = false;
+
+  SupabaseClient? get _client {
+    try { return Supabase.instance.client; } catch (_) { return null; }
+  }
+
+  @override
+  void dispose() {
+    _email.dispose();
+    _password.dispose();
+    _storeName.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    if (!_formKey.currentState!.validate()) return;
+    final client = _client;
+    if (client == null) {
+      setState(() {
+        _message = 'تعذر الاتصال بخدمة الحسابات. تحقق من الإنترنت ثم أعد المحاولة.';
+        _messageIsError = true;
+      });
+      return;
+    }
+    setState(() { _busy = true; _message = null; });
+    try {
+      if (_creating) {
+        final response = await client.auth.signUp(
+          email: _email.text.trim(),
+          password: _password.text,
+          data: {'store_name': _storeName.text.trim()},
+        );
+        if (response.session == null) {
+          _message = 'تم إنشاء طلب الحساب. تحقق من بريدك الإلكتروني لتأكيد التسجيل، ثم سجّل الدخول.';
+        } else {
+          _message = 'تم إنشاء الحساب وتسجيل الدخول بنجاح.';
+        }
+      } else {
+        await client.auth.signInWithPassword(
+          email: _email.text.trim(),
+          password: _password.text,
+        );
+        _message = 'تم تسجيل الدخول بنجاح.';
+      }
+      _messageIsError = false;
+    } on AuthException catch (error) {
+      _message = _friendlyAuthError(error);
+      _messageIsError = true;
+    } catch (_) {
+      _message = 'تعذرت العملية حالياً. تحقق من الاتصال وحاول مجدداً.';
+      _messageIsError = true;
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  String _friendlyAuthError(AuthException error) {
+    final message = error.message.toLowerCase();
+    if (message.contains('invalid login credentials')) return 'البريد الإلكتروني أو كلمة المرور غير صحيحة.';
+    if (message.contains('already registered') || message.contains('user already registered')) return 'هذا البريد مسجل مسبقاً. اختر تسجيل الدخول.';
+    if (message.contains('password') && (message.contains('weak') || message.contains('short'))) return 'كلمة المرور ضعيفة. استخدم 8 أحرف على الأقل.';
+    if (message.contains('email not confirmed')) return 'أكد بريدك الإلكتروني أولاً من رسالة Supabase.';
+    if (message.contains('rate limit')) return 'محاولات كثيرة. انتظر قليلاً ثم أعد المحاولة.';
+    return 'تعذر إتمام العملية: ${error.message}';
+  }
+
+  Future<void> _signOut() async {
+    final client = _client;
+    if (client == null) return;
+    setState(() => _busy = true);
+    try {
+      await client.auth.signOut();
+      if (mounted) setState(() {
+        _message = 'تم تسجيل الخروج. بياناتك المحلية لم تتغير.';
+        _messageIsError = false;
+      });
+    } catch (_) {
+      if (mounted) setState(() {
+        _message = 'تعذر تسجيل الخروج. حاول مجدداً.';
+        _messageIsError = true;
+      });
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final client = _client;
+    final user = client?.auth.currentUser;
+    return Scaffold(
+      appBar: AppBar(title: const Text('الحساب السحابي')),
+      body: ListView(
+        padding: const EdgeInsets.all(18),
+        children: [
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(18),
+              child: Column(
+                children: [
+                  const Icon(Icons.cloud_done_outlined, size: 44, color: Color(0xFF176B57)),
+                  const SizedBox(height: 10),
+                  Text(
+                    user == null ? 'حساب متجري' : 'الحساب متصل',
+                    style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    user == null
+                      ? 'أنشئ حساباً لحماية إمكانية استرجاع بيانات متجرك عند تغيير الهاتف.'
+                      : user.email ?? '',
+                    textAlign: TextAlign.center,
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 16),
+          if (user != null) ...[
+            const Card(
+              child: Padding(
+                padding: EdgeInsets.all(14),
+                child: Text('تم ربط الحساب. المزامنة ونقل بيانات SQLite إلى السحابة لم يتم تفعيلهما بعد؛ بيانات هذا الهاتف تبقى محلية كما هي.'),
+              ),
+            ),
+            const SizedBox(height: 12),
+            FilledButton.icon(
+              onPressed: _busy ? null : _signOut,
+              icon: const Icon(Icons.logout),
+              label: const Text('تسجيل الخروج'),
+            ),
+          ] else ...[
+            SegmentedButton<bool>(
+              segments: const [
+                ButtonSegment(value: false, label: Text('تسجيل الدخول'), icon: Icon(Icons.login)),
+                ButtonSegment(value: true, label: Text('إنشاء حساب'), icon: Icon(Icons.person_add_alt_1)),
+              ],
+              selected: {_creating},
+              onSelectionChanged: _busy ? null : (value) => setState(() {
+                _creating = value.first;
+                _message = null;
+              }),
+            ),
+            const SizedBox(height: 16),
+            Form(
+              key: _formKey,
+              child: Column(
+                children: [
+                  if (_creating) ...[
+                    TextFormField(
+                      controller: _storeName,
+                      textInputAction: TextInputAction.next,
+                      decoration: const InputDecoration(labelText: 'اسم المتجر'),
+                      validator: (value) => _creating && (value == null || value.trim().isEmpty)
+                        ? 'أدخل اسم المتجر.' : null,
+                    ),
+                    const SizedBox(height: 12),
+                  ],
+                  TextFormField(
+                    controller: _email,
+                    keyboardType: TextInputType.emailAddress,
+                    textInputAction: TextInputAction.next,
+                    decoration: const InputDecoration(
+                      labelText: 'البريد الإلكتروني',
+                      prefixIcon: Icon(Icons.email_outlined),
+                    ),
+                    validator: (value) {
+                      final email = value?.trim() ?? '';
+                      if (!email.contains('@') || !email.contains('.')) {
+                        return 'أدخل بريداً إلكترونياً صحيحاً.';
+                      }
+                      return null;
+                    },
+                  ),
+                  const SizedBox(height: 12),
+                  TextFormField(
+                    controller: _password,
+                    obscureText: _obscure,
+                    onFieldSubmitted: (_) { if (!_busy) _submit(); },
+                    decoration: InputDecoration(
+                      labelText: 'كلمة المرور',
+                      prefixIcon: const Icon(Icons.lock_outline),
+                      suffixIcon: IconButton(
+                        onPressed: () => setState(() => _obscure = !_obscure),
+                        icon: Icon(_obscure ? Icons.visibility_outlined : Icons.visibility_off_outlined),
+                      ),
+                    ),
+                    validator: (value) {
+                      final password = value ?? '';
+                      if (_creating && password.length < 8) {
+                        return 'كلمة المرور يجب أن تكون 8 أحرف على الأقل.';
+                      }
+                      if (password.isEmpty) return 'أدخل كلمة المرور.';
+                      return null;
+                    },
+                  ),
+                  const SizedBox(height: 18),
+                  SizedBox(
+                    width: double.infinity,
+                    child: FilledButton(
+                      onPressed: _busy ? null : _submit,
+                      child: _busy
+                        ? const SizedBox(
+                            width: 20, height: 20,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : Text(_creating ? 'إنشاء الحساب' : 'تسجيل الدخول'),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+          if (_message != null) ...[
+            const SizedBox(height: 14),
+            Text(
+              _message!,
+              style: TextStyle(color: _messageIsError ? Colors.red.shade700 : const Color(0xFF176B57)),
+              textAlign: TextAlign.center,
+            ),
+          ],
+          const SizedBox(height: 20),
+          const Text(
+            'ملاحظة: إنشاء الحساب لا يرفع بياناتك تلقائياً. سنضيف المزامنة بعد اختبار الحسابات بأمان، مع الإبقاء على النسخة المحلية.',
+            textAlign: TextAlign.center,
+            style: TextStyle(fontSize: 12, color: Colors.black54),
+          ),
+        ],
+      ),
+    );
+  }
+}
