@@ -845,9 +845,8 @@ class AppDatabase {
       'email': email.trim(), 'nif': nif.trim(), 'rc': rc.trim(), 'nis': nis.trim(), 'note': note.trim(),
     };
     if (values['name']!.isEmpty) throw ArgumentError('اسم المورد مطلوب');
-    final savedId = id == null
-        ? await db.insert('suppliers', {...values, 'created_at': DateTime.now().toIso8601String()})
-        : id;
+    final savedId = id ??
+        await db.insert('suppliers', {...values, 'created_at': DateTime.now().toIso8601String()});
     if (id != null) await db.update('suppliers', values, where: 'id=?', whereArgs: [id]);
     await _refreshAutomaticBackup();
     return savedId;
