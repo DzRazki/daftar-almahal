@@ -1207,7 +1207,7 @@ class AppDatabase {
       throw ArgumentError('طريقة تسوية المرتجع غير صالحة');
     }
     final db = await database;
-    return db.transaction((txn) async {
+    final result = await db.transaction((txn) async {
       final invoices = await txn.query('purchase_invoices', where: 'id=?', whereArgs: [invoiceId]);
       if (invoices.isEmpty) throw StateError('فاتورة الشراء غير موجودة');
       final invoice = invoices.first;
