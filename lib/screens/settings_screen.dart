@@ -13,6 +13,7 @@ import '../services/expiry_notification_service.dart';
 import '../models/customer.dart';
 import 'reports_screen.dart';
 import 'store_information_screen.dart';
+import 'account_screen.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -286,6 +287,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
           subtitle: const Text('بيانات المتجر والشعار والختم والتوقيع للفواتير'),
           trailing: const Icon(Icons.chevron_left),
           onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const StoreInformationScreen())),
+        )),
+        Card(child: ListTile(
+          leading: const Icon(Icons.cloud_sync_outlined),
+          title: const Text('الحساب والمزامنة السحابية'),
+          subtitle: const Text('إنشاء حساب أو تسجيل الدخول لاستعادة بيانات المتجر لاحقاً'),
+          trailing: const Icon(Icons.chevron_left),
+          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const AccountScreen())),
         )),
         const SizedBox(height: 18),
         const Text('النسخ الاحتياطي', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 17)),
