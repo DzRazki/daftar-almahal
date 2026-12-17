@@ -280,24 +280,77 @@ class _SuppliersScreenState extends State<SuppliersScreen> {
                         )),
                       );
                       if (imported == null || !mounted) return;
-                      final rawItems = imported['items'] as List? ?? const [];
-                      final initialItems = rawItems
+                      final invoices = (imported['invoices'] as List? ?? const [])
                           .whereType<Map>()
                           .map((item) => Map<String, Object?>.from(item))
                           .toList();
-                      final saved = await Navigator.push<bool>(
-                        context,
-                        MaterialPageRoute(builder: (_) => PurchaseInvoiceFormPage(
-                          supplierId: id,
-                          supplierName: supplier['name'].toString(),
-                          initialInvoiceNumber: imported['invoiceNumber']?.toString(),
-                          initialItems: initialItems,
-                        )),
+                      if (invoices.isEmpty) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(content: Text('لم يتم العثور على فواتير صالحة في الملف.')),
+                        );
+                        return;
+                      }
+                      final summary = invoices.map((invoice) =>
+                        '• ${invoice['supplierName']} — ${(invoice['items'] as List).length} صنف').join('\n');
+                      final approved = await showDialog<bool>(
+                        context: context,
+                        builder: (dialogContext) => AlertDialog(
+                          title: const Text('مراجعة استيراد Excel'),
+                          content: SingleChildScrollView(child: Text(
+                            'تم التعرف على ${invoices.length} فاتورة من أوراق الملف:\n\n$summary\n\nستُفتح كل فاتورة للمراجعة قبل الحفظ. هل تريد المتابعة؟',
+                          )),
+                          actions: [
+                            TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('إلغاء')),
+                            FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('متابعة')),
+                          ],
+                        ),
                       );
-                      if (saved == true) _reload();
+                      if (approved != true || !mounted) return;
+
+                      var savedCount = 0;
+                      for (final invoice in invoices) {
+                        final supplierName = (invoice['supplierName'] ?? '').toString().trim();
+                        if (supplierName.isEmpty) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(content: Text('اسم المورد غير محدد في إحدى الأوراق؛ أوقفنا الاستيراد لتجنب ربط الفاتورة بمورد خاطئ.')),
+                          );
+                          break;
+                        }
+                        final allSuppliers = await AppDatabase.instance.getSuppliers();
+                        final normalized = supplierName.toLowerCase().replaceAll(RegExp(r'\\s+'), ' ').trim();
+                        final matched = allSuppliers.where((item) =>
+                          item['name'].toString().toLowerCase().replaceAll(RegExp(r'\\s+'), ' ').trim() == normalized
+                        ).toList();
+                        final supplierId = matched.isNotEmpty
+                          ? matched.first['id'] as int
+                          : await AppDatabase.instance.saveSupplier(
+                              name: supplierName,
+                              phone: '',
+                              note: '',
+                            );
+                        final rawItems = invoice['items'] as List? ?? const [];
+                        final initialItems = rawItems.whereType<Map>()
+                          .map((item) => Map<String, Object?>.from(item)).toList();
+                        final saved = await Navigator.push<bool>(
+                          context,
+                          MaterialPageRoute(builder: (_) => PurchaseInvoiceFormPage(
+                            supplierId: supplierId,
+                            supplierName: supplierName,
+                            initialInvoiceNumber: invoice['invoiceNumber']?.toString(),
+                            initialItems: initialItems,
+                          )),
+                        );
+                        if (saved != true) break;
+                        savedCount++;
+                      }
+                      if (!mounted) return;
+                      _reload();
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(content: Text('تم حفظ $savedCount من أصل ${invoices.length} فاتورة بعد المراجعة.')),
+                      );
                     },
                     icon: const Icon(Icons.table_view_outlined),
-                    label: const Text('استيراد فاتورة من Excel'),
+                    label: const Text('استيراد فواتير الموردين من Excel'),
                   ),
                   const Divider(height: 24),
                   const Text('كشف حساب المورد', style: TextStyle(fontWeight: FontWeight.bold)),
