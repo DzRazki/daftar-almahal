@@ -6,7 +6,7 @@ concurrency:
 
 on:
   push:
-    branches: [main, professional-v1, import/professional-v4]
+    branches: [main, professional-v1, import/professional-v4, feature/auto-backup-import-v2]
   workflow_dispatch:
 
 permissions:
