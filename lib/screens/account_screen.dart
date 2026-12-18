@@ -2,6 +2,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import '../services/app_strings.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../services/cloud_backup_service.dart';
 
@@ -228,7 +229,7 @@ class _AccountScreenState extends State<AccountScreen> {
     final client = _client;
     final user = client?.auth.currentUser;
     return Scaffold(
-      appBar: AppBar(title: const Text('الحساب السحابي')),
+      appBar: AppBar(title: Text(AppStrings.current('الحساب السحابي'))),
       body: ListView(
         padding: const EdgeInsets.all(18),
         children: [
@@ -269,18 +270,18 @@ class _AccountScreenState extends State<AccountScreen> {
             FilledButton.icon(
               onPressed: _busy ? null : _signOut,
               icon: const Icon(Icons.logout),
-              label: const Text('تسجيل الخروج'),
+              label: Text(AppStrings.current('تسجيل الخروج')),
             ),
           ] else ...[
             SegmentedButton<bool>(
               segments: const [
                 ButtonSegment(
                     value: false,
-                    label: Text('تسجيل الدخول'),
+                    label: Text(AppStrings.current('تسجيل الدخول')),
                     icon: Icon(Icons.login)),
                 ButtonSegment(
                     value: true,
-                    label: Text('إنشاء حساب'),
+                    label: Text(AppStrings.current('إنشاء حساب')),
                     icon: Icon(Icons.person_add_alt_1)),
               ],
               selected: {_creating},
@@ -329,7 +330,7 @@ class _AccountScreenState extends State<AccountScreen> {
                       controller: _storeName,
                       textInputAction: TextInputAction.next,
                       decoration:
-                          const InputDecoration(labelText: 'اسم المتجر'),
+                          InputDecoration(labelText: AppStrings.current('اسم المتجر')),
                       validator: (value) =>
                           _creating && (value == null || value.trim().isEmpty)
                               ? 'أدخل اسم المتجر.'
@@ -341,8 +342,8 @@ class _AccountScreenState extends State<AccountScreen> {
                     controller: _email,
                     keyboardType: TextInputType.emailAddress,
                     textInputAction: TextInputAction.next,
-                    decoration: const InputDecoration(
-                      labelText: 'البريد الإلكتروني',
+                    decoration: InputDecoration(
+                      labelText: AppStrings.current('البريد الإلكتروني'),
                       prefixIcon: Icon(Icons.email_outlined),
                     ),
                     validator: (value) {
@@ -361,7 +362,7 @@ class _AccountScreenState extends State<AccountScreen> {
                       if (!_busy) _submit();
                     },
                     decoration: InputDecoration(
-                      labelText: 'كلمة المرور',
+                      labelText: AppStrings.current('كلمة المرور'),
                       prefixIcon: const Icon(Icons.lock_outline),
                       suffixIcon: IconButton(
                         onPressed: () =>
