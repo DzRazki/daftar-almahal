@@ -288,6 +288,81 @@ class AppStrings {
     'إنهاء (': ['إنهاء (', 'Terminer (', 'Finish ('],
     'وجّه الكاميرا نحو الباركود حتى يتم التقاطه تلقائياً': ['وجّه الكاميرا نحو الباركود حتى يتم التقاطه تلقائياً', 'Pointez la caméra vers le code-barres pour le scanner automatiquement', 'Point the camera at the barcode to scan it automatically'],
   };
+    'التقارير الشهرية وكشف PDF': ['التقارير الشهرية وكشف PDF', 'Rapports mensuels et relevés PDF', 'Monthly reports and PDF statements'],
+    'لغة الهاتف': ['لغة الهاتف', 'Langue du téléphone', 'Phone language'],
+    'اختر العربية أو الفرنسية أو الإنجليزية، أو اتبع لغة الهاتف': ['اختر العربية أو الفرنسية أو الإنجليزية، أو اتبع لغة الهاتف', 'Choisissez l’arabe, le français ou l’anglais, ou suivez la langue du téléphone', 'Choose Arabic, French or English, or follow the phone language'],
+    'بيانات المتجر والشعار والختم والتوقيع للفواتير': ['بيانات المتجر والشعار والختم والتوقيع للفواتير', 'Données du magasin, logo, tampon et signature pour les factures', 'Store details, logo, stamp and signature for invoices'],
+    'إنشاء حساب أو تسجيل الدخول لاستعادة بيانات المتجر لاحقاً': ['إنشاء حساب أو تسجيل الدخول لاستعادة بيانات المتجر لاحقاً', 'Créez un compte ou connectez-vous pour restaurer les données du magasin plus tard', 'Create an account or sign in to restore store data later'],
+    'النسخ الاحتياطي والحفظ': ['النسخ الاحتياطي والحفظ', 'Sauvegarde et enregistrement', 'Backup & save'],
+    'النسخة التلقائية، الحفظ خارج التطبيق، الرفع السحابي والاسترجاع في مكان واحد': ['النسخة التلقائية، الحفظ خارج التطبيق، الرفع السحابي والاسترجاع في مكان واحد', 'Sauvegarde automatique, enregistrement externe, envoi cloud et restauration au même endroit', 'Automatic backup, saving outside the app, cloud upload and restore in one place'],
+    'حسابات الزبائن': ['حسابات الزبائن', 'Comptes clients', 'Customer accounts'],
+    'الزبون': ['الزبون', 'Client', 'Customer'],
+    'الرصيد (دج)': ['الرصيد (دج)', 'Solde (DA)', 'Balance'],
+    'تعذر إنشاء ملف Excel': ['تعذر إنشاء ملف Excel', 'Impossible de créer le fichier Excel', 'Could not create Excel file'],
+    'تقرير حسابات الزبائن - دفتر المحل': ['تقرير حسابات الزبائن - دفتر المحل', 'Rapport des comptes clients - Daftar Almahal', 'Customer accounts report - Daftar Almahal'],
+    'تصدير حسابات الزبائن إلى Excel': ['تصدير حسابات الزبائن إلى Excel', 'Exporter les comptes clients vers Excel', 'Export customer accounts to Excel'],
+    'إنشاء ملف XLSX قابل للفتح والتعديل': ['إنشاء ملف XLSX قابل للفتح والتعديل', 'Créer un fichier XLSX modifiable', 'Create an editable XLSX file'],
+    'عرض حركة الديون والدفعات وتصدير تقرير شهري': ['عرض حركة الديون والدفعات وتصدير تقرير شهري', 'Consulter les dettes et paiements et exporter un rapport mensuel', 'View debts and payments and export a monthly report'],
+    'مدة التنبيه قبل انتهاء الصلاحية': ['مدة التنبيه قبل انتهاء الصلاحية', 'Délai d’alerte avant expiration', 'Alert period before expiry'],
+    'تحديد عدد الأيام لعرض المنتجات القريبة من الانتهاء في الرئيسية والمخزون': ['تحديد عدد الأيام لعرض المنتجات القريبة من الانتهاء في الرئيسية والمخزون', 'Définir le nombre de jours pour afficher les produits proches de l’expiration sur l’accueil et dans le stock', 'Set how many days ahead to show near-expiry products on Home and Inventory'],
+    'إشعار يومي بالصلاحية': ['إشعار يومي بالصلاحية', 'Notification quotidienne d’expiration', 'Daily expiry notification'],
+    'مفعّل - مدة التنبيه {n} يوم': ['مفعّل - مدة التنبيه {n} يوم', 'Activée - alerte {n} jours avant', 'Enabled - alert {n} days ahead'],
+    'متوقف': ['متوقف', 'Désactivée', 'Off'],
+    'تعيين أو تغيير رمز PIN': ['تعيين أو تغيير رمز PIN', 'Définir ou changer le code PIN', 'Set or change PIN'],
+    'قفل التطبيق عند فتحه من جديد': ['قفل التطبيق عند فتحه من جديد', 'Verrouiller l’application à chaque ouverture', 'Lock the app each time it opens'],
+    'إلغاء رمز PIN': ['إلغاء رمز PIN', 'Supprimer le code PIN', 'Remove PIN'],
+    'ملاحظة: احتفظ بنسخة احتياطية في مكان آمن. استرجاعها يستبدل البيانات الحالية.': ['ملاحظة: احتفظ بنسخة احتياطية في مكان آمن. استرجاعها يستبدل البيانات الحالية.', 'Remarque : conservez une sauvegarde en lieu sûr. La restauration remplace les données actuelles.', 'Note: keep a backup in a safe place. Restoring replaces the current data.'],
+    'تنبيه صلاحية المنتجات': ['تنبيه صلاحية المنتجات', 'Alerte d’expiration des produits', 'Product expiry alert'],
+    'عدد الأيام قبل انتهاء الصلاحية': ['عدد الأيام قبل انتهاء الصلاحية', 'Nombre de jours avant l’expiration', 'Days before expiry'],
+    'مثال: 30 يوماً للتنبيه قبل الانتهاء': ['مثال: 30 يوماً للتنبيه قبل الانتهاء', 'Exemple : 30 jours avant l’expiration', 'Example: 30 days before expiry'],
+    'تم ضبط تنبيه الصلاحية قبل {n} يوم': ['تم ضبط تنبيه الصلاحية قبل {n} يوم', 'Alerte d’expiration réglée à {n} jours', 'Expiry alert set to {n} days'],
+    'تعيين رمز PIN': ['تعيين رمز PIN', 'Définir le code PIN', 'Set PIN'],
+    'رمز من 4 إلى 6 أرقام': ['رمز من 4 إلى 6 أرقام', 'Code de 4 à 6 chiffres', '4 to 6 digit code'],
+    'تأكيد الرمز': ['تأكيد الرمز', 'Confirmer le code', 'Confirm code'],
+    'تأكد من إدخال 4 إلى 6 أرقام متطابقة': ['تأكد من إدخال 4 إلى 6 أرقام متطابقة', 'Saisissez 4 à 6 chiffres identiques dans les deux champs', 'Enter 4 to 6 matching digits'],
+    'تم تعيين رمز PIN. سيُطلب عند فتح التطبيق مجدداً.': ['تم تعيين رمز PIN. سيُطلب عند فتح التطبيق مجدداً.', 'Code PIN défini. Il sera demandé à la prochaine ouverture de l’application.', 'PIN set. It will be required the next time the app opens.'],
+    'تم إلغاء رمز PIN': ['تم إلغاء رمز PIN', 'Code PIN supprimé', 'PIN removed'],
+    'تأكيد رمز PIN': ['تأكيد رمز PIN', 'Confirmer le code PIN', 'Confirm PIN'],
+    'أدخل رمز PIN للمتابعة': ['أدخل رمز PIN للمتابعة', 'Saisissez le code PIN pour continuer', 'Enter your PIN to continue'],
+    'محاولات كثيرة. أعد المحاولة بعد {n} ثانية.': ['محاولات كثيرة. أعد المحاولة بعد {n} ثانية.', 'Trop de tentatives. Réessayez dans {n} secondes.', 'Too many attempts. Try again in {n} seconds.'],
+    'رمز PIN غير صحيح.': ['رمز PIN غير صحيح.', 'Code PIN incorrect.', 'Incorrect PIN.'],
+    'رمز PIN غير صحيح. أوقفنا المحاولات لمدة {n} ثانية.': ['رمز PIN غير صحيح. أوقفنا المحاولات لمدة {n} ثانية.', 'Code PIN incorrect. Nouvelles tentatives bloquées pendant {n} secondes.', 'Incorrect PIN. Attempts are paused for {n} seconds.'],
+    'تعذرت العملية: {e}': ['تعذرت العملية: {e}', 'Échec de l’opération : {e}', 'Operation failed: {e}'],
+    'الحفظ والمشاركة': ['الحفظ والمشاركة', 'Enregistrer et partager', 'Save & share'],
+    'السحابة': ['السحابة', 'Cloud', 'Cloud'],
+    'الاسترجاع': ['الاسترجاع', 'Restauration', 'Restore'],
+    'النسخة التلقائية موجودة': ['النسخة التلقائية موجودة', 'Sauvegarde automatique disponible', 'Automatic backup available'],
+    'لم تُنشأ نسخة تلقائية بعد': ['لم تُنشأ نسخة تلقائية بعد', 'Aucune sauvegarde automatique pour le moment', 'No automatic backup yet'],
+    'جارٍ فحص النسخة...': ['جارٍ فحص النسخة...', 'Vérification de la sauvegarde...', 'Checking backup...'],
+    'الحجم': ['الحجم', 'Taille', 'Size'],
+    'آخر نسخة': ['آخر نسخة', 'Dernière sauvegarde', 'Last backup'],
+    'غير معروف': ['غير معروف', 'Inconnu', 'Unknown'],
+    'المسار الداخلي': ['المسار الداخلي', 'Chemin interne', 'Internal path'],
+    'سيُنشئ التطبيق النسخة داخل مساحة بياناته بعد تهيئة قاعدة البيانات.': ['سيُنشئ التطبيق النسخة داخل مساحة بياناته بعد تهيئة قاعدة البيانات.', 'L’application créera la sauvegarde dans son espace de données après l’initialisation de la base.', 'The app will create the backup in its data space after the database is initialized.'],
+    'بايت': ['بايت', 'o', 'B'],
+    'كيلوبايت': ['كيلوبايت', 'Ko', 'KB'],
+    'ميغابايت': ['ميغابايت', 'Mo', 'MB'],
+    'لم يُسجّل رفع ناجح من هذا الهاتف بعد.': ['لم يُسجّل رفع ناجح من هذا الهاتف بعد.', 'Aucun envoi réussi enregistré depuis ce téléphone.', 'No successful upload recorded from this phone yet.'],
+    'آخر رفع ناجح': ['آخر رفع ناجح', 'Dernier envoi réussi', 'Last successful upload'],
+    'حفظ / مشاركة النسخة التلقائية خارج التطبيق': ['حفظ / مشاركة النسخة التلقائية خارج التطبيق', 'Enregistrer / partager la sauvegarde automatique hors de l’application', 'Save / share the automatic backup outside the app'],
+    'انسخ النسخة إلى التنزيلات أو Google Drive عبر نافذة المشاركة، دون نقل أو حذف النسخة الأصلية.': ['انسخ النسخة إلى التنزيلات أو Google Drive عبر نافذة المشاركة، دون نقل أو حذف النسخة الأصلية.', 'Copiez la sauvegarde vers Téléchargements ou Google Drive via la fenêtre de partage, sans déplacer ni supprimer l’originale.', 'Copy the backup to Downloads or Google Drive via the share sheet, without moving or deleting the original.'],
+    'إنشاء نسخة احتياطية يدوية': ['إنشاء نسخة احتياطية يدوية', 'Créer une sauvegarde manuelle', 'Create a manual backup'],
+    'تصدير نسخة JSON مستقلة يمكنك حفظها في مكان تختاره': ['تصدير نسخة JSON مستقلة يمكنك حفظها في مكان تختاره', 'Exporter un fichier JSON indépendant à enregistrer où vous voulez', 'Export a standalone JSON file you can save anywhere you choose'],
+    'يرفع ملف JSON التلقائي نفسه ويستبدل النسخة السابقة بعد نجاح الرفع والتحقق.': ['يرفع ملف JSON التلقائي نفسه ويستبدل النسخة السابقة بعد نجاح الرفع والتحقق.', 'Envoie le même fichier JSON automatique et remplace la version précédente après un envoi vérifié.', 'Uploads the same automatic JSON file and replaces the previous copy after a verified upload.'],
+    'يتطلب تأكيد PIN والموافقة قبل استبدال بيانات الهاتف.': ['يتطلب تأكيد PIN والموافقة قبل استبدال بيانات الهاتف.', 'Nécessite la confirmation du PIN et votre accord avant de remplacer les données du téléphone.', 'Requires PIN confirmation and your approval before replacing phone data.'],
+    'استرجاع نسخة احتياطية': ['استرجاع نسخة احتياطية', 'Restaurer une sauvegarde', 'Restore a backup'],
+    'استيراد ملف JSON محفوظ سابقاً': ['استيراد ملف JSON محفوظ سابقاً', 'Importer un fichier JSON enregistré précédemment', 'Import a previously saved JSON file'],
+    'استرجاع النسخة الاحتياطية؟': ['استرجاع النسخة الاحتياطية؟', 'Restaurer la sauvegarde ?', 'Restore backup?'],
+    'سيتم استبدال بيانات التطبيق الحالية بالبيانات الموجودة في الملف. يُنصح بإنشاء نسخة احتياطية أولاً.': ['سيتم استبدال بيانات التطبيق الحالية بالبيانات الموجودة في الملف. يُنصح بإنشاء نسخة احتياطية أولاً.', 'Les données actuelles de l’application seront remplacées par celles du fichier. Il est conseillé de créer d’abord une sauvegarde.', 'The current app data will be replaced by the data in the file. Creating a backup first is recommended.'],
+    'استرجاع النسخة السحابية؟': ['استرجاع النسخة السحابية؟', 'Restaurer la sauvegarde cloud ?', 'Restore cloud backup?'],
+    'سيتم استبدال بيانات هذا الهاتف بمحتوى ملف النسخة التلقائية المحفوظ في حسابك. ستُنشأ نسخة أمان محلية قبل الاستبدال.': ['سيتم استبدال بيانات هذا الهاتف بمحتوى ملف النسخة التلقائية المحفوظ في حسابك. ستُنشأ نسخة أمان محلية قبل الاستبدال.', 'Les données de ce téléphone seront remplacées par le fichier de sauvegarde automatique de votre compte. Une copie de sécurité locale sera créée avant le remplacement.', 'This phone’s data will be replaced by the automatic backup file saved in your account. A local safety copy is created before replacing.'],
+    'تم استرجاع البيانات بنجاح': ['تم استرجاع البيانات بنجاح', 'Données restaurées avec succès', 'Data restored successfully'],
+    'تم رفع ملف النسخة التلقائية الوحيد والتحقق منه في السحابة.': ['تم رفع ملف النسخة التلقائية الوحيد والتحقق منه في السحابة.', 'Le fichier de sauvegarde automatique a été envoyé et vérifié dans le cloud.', 'The automatic backup file was uploaded and verified in the cloud.'],
+    'تم تنزيل النسخة السحابية واسترجاع بيانات المتجر بنجاح.': ['تم تنزيل النسخة السحابية واسترجاع بيانات المتجر بنجاح.', 'Sauvegarde cloud téléchargée et données du magasin restaurées avec succès.', 'Cloud backup downloaded and store data restored successfully.'],
+    'سجّل الدخول إلى حساب متجري أولاً وتأكد من وجود النسخة التلقائية.': ['سجّل الدخول إلى حساب متجري أولاً وتأكد من وجود النسخة التلقائية.', 'Connectez-vous d’abord à votre compte Metjari et vérifiez que la sauvegarde automatique existe.', 'Sign in to your Metjari account first and make sure the automatic backup exists.'],
+    'النسخة الاحتياطية التلقائية من متجري': ['النسخة الاحتياطية التلقائية من متجري', 'Sauvegarde automatique de Metjari', 'Automatic backup from Metjari'],
+    'نسخة احتياطية من دفتر المحل': ['نسخة احتياطية من دفتر المحل', 'Sauvegarde de Daftar Almahal', 'Daftar Almahal backup'],
+  };
 
   static String current(String arabic) {
     final language = AppLocale.language.value == 'system'
@@ -296,6 +371,12 @@ class AppStrings {
     final translations = _catalog[arabic];
     if (translations == null) return arabic;
     return language == 'fr' ? translations[1] : language == 'en' ? translations[2] : arabic;
+  }
+
+  static String format(String arabic, Map<String, Object?> values) {
+    var result = current(arabic);
+    values.forEach((key, value) => result = result.replaceAll('{$key}', '$value'));
+    return result;
   }
 
   static String of(BuildContext context, String arabic) => text(context, arabic);
