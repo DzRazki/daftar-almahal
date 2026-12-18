@@ -42,7 +42,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Future<void> _exportExcel()=>_run(() async {
     final customers=await AppDatabase.instance.getCustomers();
     final excel=Excel.createExcel();final sheet=excel[_t('حسابات الزبائن')];
-    sheet.appendRow([TextCellValue(_t('الزبون')),TextCellValue(_t('الهاتف')),TextCellValue(_t('الرصيد (دج)'))]);
+    sheet.appendRow([TextCellValue(_t('الزبون')),TextCellValue(_t('الهاتف')),TextCellValue('${_t('الرصيد')} (${currencyLabel()})')]);
     for(final Customer c in customers){sheet.appendRow([TextCellValue(c.name),TextCellValue(c.phone),DoubleCellValue(c.balance)]);}
     final bytes=excel.encode();if(bytes==null)throw Exception(_t('تعذر إنشاء ملف Excel'));
     final f=await _writeTemp('daftar-almahal-customers.xlsx',bytes);
