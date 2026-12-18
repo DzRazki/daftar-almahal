@@ -215,7 +215,7 @@ class _InvoiceExcelImportPageState extends State<InvoiceExcelImportPage> {
                 leading: Icon(Icons.receipt_long_outlined),
                 title: Text(invoice['supplierName'].toString()),
                 subtitle: Text(
-                  'الورقة: ${invoice['sheetName']}\nرقم الفاتورة: ${(invoice['invoiceNumber'] as String).isEmpty ? 'غير محدد' : invoice['invoiceNumber']}\nالأصناف: ${items.length} — الإجمالي: ${(invoice['total'] as double).toStringAsFixed(2)} دج',
+                  'الورقة: ${invoice['sheetName']}\nرقم الفاتورة: ${(invoice['invoiceNumber'] as String).isEmpty ? 'غير محدد' : invoice['invoiceNumber']}\nالأصناف: ${items.length} — الإجمالي: ${(invoice['total'] as double).toStringAsFixed(2)} ${currencyLabel()}',
                 ),
                 isThreeLine: true,
               ),
