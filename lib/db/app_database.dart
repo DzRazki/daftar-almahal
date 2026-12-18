@@ -2173,8 +2173,10 @@ class AppDatabase {
       'purchase_payments', 'supplier_returns', 'supplier_return_items',
       'inventory_adjustments', 'expiry_settings',
       'supplier_return_settlements', 'supplier_return_cash_refunds',
-      'sale_item_batch_allocations', 'store_profile',
+      'sale_item_batch_allocations',
     ];
+    // expiry_settings contains a seeded default row on every installation;
+    // store_profile is optional configuration, not evidence of store records.
     for (final table in tables) {
       final rows = await db.rawQuery('SELECT EXISTS(SELECT 1 FROM "$table" LIMIT 1) AS has_data');
       if ((rows.first['has_data'] as int? ?? 0) == 1) return true;
