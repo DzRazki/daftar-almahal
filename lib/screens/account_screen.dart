@@ -26,7 +26,7 @@ class _AccountScreenState extends State<AccountScreen> {
   bool _googleSignInPending = false;
   late final StreamSubscription<AuthState> _authSubscription;
   static const _googleRedirectUrl =
-      'com.dzrazki.daftaralmahal://login-callback/';
+      'com.dzrazki.daftaralmahal://login-callback';
 
   @override
   void initState() {
