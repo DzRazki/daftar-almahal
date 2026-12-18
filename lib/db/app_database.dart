@@ -302,7 +302,7 @@ class AppDatabase {
     return db.query(
       'sync_outbox',
       orderBy: 'id ASC',
-      limit: limit.clamp(1, 1000),
+      limit: limit.clamp(1, 1000).toInt(),
     );
   }
 
