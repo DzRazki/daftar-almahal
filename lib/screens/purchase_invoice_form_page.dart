@@ -1,6 +1,7 @@
 // ignore_for_file: deprecated_member_use
 
 import 'package:flutter/material.dart';
+import '../services/app_strings.dart';
 import '../db/app_database.dart';
 import 'barcode_scanner_page.dart';
 
@@ -83,7 +84,7 @@ class _PurchaseInvoiceFormPageState extends State<PurchaseInvoiceFormPage> {
       matchedProduct = await showDialog<Map<String, Object?>>(
         context: context,
         builder: (dialogContext) => AlertDialog(
-          title: const Text('اختر الصنف حسب سعر البيع'),
+          title: Text(AppStrings.current('اختر الصنف حسب سعر البيع')),
           content: SizedBox(
             width: double.maxFinite,
             child: ListView(
@@ -98,7 +99,7 @@ class _PurchaseInvoiceFormPageState extends State<PurchaseInvoiceFormPage> {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(dialogContext, <String, Object?>{'__new_product': true}),
-              child: const Text('إضافة صنف جديد بسعر مختلف'),
+              child: Text(AppStrings.current('إضافة صنف جديد بسعر مختلف')),
             ),
           ],
         ),
@@ -136,7 +137,7 @@ class _PurchaseInvoiceFormPageState extends State<PurchaseInvoiceFormPage> {
     if (!_formKey.currentState!.validate()) return;
     for (final line in _lines) {
       if (line.productId == null && line.name.text.trim().isEmpty) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('أدخل اسم الصنف الجديد')));
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text(AppStrings.current('أدخل اسم الصنف الجديد'))));
         return;
       }
     }
@@ -195,9 +196,9 @@ class _PurchaseInvoiceFormPageState extends State<PurchaseInvoiceFormPage> {
           ]),
           DropdownButtonFormField<int>(
             initialValue: line.productId ?? -1,
-            decoration: const InputDecoration(labelText: 'اختيار صنف أو إضافة صنف جديد', border: OutlineInputBorder(), isDense: true),
+            decoration: InputDecoration(labelText: AppStrings.current('اختيار صنف أو إضافة صنف جديد'), border: OutlineInputBorder(), isDense: true),
             items: [
-              const DropdownMenuItem(value: -1, child: Text('+ صنف جديد')),
+              const DropdownMenuItem(value: -1, child: Text(AppStrings.current('+ صنف جديد'))),
               ...products.map((p) => DropdownMenuItem<int>(
                 value: p['id'] as int,
                 child: Text('${p['name']} — سعر البيع: ${p['sell_price']} دج', overflow: TextOverflow.ellipsis),
@@ -220,7 +221,7 @@ class _PurchaseInvoiceFormPageState extends State<PurchaseInvoiceFormPage> {
           const SizedBox(height: 10),
           Row(children: [
             Expanded(child: _field(line.barcode, 'الباركود (اختياري)')),
-            IconButton(tooltip: 'مسح الباركود بالكاميرا', onPressed: () => _scanBarcode(line), icon: const Icon(Icons.qr_code_scanner)),
+            IconButton(tooltip: AppStrings.current('مسح الباركود بالكاميرا'), onPressed: () => _scanBarcode(line), icon: const Icon(Icons.qr_code_scanner)),
           ]),
           const SizedBox(height: 10),
           OutlinedButton.icon(
@@ -235,12 +236,12 @@ class _PurchaseInvoiceFormPageState extends State<PurchaseInvoiceFormPage> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('فاتورة شراء جديدة')),
+    appBar: AppBar(title: Text(AppStrings.current('فاتورة شراء جديدة'))),
     body: FutureBuilder<List<Map<String, Object?>>>(
       future: _products,
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) return const Center(child: CircularProgressIndicator());
-        if (snapshot.hasError) return const Center(child: Text('تعذر تحميل الأصناف'));
+        if (snapshot.hasError) return const Center(child: Text(AppStrings.current('تعذر تحميل الأصناف')));
         final products = snapshot.data ?? [];
         return Form(
           key: _formKey,
@@ -252,7 +253,7 @@ class _PurchaseInvoiceFormPageState extends State<PurchaseInvoiceFormPage> {
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text(widget.supplierName, style: Theme.of(context).textTheme.titleMedium),
                   const SizedBox(height: 10),
-                  TextFormField(controller: _invoiceNumber, decoration: const InputDecoration(labelText: 'رقم الفاتورة (اختياري)', border: OutlineInputBorder())),
+                  TextFormField(controller: _invoiceNumber, decoration: InputDecoration(labelText: AppStrings.current('رقم الفاتورة (اختياري)'), border: OutlineInputBorder())),
                   const SizedBox(height: 8),
                   const Text('تُسجّل الفاتورة غير مخلصة، ويتم تسديدها لاحقاً من قسم المصاريف.', style: TextStyle(color: Colors.deepOrange)),
                 ]),
@@ -262,7 +263,7 @@ class _PurchaseInvoiceFormPageState extends State<PurchaseInvoiceFormPage> {
                   color: Color(0xFFEAF4EF),
                   child: Padding(
                     padding: EdgeInsets.all(12),
-                    child: Text('تم إدراج البيانات المقروءة من الصورة كاقتراحات. راجع أسماء الأصناف والكميات وأسعار الشراء قبل الحفظ.'),
+                    child: Text(AppStrings.current('تم إدراج البيانات المقروءة من الصورة كاقتراحات. راجع أسماء الأصناف والكميات وأسعار الشراء قبل الحفظ.')),
                   ),
                 ),
               const SizedBox(height: 12),
@@ -270,13 +271,13 @@ class _PurchaseInvoiceFormPageState extends State<PurchaseInvoiceFormPage> {
               OutlinedButton.icon(
                 onPressed: () => setState(() => _lines.add(_PurchaseInvoiceLine())),
                 icon: const Icon(Icons.add),
-                label: const Text('إضافة صنف آخر'),
+                label: Text(AppStrings.current('إضافة صنف آخر')),
               ),
               const SizedBox(height: 18),
               FilledButton.icon(
                 onPressed: _saving ? null : _save,
                 icon: _saving ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.save),
-                label: const Text('حفظ فاتورة الشراء'),
+                label: Text(AppStrings.current('حفظ فاتورة الشراء')),
               ),
             ],
           ),
