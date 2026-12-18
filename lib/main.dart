@@ -7,6 +7,7 @@ import 'package:flutter_pdf_export/flutter_pdf_export.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'app_brand.dart';
+import 'services/app_locale.dart';
 import 'services/expiry_notification_service.dart';
 import 'screens/home_screen.dart';
 import 'screens/splash_screen.dart';
@@ -23,6 +24,7 @@ Future<void> main() async {
   } catch (_) {
     // Account services must never prevent offline SQLite startup.
   }
+  await AppLocale.initialize();
   CloudBackupService.instance.initialize();
   runApp(const DaftarAlmahalApp());
   unawaited(ExpiryNotificationService.initialize().catchError((_) {}));
@@ -37,7 +39,9 @@ class DaftarAlmahalApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     const seed = Color(0xFF176B57);
-    return MaterialApp(
+    return ValueListenableBuilder<String>(
+      valueListenable: AppLocale.language,
+      builder: (context, language, _) => MaterialApp(
       title: AppBrand.nameArabic,
       debugShowCheckedModeBanner: false,
       // The PIN gate wraps the root Navigator, so it also covers every
@@ -49,8 +53,8 @@ class DaftarAlmahalApp extends StatelessWidget {
           child: child ?? const SizedBox.shrink(),
         ),
       ),
-      locale: const Locale('ar'),
-      supportedLocales: const [Locale('ar'), Locale('fr')],
+      locale: AppLocale.locale,
+      supportedLocales: const [Locale('ar'), Locale('fr'), Locale('en')],
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
       theme: ThemeData(
         useMaterial3: true,
@@ -77,11 +81,7 @@ class DaftarAlmahalApp extends StatelessWidget {
           ),
         ),
       ),
-      home: const SplashScreen(
-        child: Directionality(
-          textDirection: TextDirection.rtl,
-          child: HomeScreen(),
-        ),
+      home: const SplashScreen(child: HomeScreen()),
       ),
     );
   }
