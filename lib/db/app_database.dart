@@ -2171,7 +2171,7 @@ class AppDatabase {
       'sales', 'sale_items', 'suppliers', 'supplier_entries',
       'purchase_invoices', 'purchase_items', 'stock_batches',
       'purchase_payments', 'supplier_returns', 'supplier_return_items',
-      'inventory_adjustments', 'expiry_settings',
+      'inventory_adjustments',
       'supplier_return_settlements', 'supplier_return_cash_refunds',
       'sale_item_batch_allocations',
     ];
