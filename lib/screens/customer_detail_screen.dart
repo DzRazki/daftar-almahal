@@ -11,7 +11,7 @@ import '../utils/format.dart';
 import '../services/report_service.dart';
 
 class CustomerDetailScreen extends StatefulWidget {
-  const CustomerDetailScreen({super.key, required this.customerId});
+  CustomerDetailScreen({super.key, required this.customerId});
   final int customerId;
   @override
   State<CustomerDetailScreen> createState() => _CustomerDetailScreenState();
@@ -42,7 +42,7 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
         content: Column(mainAxisSize: MainAxisSize.min, children: [
           TextField(controller: amount, autofocus: true, keyboardType: const TextInputType.numberWithOptions(decimal: true),
             decoration: InputDecoration(labelText: AppStrings.current('المبلغ'), suffixText: 'دج')),
-          const SizedBox(height: 10),
+          SizedBox(height: 10),
           TextField(controller: note, decoration: InputDecoration(labelText: AppStrings.current('ملاحظة (اختياري)'))),
         ]),
         actions: [
@@ -61,7 +61,7 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
       else { await AppDatabase.instance.updateEntry(entry); }
       await _load();
     } else if (result == true && value == null && mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text(AppStrings.current('أدخل مبلغاً صحيحاً أكبر من صفر'))));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(AppStrings.current('أدخل مبلغاً صحيحاً أكبر من صفر'))));
     }
     amount.dispose(); note.dispose();
   }
@@ -81,7 +81,7 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
   Future<void> _remind() async {
     final phone = (_customer?.phone ?? '').replaceAll(RegExp(r'[^0-9+]'), '');
     if (phone.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text(AppStrings.current('أضف رقم هاتف الزبون أولاً'))));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(AppStrings.current('أضف رقم هاتف الزبون أولاً'))));
       return;
     }
     var normalized = phone.startsWith('+') ? phone.substring(1) : phone;
@@ -89,7 +89,7 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
     final message = Uri.encodeComponent('السلام عليكم، نذكركم بأن رصيدكم في دفتر المحل هو ${formatMoney(_customer?.balance ?? 0)}. شكراً لكم.');
     final uri = Uri.parse('https://wa.me/$normalized?text=$message');
     if (!await launchUrl(uri, mode: LaunchMode.externalApplication) && mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text(AppStrings.current('تعذر فتح واتساب'))));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(AppStrings.current('تعذر فتح واتساب'))));
     }
   }
 
@@ -127,81 +127,81 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
 
   @override
   Widget build(BuildContext context) {
-    if (_loading) return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    if (_loading) return Scaffold(body: Center(child: CircularProgressIndicator()));
     final c = _customer;
-    if (c == null) return const Scaffold(body: Center(child: Text(AppStrings.current('الزبون غير موجود'))));
+    if (c == null) return Scaffold(body: Center(child: Text(AppStrings.current('الزبون غير موجود'))));
     return Scaffold(
       appBar: AppBar(
-        title: Text(c.name, style: const TextStyle(fontWeight: FontWeight.bold)),
+        title: Text(c.name, style: TextStyle(fontWeight: FontWeight.bold)),
         actions: [
-          IconButton(tooltip: AppStrings.current('تصدير كشف الحساب PDF'), onPressed: _exportStatement, icon: const Icon(Icons.picture_as_pdf_outlined)),
-          IconButton(tooltip: AppStrings.current('تذكير واتساب'), onPressed: _remind, icon: const Icon(Icons.chat_outlined)),
-          IconButton(tooltip: AppStrings.current('حذف الزبون'), onPressed: _deleteCustomer, icon: const Icon(Icons.delete_outline)),
+          IconButton(tooltip: AppStrings.current('تصدير كشف الحساب PDF'), onPressed: _exportStatement, icon: Icon(Icons.picture_as_pdf_outlined)),
+          IconButton(tooltip: AppStrings.current('تذكير واتساب'), onPressed: _remind, icon: Icon(Icons.chat_outlined)),
+          IconButton(tooltip: AppStrings.current('حذف الزبون'), onPressed: _deleteCustomer, icon: Icon(Icons.delete_outline)),
         ],
       ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => _addEntry(EntryType.debt),
-        icon: const Icon(Icons.add), label: Text(AppStrings.current('تسجيل دين')),
+        icon: Icon(Icons.add), label: Text(AppStrings.current('تسجيل دين')),
       ),
       body: ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 100), children: [
         Container(
           padding: const EdgeInsets.all(20),
           decoration: BoxDecoration(
-            gradient: const LinearGradient(colors: [Color(0xFF176B57), Color(0xFF104B3D)]),
+            gradient: LinearGradient(colors: [Color(0xFF176B57), Color(0xFF104B3D)]),
             borderRadius: BorderRadius.circular(20),
           ),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            const Text('الرصيد الحالي', style: TextStyle(color: Colors.white70)),
-            const SizedBox(height: 8),
-            Text(formatMoney(c.balance), style: const TextStyle(color: Colors.white, fontSize: 27, fontWeight: FontWeight.w800)),
+            Text('الرصيد الحالي', style: TextStyle(color: Colors.white70)),
+            SizedBox(height: 8),
+            Text(formatMoney(c.balance), style: TextStyle(color: Colors.white, fontSize: 27, fontWeight: FontWeight.w800)),
             if (c.phone.isNotEmpty) ...[
-              const SizedBox(height: 8),
-              Text(c.phone, style: const TextStyle(color: Colors.white70)),
+              SizedBox(height: 8),
+              Text(c.phone, style: TextStyle(color: Colors.white70)),
             ],
             if (c.note.isNotEmpty) ...[
-              const SizedBox(height: 8),
-              Text(c.note, style: const TextStyle(color: Colors.white70)),
+              SizedBox(height: 8),
+              Text(c.note, style: TextStyle(color: Colors.white70)),
             ],
           ]),
         ),
-        const SizedBox(height: 14),
+        SizedBox(height: 14),
         Row(children: [
           Expanded(child: OutlinedButton.icon(
             onPressed: () => _addEntry(EntryType.payment),
-            icon: const Icon(Icons.payments_outlined), label: Text(AppStrings.current('تسجيل دفعة')),
-            style: OutlinedButton.styleFrom(minimumSize: const Size(0, 48)),
+            icon: Icon(Icons.payments_outlined), label: Text(AppStrings.current('تسجيل دفعة')),
+            style: OutlinedButton.styleFrom(minimumSize: Size(0, 48)),
           )),
-          const SizedBox(width: 10),
+          SizedBox(width: 10),
           Expanded(child: FilledButton.icon(
-            onPressed: _remind, icon: const Icon(Icons.message_outlined),
-            label: Text(AppStrings.current('تذكير واتساب')), style: FilledButton.styleFrom(minimumSize: const Size(0, 48)),
+            onPressed: _remind, icon: Icon(Icons.message_outlined),
+            label: Text(AppStrings.current('تذكير واتساب')), style: FilledButton.styleFrom(minimumSize: Size(0, 48)),
           )),
         ]),
-        const SizedBox(height: 22),
-        const Text('سجل العمليات', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-        const SizedBox(height: 10),
+        SizedBox(height: 22),
+        Text('سجل العمليات', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+        SizedBox(height: 10),
         if (_entries.isEmpty)
-          const Padding(padding: EdgeInsets.all(25), child: Center(child: Text('لا توجد عمليات مسجلة بعد', style: TextStyle(color: Colors.black54))))
+          Padding(padding: EdgeInsets.all(25), child: Center(child: Text('لا توجد عمليات مسجلة بعد', style: TextStyle(color: Colors.black54))))
         else
           ..._entries.map((e) => Card(
             margin: const EdgeInsets.only(bottom: 8),
             child: ListTile(
               leading: CircleAvatar(
-                backgroundColor: e.isDebt ? const Color(0xFFFFF1DB) : const Color(0xFFE4F4EC),
+                backgroundColor: e.isDebt ? Color(0xFFFFF1DB) : Color(0xFFE4F4EC),
                 child: Icon(e.isDebt ? Icons.arrow_upward : Icons.arrow_downward,
-                  color: e.isDebt ? const Color(0xFFB45309) : const Color(0xFF16835F)),
+                  color: e.isDebt ? Color(0xFFB45309) : Color(0xFF16835F)),
               ),
-              title: Text(e.isDebt ? 'دين' : 'دفعة', style: const TextStyle(fontWeight: FontWeight.bold)),
+              title: Text(e.isDebt ? 'دين' : 'دفعة', style: TextStyle(fontWeight: FontWeight.bold)),
               subtitle: Text('${formatDate(e.createdAt)}${e.note.isEmpty ? '' : '\n${e.note}'}'),
               isThreeLine: e.note.isNotEmpty,
               trailing: Text('${e.isDebt ? '+' : '-'}${formatMoney(e.amount)}',
-                style: TextStyle(fontWeight: FontWeight.bold, color: e.isDebt ? const Color(0xFFB45309) : const Color(0xFF16835F))),
+                style: TextStyle(fontWeight: FontWeight.bold, color: e.isDebt ? Color(0xFFB45309) : Color(0xFF16835F))),
               onTap: () => _addEntry(e.type, e),
               onLongPress: () => _deleteEntry(e),
             ),
           )),
-        const SizedBox(height: 8),
-        const Text('اضغط على العملية لتعديلها، أو اضغط مطولاً لحذفها.', textAlign: TextAlign.center,
+        SizedBox(height: 8),
+        Text('اضغط على العملية لتعديلها، أو اضغط مطولاً لحذفها.', textAlign: TextAlign.center,
           style: TextStyle(fontSize: 11, color: Colors.black45)),
       ]),
     );
