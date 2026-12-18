@@ -8,7 +8,7 @@ class SupplierReturnFormPage extends StatefulWidget {
   final int supplierId;
   final String supplierName;
   final int? initialInvoiceId;
-  const SupplierReturnFormPage({super.key, required this.supplierId, required this.supplierName, this.initialInvoiceId});
+  SupplierReturnFormPage({super.key, required this.supplierId, required this.supplierName, this.initialInvoiceId});
 
   @override
   State<SupplierReturnFormPage> createState() => _SupplierReturnFormPageState();
@@ -101,7 +101,7 @@ class _SupplierReturnFormPageState extends State<SupplierReturnFormPage> {
       'quantity': _quantity(line),
     }).toList();
     if (items.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text(AppStrings.current('أدخل كمية مرتجعة واحدة على الأقل'))));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(AppStrings.current('أدخل كمية مرتجعة واحدة على الأقل'))));
       return;
     }
     setState(() => _saving = true);
@@ -136,15 +136,15 @@ class _SupplierReturnFormPageState extends State<SupplierReturnFormPage> {
     body: FutureBuilder<List<Map<String, Object?>>>(
       future: _invoices,
       builder: (context, snapshot) {
-        if (snapshot.connectionState == ConnectionState.waiting) return const Center(child: CircularProgressIndicator());
+        if (snapshot.connectionState == ConnectionState.waiting) return Center(child: CircularProgressIndicator());
         final invoices = snapshot.data ?? [];
-        if (invoices.isEmpty) return const Center(child: Text(AppStrings.current('لا توجد فواتير شراء لهذا المورد')));
+        if (invoices.isEmpty) return Center(child: Text(AppStrings.current('لا توجد فواتير شراء لهذا المورد')));
         return Column(children: [
           Expanded(child: ListView(
             padding: const EdgeInsets.all(16),
             children: [
               Text(widget.supplierName, style: Theme.of(context).textTheme.titleMedium),
-              const SizedBox(height: 10),
+              SizedBox(height: 10),
               DropdownButtonFormField<int>(
                 key: ValueKey(_invoiceId),
                 initialValue: _invoiceId,
@@ -156,12 +156,12 @@ class _SupplierReturnFormPageState extends State<SupplierReturnFormPage> {
                 }).toList(),
                 onChanged: _loadingItems ? null : (value) { if (value != null) _selectInvoice(value, rows: invoices); },
               ),
-              const SizedBox(height: 12),
+              SizedBox(height: 12),
               DropdownButtonFormField<String>(
                 key: ValueKey(_reason),
                 initialValue: _reason,
                 decoration: InputDecoration(labelText: AppStrings.current('سبب المرتجع'), border: OutlineInputBorder()),
-                items: const [
+                items: [
                   DropdownMenuItem(value: 'damaged', child: Text(AppStrings.current('تالف'))),
                   DropdownMenuItem(value: 'expired', child: Text(AppStrings.current('منتهي الصلاحية'))),
                   DropdownMenuItem(value: 'order_error', child: Text(AppStrings.current('خطأ في الطلب'))),
@@ -169,18 +169,18 @@ class _SupplierReturnFormPageState extends State<SupplierReturnFormPage> {
                 ],
                 onChanged: (value) => setState(() => _reason = value ?? 'other'),
               ),
-              const SizedBox(height: 14),
-              const Text('الأصناف والكميات المرتجعة', style: TextStyle(fontWeight: FontWeight.bold)),
-              const SizedBox(height: 8),
-              if (_loadingItems) const Center(child: CircularProgressIndicator()),
+              SizedBox(height: 14),
+              Text('الأصناف والكميات المرتجعة', style: TextStyle(fontWeight: FontWeight.bold)),
+              SizedBox(height: 8),
+              if (_loadingItems) Center(child: CircularProgressIndicator()),
               if (!_loadingItems && _lines.isEmpty) Text(AppStrings.current('لا توجد أصناف في الفاتورة المحددة')),
               ..._lines.map((line) => Card(
                 margin: const EdgeInsets.only(bottom: 10),
                 child: Padding(padding: const EdgeInsets.all(12), child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Text(line.productName, style: const TextStyle(fontWeight: FontWeight.bold)),
-                    const SizedBox(height: 8),
+                    Text(line.productName, style: TextStyle(fontWeight: FontWeight.bold)),
+                    SizedBox(height: 8),
                     if (line.batches.isEmpty)
                       Text(AppStrings.current('لا توجد كمية متبقية من هذا الصنف في الدفعات المرتبطة بالفاتورة'))
                     else
@@ -195,7 +195,7 @@ class _SupplierReturnFormPageState extends State<SupplierReturnFormPage> {
                         )).toList(),
                         onChanged: (value) => setState(() => line.batchId = value),
                       ),
-                    const SizedBox(height: 8),
+                    SizedBox(height: 8),
                     TextField(
                       controller: line.quantity,
                       keyboardType: const TextInputType.numberWithOptions(decimal: true),
@@ -204,23 +204,23 @@ class _SupplierReturnFormPageState extends State<SupplierReturnFormPage> {
                   ],
                 )),
               )),
-              const SizedBox(height: 10),
-              const Text('تسوية قيمة المرتجع', style: TextStyle(fontWeight: FontWeight.bold)),
-              const SizedBox(height: 6),
+              SizedBox(height: 10),
+              Text('تسوية قيمة المرتجع', style: TextStyle(fontWeight: FontWeight.bold)),
+              SizedBox(height: 6),
               Text(AppStrings.current('يُخصم المرتجع أولاً من مستحقات الفاتورة الأصلية إن وُجدت. وتُسوّى أي زيادة بالطريقة المحددة أدناه.')),
-              const SizedBox(height: 8),
+              SizedBox(height: 8),
               DropdownButtonFormField<String>(
                 key: ValueKey(_settlementMethod),
                 initialValue: _settlementMethod,
                 decoration: InputDecoration(labelText: AppStrings.current('طريقة تسوية المبلغ'), border: OutlineInputBorder()),
-                items: const [
+                items: [
                   DropdownMenuItem(value: 'cash_refund', child: Text(AppStrings.current('استرداد نقدي من المورد'))),
                   DropdownMenuItem(value: 'next_invoice', child: Text(AppStrings.current('خصم من فاتورة شراء لاحقة'))),
                 ],
                 onChanged: (value) => setState(() => _settlementMethod = value ?? 'cash_refund'),
               ),
               if (_settlementMethod == 'next_invoice') ...[
-                const SizedBox(height: 8),
+                SizedBox(height: 8),
                 FutureBuilder<List<Map<String, Object?>>>(
                   future: _targetInvoices,
                   builder: (context, targetSnapshot) {
@@ -245,7 +245,7 @@ class _SupplierReturnFormPageState extends State<SupplierReturnFormPage> {
             padding: const EdgeInsets.all(16),
             child: SizedBox(width: double.infinity, child: FilledButton.icon(
               onPressed: _saving || _loadingItems ? null : _save,
-              icon: _saving ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.assignment_return),
+              icon: _saving ? SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : Icon(Icons.assignment_return),
               label: Text(AppStrings.current('تأكيد المرتجع')),
             )),
           )),
