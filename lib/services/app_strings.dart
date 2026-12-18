@@ -43,5 +43,14 @@ class AppStrings {
     'فاتورة بيع': ['فاتورة بيع', 'Facture de vente', 'Sales invoice'],
   };
 
-  static String current(String arabic) {\n    final language = AppLocale.language.value == 'system'\n        ? WidgetsBinding.instance.platformDispatcher.locale.languageCode\n        : AppLocale.language.value;\n    final translations = _catalog[arabic];\n    if (translations == null) return arabic;\n    return language == 'fr' ? translations[1] : language == 'en' ? translations[2] : arabic;\n  }\n\n  static String of(BuildContext context, String arabic) => text(context, arabic);
+  static String current(String arabic) {
+    final language = AppLocale.language.value == 'system'
+        ? WidgetsBinding.instance.platformDispatcher.locale.languageCode
+        : AppLocale.language.value;
+    final translations = _catalog[arabic];
+    if (translations == null) return arabic;
+    return language == 'fr' ? translations[1] : language == 'en' ? translations[2] : arabic;
+  }
+
+  static String of(BuildContext context, String arabic) => text(context, arabic);
 }
