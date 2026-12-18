@@ -2,6 +2,7 @@
 import 'dart:convert';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import '../services/app_strings.dart';
 import '../db/app_database.dart';
 import 'store_profile_import_page.dart';
 
@@ -55,7 +56,7 @@ class _StoreInformationScreenState extends State<StoreInformationScreen> {
     if (result == null) return;
     final bytes = result.files.single.bytes;
     if (bytes == null) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تعذر قراءة الصورة')));
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text(AppStrings.current('تعذر قراءة الصورة'))));
       return;
     }
     final ext = result.files.single.extension?.toLowerCase();
@@ -78,7 +79,7 @@ class _StoreInformationScreenState extends State<StoreInformationScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('مراجعة بيانات المتجر المستوردة'),
+        title: Text(AppStrings.current('مراجعة بيانات المتجر المستوردة')),
         content: SizedBox(
           width: double.maxFinite,
           child: SingleChildScrollView(
@@ -86,7 +87,7 @@ class _StoreInformationScreenState extends State<StoreInformationScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Text('ستُملأ الحقول التالية فقط. لن تُحفظ البيانات حتى تضغط زر حفظ معلومات المتجر.'),
+                Text(AppStrings.current('ستُملأ الحقول التالية فقط. لن تُحفظ البيانات حتى تضغط زر حفظ معلومات المتجر.')),
                 const SizedBox(height: 10),
                 for (final entry in entries)
                   Padding(
@@ -100,11 +101,11 @@ class _StoreInformationScreenState extends State<StoreInformationScreen> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('إلغاء'),
+            child: Text(AppStrings.current('إلغاء')),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('تطبيق على الحقول'),
+            child: Text(AppStrings.current('تطبيق على الحقول')),
           ),
         ],
       ),
@@ -121,7 +122,7 @@ class _StoreInformationScreenState extends State<StoreInformationScreen> {
       }
     });
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('تم ملء الحقول المستخرجة. راجعها ثم اضغط حفظ معلومات المتجر.')),
+      const SnackBar(content: Text(AppStrings.current('تم ملء الحقول المستخرجة. راجعها ثم اضغط حفظ معلومات المتجر.'))),
     );
   }
 
@@ -140,7 +141,7 @@ class _StoreInformationScreenState extends State<StoreInformationScreen> {
   Future<void> _save() async {
     if (!_formKey.currentState!.validate()) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('راجع الحقول التي تظهر عليها رسالة خطأ قبل الحفظ.')),
+        const SnackBar(content: Text(AppStrings.current('راجع الحقول التي تظهر عليها رسالة خطأ قبل الحفظ.'))),
       );
       return;
     }
@@ -153,7 +154,7 @@ class _StoreInformationScreenState extends State<StoreInformationScreen> {
       };
       await AppDatabase.instance.saveStoreProfile(profile);
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تم حفظ معلومات المتجر')));
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text(AppStrings.current('تم حفظ معلومات المتجر'))));
         Navigator.pop(context, true);
       }
     } catch (e) {
@@ -180,7 +181,7 @@ class _StoreInformationScreenState extends State<StoreInformationScreen> {
         Expanded(child: Text(label, style: const TextStyle(fontWeight: FontWeight.w700))),
         TextButton.icon(
           onPressed: _saving ? null : () => _pickImage(key),
-          icon: const Icon(Icons.upload_file), label: const Text('اختيار'),
+          icon: const Icon(Icons.upload_file), label: Text(AppStrings.current('اختيار')),
         ),
         if (_images.containsKey(key))
           IconButton(onPressed: () => setState(() => _images.remove(key)), icon: const Icon(Icons.delete_outline)),
@@ -197,7 +198,7 @@ class _StoreInformationScreenState extends State<StoreInformationScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('معلومات المتجر')),
+    appBar: AppBar(title: Text(AppStrings.current('معلومات المتجر'))),
     body: _loading
         ? const Center(child: CircularProgressIndicator())
         : Form(
@@ -208,8 +209,8 @@ class _StoreInformationScreenState extends State<StoreInformationScreen> {
                 Card(
                   child: ListTile(
                     leading: const Icon(Icons.document_scanner_outlined),
-                    title: const Text('استيراد معلومات المتجر من صورة أو Excel'),
-                    subtitle: const Text('استخراج البيانات ثم مراجعتها قبل الحفظ'),
+                    title: Text(AppStrings.current('استيراد معلومات المتجر من صورة أو Excel')),
+                    subtitle: Text(AppStrings.current('استخراج البيانات ثم مراجعتها قبل الحفظ')),
                     trailing: const Icon(Icons.chevron_left),
                     onTap: _saving ? null : _importProfile,
                   ),
@@ -241,9 +242,9 @@ class _StoreInformationScreenState extends State<StoreInformationScreen> {
                 TextFormField(
                   controller: _tvaController,
                   keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                  decoration: const InputDecoration(
-                    labelText: 'نسبة TVA (%)',
-                    helperText: 'تُضاف إلى مجموع أسعار البيع في نهاية الفاتورة. أدخل 0 إذا لم تطبق الضريبة.',
+                  decoration: InputDecoration(
+                    labelText: AppStrings.current('نسبة TVA (%)'),
+                    helperText: AppStrings.current('تُضاف إلى مجموع أسعار البيع في نهاية الفاتورة. أدخل 0 إذا لم تطبق الضريبة.'),
                     border: OutlineInputBorder(),
                   ),
                   validator: (value) {
