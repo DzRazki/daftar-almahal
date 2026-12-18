@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:daftar_almahal/main.dart';
+import 'package:daftar_almahal/services/app_locale.dart';
 
 void main() {
   setUpAll(() {
@@ -16,6 +17,7 @@ void main() {
   });
 
   setUp(() {
+    AppLocale.language.value = 'ar';
     SharedPreferences.setMockInitialValues({});
   });
 
