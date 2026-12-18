@@ -81,7 +81,7 @@ jobs:
 
           manifest = Path("android/app/src/main/AndroidManifest.xml")
           source = manifest.read_text(encoding="utf-8")
-          scheme = "com.dzrazki.daftar_almahal"
+          scheme = "com.dzrazki.daftaralmahal"
           intent_filter = f"""
                   <intent-filter>
                       <action android:name="android.intent.action.VIEW" />
