@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:excel/excel.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import '../services/app_strings.dart';
 
 class InvoiceExcelImportPage extends StatefulWidget {
   final String supplierName;
@@ -177,7 +178,7 @@ class _InvoiceExcelImportPageState extends State<InvoiceExcelImportPage> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('استيراد فواتير من Excel')),
+    appBar: AppBar(title: Text(AppStrings.current('استيراد فواتير من Excel'))),
     body: ListView(
       padding: const EdgeInsets.all(16),
       children: [
@@ -186,19 +187,19 @@ class _InvoiceExcelImportPageState extends State<InvoiceExcelImportPage> {
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Text(widget.supplierName, style: Theme.of(context).textTheme.titleMedium),
             const SizedBox(height: 8),
-            const Text('يقرأ التطبيق جميع أوراق ملف XLSX. يمكن أن تمثل كل ورقة مورداً وفاتورته؛ اسم المورد يُقرأ من حقل المورد أو من اسم الورقة.'),
+            Text(AppStrings.current('يقرأ التطبيق جميع أوراق ملف XLSX. يمكن أن تمثل كل ورقة مورداً وفاتورته؛ اسم المورد يُقرأ من حقل المورد أو من اسم الورقة.')),
             const SizedBox(height: 12),
             OutlinedButton.icon(
               onPressed: _reading ? null : _pickExcel,
               icon: const Icon(Icons.table_view_outlined),
-              label: const Text('اختيار ملف Excel'),
+              label: Text(AppStrings.current('اختيار ملف Excel')),
             ),
             if (_fileName != null) Text('الملف: $_fileName', textAlign: TextAlign.center),
           ]),
         )),
         if (_reading) const Padding(
           padding: EdgeInsets.all(24),
-          child: Column(children: [CircularProgressIndicator(), SizedBox(height: 10), Text('جارٍ فحص جميع أوراق Excel...')]),
+          child: Column(children: [CircularProgressIndicator(), SizedBox(height: 10), Text(AppStrings.current('جارٍ فحص جميع أوراق Excel...'))]),
         ),
         if (_error != null) Padding(
           padding: const EdgeInsets.symmetric(vertical: 10),
@@ -221,12 +222,12 @@ class _InvoiceExcelImportPageState extends State<InvoiceExcelImportPage> {
             );
           }),
           const SizedBox(height: 12),
-          const Text('ستراجع كل فاتورة في نموذج الشراء قبل حفظها. لن تُحفظ البيانات من هذه الشاشة مباشرة.'),
+          Text(AppStrings.current('ستراجع كل فاتورة في نموذج الشراء قبل حفظها. لن تُحفظ البيانات من هذه الشاشة مباشرة.')),
           const SizedBox(height: 12),
           FilledButton.icon(
             onPressed: _continue,
             icon: const Icon(Icons.arrow_forward),
-            label: const Text('متابعة مراجعة الفواتير'),
+            label: Text(AppStrings.current('متابعة مراجعة الفواتير')),
           ),
         ],
       ],
