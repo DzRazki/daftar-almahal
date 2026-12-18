@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import '../db/app_database.dart';
 import '../models/customer.dart';
 import '../utils/format.dart';
+import '../services/app_locale.dart';
+import '../services/app_strings.dart';
 import 'customer_detail_screen.dart';
 
 import '../widgets/entry_form_page.dart';
@@ -51,16 +53,16 @@ class _CustomersScreenState extends State<CustomersScreen> {
     final note = TextEditingController();
     final saved = await Navigator.push<bool>(context, MaterialPageRoute(
       builder: (_) => EntryFormPage(
-        title: 'إضافة زبون جديد',
-        subtitle: 'أدخل بيانات الزبون لحفظ حسابه ومتابعة معاملاته',
+        title: AppStrings.current('إضافة زبون جديد'),
+        subtitle: AppStrings.current('أدخل بيانات الزبون لحفظ حسابه ومتابعة معاملاته'),
         icon: Icons.person_add_alt_1_rounded,
         fields: [
           TextField(controller: name, autofocus: true, textInputAction: TextInputAction.next,
-            decoration: const InputDecoration(labelText: 'اسم الزبون *', prefixIcon: Icon(Icons.person_outline), border: OutlineInputBorder())),
+            decoration: const InputDecoration(labelText: AppStrings.current('اسم الزبون *'), prefixIcon: Icon(Icons.person_outline), border: OutlineInputBorder())),
           TextField(controller: phone, keyboardType: TextInputType.phone,
-            decoration: const InputDecoration(labelText: 'رقم الهاتف', prefixIcon: Icon(Icons.phone_outlined), border: OutlineInputBorder())),
+            decoration: const InputDecoration(labelText: AppStrings.current('رقم الهاتف'), prefixIcon: Icon(Icons.phone_outlined), border: OutlineInputBorder())),
           TextField(controller: note, maxLines: 3,
-            decoration: const InputDecoration(labelText: 'ملاحظة', prefixIcon: Icon(Icons.notes), border: OutlineInputBorder())),
+            decoration: const InputDecoration(labelText: AppStrings.current('ملاحظة'), prefixIcon: Icon(Icons.notes), border: OutlineInputBorder())),
         ],
         onSave: () async {
           if (name.text.trim().isEmpty) return false;
@@ -77,17 +79,19 @@ class _CustomersScreenState extends State<CustomersScreen> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
+  Widget build(BuildContext context) => ValueListenableBuilder<String>(
+    valueListenable: AppLocale.language,
+    builder: (context, language, _) => Scaffold(
     appBar: AppBar(
-      title: const Text('الزبائن', style: TextStyle(fontWeight: FontWeight.w900)),
+      title: Text(AppStrings.current('الزبائن'), style: TextStyle(fontWeight: FontWeight.w900)),
       actions: [
-        IconButton(tooltip: 'تحديث', onPressed: _reload, icon: const Icon(Icons.refresh)),
+        IconButton(tooltip: AppStrings.current('تحديث'), onPressed: _reload, icon: const Icon(Icons.refresh)),
       ],
     ),
     floatingActionButton: FloatingActionButton.extended(
       onPressed: _addCustomer,
       icon: const Icon(Icons.person_add_alt_1),
-      label: const Text('زبون جديد'),
+      label: Text(AppStrings.current('زبون جديد')),
     ),
     body: Column(children: [
       Padding(
@@ -96,7 +100,7 @@ class _CustomersScreenState extends State<CustomersScreen> {
           controller: _search,
           onChanged: (_) => _reload(),
           decoration: InputDecoration(
-            hintText: 'ابحث باسم الزبون أو رقم الهاتف',
+            hintText: AppStrings.current('ابحث باسم الزبون أو رقم الهاتف'),
             prefixIcon: const Icon(Icons.search),
             filled: true,
             fillColor: const Color(0xFFF0F5F2),
@@ -119,7 +123,7 @@ class _CustomersScreenState extends State<CustomersScreen> {
                   const Icon(Icons.account_balance_wallet_outlined, color: Colors.white, size: 28),
                   const SizedBox(width: 12),
                   const Expanded(
-                    child: Text('الديون على عاتق الزبائن',
+                    child: Text(AppStrings.current('الديون على عاتق الزبائن'),
                       style: TextStyle(fontWeight: FontWeight.bold, color: Colors.white)),
                   ),
                   Text(snapshot.connectionState == ConnectionState.waiting ? '...' : formatMoney(total),
