@@ -7,6 +7,7 @@ import '../db/app_database.dart';
 import '../services/expiry_notification_service.dart';
 import '../utils/format.dart';
 import '../services/app_strings.dart';
+import '../services/app_locale.dart';
 import 'settings_screen.dart';
 import 'inventory_screen.dart';
 import 'expenses_screen.dart';
@@ -68,7 +69,9 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    return ValueListenableBuilder<String>(
+      valueListenable: AppLocale.language,
+      builder: (context, language, _) => Scaffold(
       backgroundColor: _deepGreen,
       bottomNavigationBar: Container(
         decoration: const BoxDecoration(
@@ -231,7 +234,7 @@ class _HomeScreenState extends State<HomeScreen> {
                             child: _StatCard(
                               title: AppStrings.current('الأرباح الصافية'),
                               value: formatDashMoney(_profit),
-                              unit: 'د.ج',
+                              unit: currencyLabel(),
                               asset: 'icon_profit',
                             ),
                           ),
