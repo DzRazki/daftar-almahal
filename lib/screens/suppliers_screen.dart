@@ -55,7 +55,7 @@ class _SuppliersScreenState extends State<SuppliersScreen> {
       fields: [
         TextField(controller: name, autofocus: true, decoration: const InputDecoration(labelText: 'اسم المورد *', prefixIcon: Icon(Icons.person_outline), border: OutlineInputBorder())),
         TextField(controller: phone, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'رقم الهاتف', prefixIcon: Icon(Icons.phone_outlined), border: OutlineInputBorder())),
-        TextField(controller: address, maxLines: 2, decoration: const InputDecoration(labelText: AppStrings.current('العنوان'), prefixIcon: Icon(Icons.location_on_outlined), border: OutlineInputBorder())),
+        TextField(controller: address, maxLines: 2, decoration: InputDecoration(labelText: AppStrings.current('العنوان'), prefixIcon: Icon(Icons.location_on_outlined), border: OutlineInputBorder())),
         TextField(controller: email, keyboardType: TextInputType.emailAddress, decoration: const InputDecoration(labelText: 'البريد الإلكتروني', prefixIcon: Icon(Icons.email_outlined), border: OutlineInputBorder())),
         TextField(controller: nif, decoration: const InputDecoration(labelText: 'الرقم الجبائي NIF', border: OutlineInputBorder())),
         TextField(controller: rc, decoration: const InputDecoration(labelText: 'السجل التجاري RC', border: OutlineInputBorder())),
