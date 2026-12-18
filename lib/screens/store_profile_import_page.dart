@@ -15,7 +15,7 @@ import 'package:tesseract_ocr/ocr_engine_config.dart';
 import 'package:tesseract_ocr/tesseract_ocr.dart';
 
 class StoreProfileImportPage extends StatefulWidget {
-  const StoreProfileImportPage({super.key});
+  StoreProfileImportPage({super.key});
 
   @override
   State<StoreProfileImportPage> createState() => _StoreProfileImportPageState();
@@ -98,7 +98,7 @@ class _StoreProfileImportPageState extends State<StoreProfileImportPage> {
 
   Future<String> _runOcr(String path) => TesseractOcr.extractText(
     path,
-    config: const OCRConfig(
+    config: OCRConfig(
       language: 'ara+fra+eng',
       engine: OCREngine.tesseract,
       options: {'preserve_interword_spaces': '1'},
@@ -316,7 +316,7 @@ class _StoreProfileImportPageState extends State<StoreProfileImportPage> {
     body: ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        const Card(
+        Card(
           child: Padding(
             padding: EdgeInsets.all(14),
             child: Text(AppStrings.current('استخرج بيانات متجرك من صورة أو ملف Excel. القراءة تتم على الهاتف، ولا يتم حفظ أي معلومة قبل مراجعتها والضغط على حفظ معلومات المتجر.')),
@@ -325,34 +325,34 @@ class _StoreProfileImportPageState extends State<StoreProfileImportPage> {
         Row(children: [
           Expanded(child: OutlinedButton.icon(
             onPressed: _busy ? null : () => _readImage(ImageSource.camera),
-            icon: const Icon(Icons.camera_alt_outlined),
+            icon: Icon(Icons.camera_alt_outlined),
             label: Text(AppStrings.current('تصوير')),
           )),
-          const SizedBox(width: 8),
+          SizedBox(width: 8),
           Expanded(child: OutlinedButton.icon(
             onPressed: _busy ? null : () => _readImage(ImageSource.gallery),
-            icon: const Icon(Icons.photo_library_outlined),
+            icon: Icon(Icons.photo_library_outlined),
             label: Text(AppStrings.current('من المعرض')),
           )),
         ]),
         OutlinedButton.icon(
           onPressed: _busy ? null : _readExcel,
-          icon: const Icon(Icons.table_view_outlined),
+          icon: Icon(Icons.table_view_outlined),
           label: Text(AppStrings.current('استيراد ملف Excel (.xlsx)')),
         ),
         if (_sourceName != null) Text('المصدر: $_sourceName', textAlign: TextAlign.center),
-        if (_busy) const Padding(
+        if (_busy) Padding(
           padding: EdgeInsets.all(20),
           child: Column(children: [CircularProgressIndicator(), SizedBox(height: 8), Text(AppStrings.current('جارٍ استخراج البيانات...'))]),
         ),
         if (_error != null) Padding(
           padding: const EdgeInsets.symmetric(vertical: 8),
-          child: Text(_error!, style: const TextStyle(color: Colors.red)),
+          child: Text(_error!, style: TextStyle(color: Colors.red)),
         ),
         if (_controllers.values.any((controller) => controller.text.isNotEmpty)) ...[
-          const SizedBox(height: 12),
-          const Text('راجع البيانات وعدّلها قبل المتابعة', style: TextStyle(fontWeight: FontWeight.bold)),
-          const SizedBox(height: 8),
+          SizedBox(height: 12),
+          Text('راجع البيانات وعدّلها قبل المتابعة', style: TextStyle(fontWeight: FontWeight.bold)),
+          SizedBox(height: 8),
           for (final entry in _fields.entries)
             Padding(
               padding: const EdgeInsets.only(bottom: 8),
@@ -362,14 +362,14 @@ class _StoreProfileImportPageState extends State<StoreProfileImportPage> {
                 maxLines: entry.key == 'address' || entry.key == 'tagline' || entry.key == 'returnPolicy' ? 2 : 1,
                 decoration: InputDecoration(
                   labelText: entry.value.first,
-                  border: const OutlineInputBorder(),
+                  border: OutlineInputBorder(),
                   isDense: true,
                 ),
               ),
             ),
           FilledButton.icon(
             onPressed: _busy ? null : _continue,
-            icon: const Icon(Icons.check),
+            icon: Icon(Icons.check),
             label: Text(AppStrings.current('اعتماد البيانات ومراجعتها في صفحة المتجر')),
           ),
         ],
