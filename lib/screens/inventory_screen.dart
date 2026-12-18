@@ -262,8 +262,8 @@ class _InventoryScreenState extends State<InventoryScreen>{
       onTap:()=>_showBatches(p),
       trailing:Row(mainAxisSize:MainAxisSize.min,children:[
        if(q<=0.000001)IconButton(tooltip:'إزالة من التصنيفات',onPressed:()=>_archiveProduct(p),icon:const Icon(Icons.close,color:Colors.red)),
-       PopupMenuButton<String>(onSelected:(v){if(v=='edit')edit(old:p);if(v=='in')move(p,'in');if(v=='out')move(p,'out');},itemBuilder:(_)=>const [
-        PopupMenuItem(value:'in',child:Text('إدخال كمية')),PopupMenuItem(value:'out',child:Text('إخراج كمية')),PopupMenuItem(value:'edit',child:Text(AppStrings.current('تعديل')))]),
+       PopupMenuButton<String>(onSelected:(v){if(v=='edit')edit(old:p);if(v=='in')move(p,'in');if(v=='out')move(p,'out');},itemBuilder:(_)=>[
+        const PopupMenuItem(value:'in',child:Text('إدخال كمية')),const PopupMenuItem(value:'out',child:Text('إخراج كمية')),PopupMenuItem(value:'edit',child:Text(AppStrings.current('تعديل')))]),
       ]),
      ));
     });
