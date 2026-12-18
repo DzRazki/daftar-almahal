@@ -26,11 +26,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
   int? _expiryAlertDays;
   bool? _dailyExpiryNotification;
   late Future<Map<String, Object?>> _expirySettingsFuture;
+  late Future<Map<String, Object?>> _automaticBackupInfoFuture;
 
   @override
   void initState() {
     super.initState();
     _expirySettingsFuture = AppDatabase.instance.getExpirySettings();
+    _automaticBackupInfoFuture = AppDatabase.instance.getAutomaticBackupInfo();
   }
 
   Future<File> _writeTemp(String name, List<int> bytes) async {
@@ -136,6 +138,19 @@ class _SettingsScreenState extends State<SettingsScreen> {
       );
     }
     return false;
+  }
+
+  Future<void> _shareAutomaticBackup() => _run(() async {
+    if (!await _confirmPinForDataProtection()) return;
+    final file = await AppDatabase.instance.createAutomaticBackupShareCopy();
+    await _shareFile(file, 'النسخة الاحتياطية التلقائية من متجري');
+  });
+
+  String _formatBackupSize(Object? value) {
+    final bytes = (value as num?)?.toInt() ?? 0;
+    if (bytes < 1024) return '$bytes بايت';
+    if (bytes < 1024 * 1024) return '${(bytes / 1024).toStringAsFixed(1)} كيلوبايت';
+    return '${(bytes / (1024 * 1024)).toStringAsFixed(2)} ميغابايت';
   }
 
   Future<void> _backup() => _run(() async {
@@ -299,8 +314,37 @@ class _SettingsScreenState extends State<SettingsScreen> {
         const Text('النسخ الاحتياطي', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 17)),
         const SizedBox(height: 8),
         Card(child: Column(children: [
-          ListTile(leading: const Icon(Icons.backup_outlined), title: const Text('إنشاء نسخة احتياطية'),
-            subtitle: const Text('حفظ جميع الزبائن والديون والدفعات في ملف JSON'),
+          FutureBuilder<Map<String, Object?>>(
+            future: _automaticBackupInfoFuture,
+            builder: (context, snapshot) {
+              final info = snapshot.data;
+              final exists = info?['exists'] == true;
+              final created = info?['created_at'] as DateTime?;
+              final modified = info?['modified'] as DateTime?;
+              final date = created ?? modified;
+              return ListTile(
+                leading: Icon(exists ? Icons.verified_user_outlined : Icons.warning_amber_outlined,
+                    color: exists ? Colors.green : Colors.orange),
+                title: Text(exists ? 'النسخة التلقائية موجودة' : 'لم تُنشأ نسخة تلقائية بعد'),
+                subtitle: Text(snapshot.connectionState == ConnectionState.waiting
+                    ? 'جارٍ فحص النسخة...'
+                    : exists
+                        ? 'الحجم: ${_formatBackupSize(info?['size'])}\\nآخر نسخة: ${date == null ? 'غير معروف' : date.toLocal().toString().substring(0, 16)}\\nالمسار الداخلي: ${info?['path']}'
+                        : 'سيُنشئ التطبيق النسخة داخل مساحة بياناته بعد تهيئة قاعدة البيانات.'),
+                isThreeLine: true,
+              );
+            },
+          ),
+          const Divider(height: 1),
+          ListTile(
+            leading: const Icon(Icons.save_alt),
+            title: const Text('حفظ / مشاركة النسخة التلقائية خارج التطبيق'),
+            subtitle: const Text('انسخ النسخة إلى التنزيلات أو Google Drive عبر نافذة المشاركة، دون نقل أو حذف النسخة الأصلية.'),
+            onTap: _busy ? null : _shareAutomaticBackup,
+          ),
+          const Divider(height: 1),
+          ListTile(leading: const Icon(Icons.backup_outlined), title: const Text('إنشاء نسخة احتياطية يدوية'),
+            subtitle: const Text('تصدير نسخة JSON مستقلة يمكنك حفظها في مكان تختاره'),
             onTap: _busy ? null : _backup),
           const Divider(height: 1),
           ListTile(leading: const Icon(Icons.restore), title: const Text('استرجاع نسخة احتياطية'),
