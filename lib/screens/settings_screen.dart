@@ -12,7 +12,8 @@ import '../db/app_database.dart';
 import '../services/cloud_backup_service.dart';
 import '../services/app_locale.dart';
 import '../services/expiry_notification_service.dart';
-import '../models/customer.dart';
+import '../models/import '../services/app_strings.dart';
+customer.dart';
 import 'reports_screen.dart';
 import 'store_information_screen.dart';
 import 'account_screen.dart';
@@ -97,10 +98,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
           onSubmitted: (value) => Navigator.pop(ctx, value.trim()),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('إلغاء')),
+          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(AppStrings.current('إلغاء'))),
           FilledButton(
             onPressed: () => Navigator.pop(ctx, controller.text.trim()),
-            child: const Text('تأكيد'),
+            child: Text(AppStrings.current('تأكيد')),
           ),
         ],
       ),
@@ -170,7 +171,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         title: const Text('استرجاع النسخة السحابية؟'),
         content: const Text('سيتم استبدال بيانات هذا الهاتف بمحتوى ملف النسخة التلقائية المحفوظ في حسابك. ستُنشأ نسخة أمان محلية قبل الاستبدال.'),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('إلغاء')),
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(AppStrings.current('إلغاء'))),
           FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('استرجاع')),
         ],
       ),
@@ -211,7 +212,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       title: const Text('استرجاع النسخة الاحتياطية؟'),
       content: const Text('سيتم استبدال بيانات التطبيق الحالية بالبيانات الموجودة في الملف. يُنصح بإنشاء نسخة احتياطية أولاً.'),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('إلغاء')),
+        TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(AppStrings.current('إلغاء'))),
         FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('استرجاع')),
       ],
     ));
@@ -258,14 +259,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
         ),
       ),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('إلغاء')),
+        TextButton(onPressed: () => Navigator.pop(ctx), child: Text(AppStrings.current('إلغاء'))),
         FilledButton(
           onPressed: () {
             final days = int.tryParse(controller.text.trim());
             if (days == null || days < 0 || days > 3650) return;
             Navigator.pop(ctx, days);
           },
-          child: const Text('حفظ'),
+          child: Text(AppStrings.current('حفظ')),
         ),
       ],
     ));
@@ -300,8 +301,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
           obscureText: true, decoration: const InputDecoration(labelText: 'تأكيد الرمز')),
       ]),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('إلغاء')),
-        FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('حفظ')),
+        TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(AppStrings.current('إلغاء'))),
+        FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(AppStrings.current('حفظ'))),
       ],
     ));
     if (ok == true) {
@@ -343,8 +344,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
             valueListenable: AppLocale.language,
             builder: (context, language, _) => ListTile(
               leading: const Icon(Icons.language),
-              title: const Text('لغة التطبيق'),
-              subtitle: const Text('اختر العربية أو الفرنسية أو الإنجليزية، أو اتبع لغة الهاتف'),
+              title: Text(AppStrings.current('لغة التطبيق')),
+              subtitle: Text(AppStrings.current('اختر العربية أو الفرنسية أو الإنجليزية، أو اتبع لغة الهاتف')),
               trailing: DropdownButton<String>(
                 value: language,
                 underline: const SizedBox.shrink(),
@@ -363,14 +364,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
         ),
         Card(child: ListTile(
           leading: const Icon(Icons.storefront_outlined),
-          title: const Text('معلومات المتجر'),
+          title: Text(AppStrings.current('معلومات المتجر')),
           subtitle: const Text('بيانات المتجر والشعار والختم والتوقيع للفواتير'),
           trailing: const Icon(Icons.chevron_left),
           onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const StoreInformationScreen())),
         )),
         Card(child: ListTile(
           leading: const Icon(Icons.cloud_sync_outlined),
-          title: const Text('الحساب والمزامنة السحابية'),
+          title: Text(AppStrings.current('الحساب والمزامنة السحابية')),
           subtitle: const Text('إنشاء حساب أو تسجيل الدخول لاستعادة بيانات المتجر لاحقاً'),
           trailing: const Icon(Icons.chevron_left),
           onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const AccountScreen())),
@@ -384,7 +385,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 final uploadedAt = DateTime.tryParse((info['uploaded_at'] ?? '').toString());
                 return ListTile(
                   leading: const Icon(Icons.cloud_done_outlined, color: Color(0xFF176B57)),
-                  title: const Text('النسخة الاحتياطية السحابية'),
+                  title: Text(AppStrings.current('النسخة الاحتياطية السحابية')),
                   subtitle: Text(uploadedAt == null
                       ? 'لم يُسجّل رفع ناجح من هذا الهاتف بعد.'
                       : 'آخر رفع ناجح: ${uploadedAt.toLocal().toString().substring(0, 16)}'),
@@ -394,14 +395,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
             const Divider(height: 1),
             ListTile(
               leading: const Icon(Icons.cloud_upload_outlined),
-              title: const Text('رفع النسخة التلقائية الآن'),
+              title: Text(AppStrings.current('رفع النسخة التلقائية الآن')),
               subtitle: const Text('يرفع ملف JSON التلقائي نفسه ويستبدل النسخة السابقة بعد نجاح الرفع والتحقق.'),
               onTap: _busy ? null : _uploadAutomaticBackupToCloud,
             ),
             const Divider(height: 1),
             ListTile(
               leading: const Icon(Icons.cloud_download_outlined),
-              title: const Text('استرجاع النسخة من السحابة'),
+              title: Text(AppStrings.current('استرجاع النسخة من السحابة')),
               subtitle: const Text('يتطلب تأكيد PIN والموافقة قبل استبدال بيانات الهاتف.'),
               onTap: _busy ? null : _restoreCloudAutomaticBackup,
             ),
@@ -457,7 +458,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           onTap: _busy ? null : _exportExcel)),
         Card(child: ListTile(
           leading: const Icon(Icons.analytics_outlined),
-          title: const Text('التقارير الشهرية وكشف PDF'),
+          title: Text(AppStrings.current('التقارير الشهرية وكشف PDF')),
           subtitle: const Text('عرض حركة الديون والدفعات وتصدير تقرير شهري'),
           onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ReportsScreen())),
         )),
