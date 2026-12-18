@@ -1,3 +1,6 @@
+// Flutter 3.50 marks the umbrella material import deprecated; the app's
+// existing Material widgets remain supported during the SDK migration.
+// ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import '../services/app_locale.dart';
 import 'home_screen.dart';
