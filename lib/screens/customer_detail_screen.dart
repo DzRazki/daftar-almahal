@@ -2,6 +2,7 @@
 
 import 'package:flutter/material.dart';
 import '../services/app_strings.dart';
+import '../services/app_locale.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:share_plus/share_plus.dart';
 import '../db/app_database.dart';
@@ -127,6 +128,9 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
 
   @override
   Widget build(BuildContext context) {
+    return ValueListenableBuilder<String>(
+      valueListenable: AppLocale.language,
+      builder: (context, language, _) {
     if (_loading) return Scaffold(body: Center(child: CircularProgressIndicator()));
     final c = _customer;
     if (c == null) return Scaffold(body: Center(child: Text(AppStrings.current('الزبون غير موجود'))));
@@ -204,6 +208,8 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
         Text('اضغط على العملية لتعديلها، أو اضغط مطولاً لحذفها.', textAlign: TextAlign.center,
           style: TextStyle(fontSize: 11, color: Colors.black45)),
       ]),
+    );
+      },
     );
   }
 }
