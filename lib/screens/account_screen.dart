@@ -8,7 +8,7 @@ import '../services/cloud_backup_service.dart';
 
 /// Email and Google authentication UI for the Metjari cloud account.
 class AccountScreen extends StatefulWidget {
-  const AccountScreen({super.key});
+  AccountScreen({super.key});
 
   @override
   State<AccountScreen> createState() => _AccountScreenState();
@@ -238,15 +238,15 @@ class _AccountScreenState extends State<AccountScreen> {
               padding: const EdgeInsets.all(18),
               child: Column(
                 children: [
-                  const Icon(Icons.cloud_done_outlined,
+                  Icon(Icons.cloud_done_outlined,
                       size: 44, color: Color(0xFF176B57)),
-                  const SizedBox(height: 10),
+                  SizedBox(height: 10),
                   Text(
                     user == null ? 'حساب متجري' : 'الحساب متصل',
-                    style: const TextStyle(
+                    style: TextStyle(
                         fontSize: 20, fontWeight: FontWeight.bold),
                   ),
-                  const SizedBox(height: 6),
+                  SizedBox(height: 6),
                   Text(
                     user == null
                         ? 'أنشئ حساباً لحماية إمكانية استرجاع بيانات متجرك عند تغيير الهاتف.'
@@ -257,24 +257,24 @@ class _AccountScreenState extends State<AccountScreen> {
               ),
             ),
           ),
-          const SizedBox(height: 16),
+          SizedBox(height: 16),
           if (user != null) ...[
-            const Card(
+            Card(
               child: Padding(
                 padding: EdgeInsets.all(14),
                 child: Text(
                     'الحساب مرتبط. يرفع التطبيق ملف النسخة الاحتياطية التلقائية الوحيد إلى مساحة خاصة بحسابك بعد تحديثه، ويمكن استعادته على هاتف آخر.'),
               ),
             ),
-            const SizedBox(height: 12),
+            SizedBox(height: 12),
             FilledButton.icon(
               onPressed: _busy ? null : _signOut,
-              icon: const Icon(Icons.logout),
+              icon: Icon(Icons.logout),
               label: Text(AppStrings.current('تسجيل الخروج')),
             ),
           ] else ...[
             SegmentedButton<bool>(
-              segments: const [
+              segments: [
                 ButtonSegment(
                     value: false,
                     label: Text(AppStrings.current('تسجيل الدخول')),
@@ -292,35 +292,35 @@ class _AccountScreenState extends State<AccountScreen> {
                         _message = null;
                       }),
             ),
-            const SizedBox(height: 16),
+            SizedBox(height: 16),
             SizedBox(
               width: double.infinity,
               child: OutlinedButton.icon(
                 onPressed: _busy ? null : _signInWithGoogle,
-                icon: const Icon(Icons.g_mobiledata, size: 30),
+                icon: Icon(Icons.g_mobiledata, size: 30),
                 label: Text(_creating
                     ? 'إنشاء حساب باستخدام Google'
                     : 'المتابعة باستخدام Google'),
                 style: OutlinedButton.styleFrom(
                   minimumSize: const Size.fromHeight(50),
-                  side: const BorderSide(color: Color(0xFFD5DDD9)),
-                  foregroundColor: const Color(0xFF26332E),
+                  side: BorderSide(color: Color(0xFFD5DDD9)),
+                  foregroundColor: Color(0xFF26332E),
                 ),
               ),
             ),
-            const SizedBox(height: 14),
+            SizedBox(height: 14),
             Row(
               children: [
-                const Expanded(child: Divider()),
+                Expanded(child: Divider()),
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 12),
                   child: Text('أو باستخدام البريد الإلكتروني',
                       style: TextStyle(color: Colors.grey.shade700)),
                 ),
-                const Expanded(child: Divider()),
+                Expanded(child: Divider()),
               ],
             ),
-            const SizedBox(height: 14),
+            SizedBox(height: 14),
             Form(
               key: _formKey,
               child: Column(
@@ -336,7 +336,7 @@ class _AccountScreenState extends State<AccountScreen> {
                               ? 'أدخل اسم المتجر.'
                               : null,
                     ),
-                    const SizedBox(height: 12),
+                    SizedBox(height: 12),
                   ],
                   TextFormField(
                     controller: _email,
@@ -354,7 +354,7 @@ class _AccountScreenState extends State<AccountScreen> {
                       return null;
                     },
                   ),
-                  const SizedBox(height: 12),
+                  SizedBox(height: 12),
                   TextFormField(
                     controller: _password,
                     obscureText: _obscure,
@@ -363,7 +363,7 @@ class _AccountScreenState extends State<AccountScreen> {
                     },
                     decoration: InputDecoration(
                       labelText: AppStrings.current('كلمة المرور'),
-                      prefixIcon: const Icon(Icons.lock_outline),
+                      prefixIcon: Icon(Icons.lock_outline),
                       suffixIcon: IconButton(
                         onPressed: () =>
                             setState(() => _obscure = !_obscure),
@@ -381,13 +381,13 @@ class _AccountScreenState extends State<AccountScreen> {
                       return null;
                     },
                   ),
-                  const SizedBox(height: 18),
+                  SizedBox(height: 18),
                   SizedBox(
                     width: double.infinity,
                     child: FilledButton(
                       onPressed: _busy ? null : _submit,
                       child: _busy
-                          ? const SizedBox(
+                          ? SizedBox(
                               width: 20,
                               height: 20,
                               child: CircularProgressIndicator(strokeWidth: 2),
@@ -400,18 +400,18 @@ class _AccountScreenState extends State<AccountScreen> {
             ),
           ],
           if (_message != null) ...[
-            const SizedBox(height: 14),
+            SizedBox(height: 14),
             Text(
               _message!,
               style: TextStyle(
                   color: _messageIsError
                       ? Colors.red.shade700
-                      : const Color(0xFF176B57)),
+                      : Color(0xFF176B57)),
               textAlign: TextAlign.center,
             ),
           ],
-          const SizedBox(height: 20),
-          const Text(
+          SizedBox(height: 20),
+          Text(
             'النسخ السحابي يستخدم ملف النسخة التلقائية الوحيد فقط. تبقى قاعدة البيانات المحلية هي الأساس ويعمل التطبيق دون إنترنت.',
             textAlign: TextAlign.center,
             style: TextStyle(fontSize: 12, color: Colors.black54),
