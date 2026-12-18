@@ -8,8 +8,8 @@ import 'purchase_invoice_form_page.dart';
 import 'supplier_return_form_page.dart';
 import 'supplier_document_detail_page.dart';
 import 'invoice_photo_import_page.dart';
-import 'inimport '../services/app_strings.dart';
-voice_excel_import_page.dart';
+import 'invoice_excel_import_page.dart';
+import '../services/app_strings.dart';
 import 'supplier_profiles_import_page.dart';
 
 class SuppliersScreen extends StatefulWidget {
