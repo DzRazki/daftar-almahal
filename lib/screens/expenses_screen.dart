@@ -2,7 +2,8 @@
 
 import 'package:flutter/material.dart';
 import '../db/app_database.dart';
-import '../utils/format.dart';import '../services/app_strings.dart';
+import '../utils/format.dart';
+import '../services/app_strings.dart';
 
 import '../widgets/entry_form_page.dart';
 
