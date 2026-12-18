@@ -1,6 +1,7 @@
 // ignore_for_file: deprecated_member_use
 
 import 'package:flutter/material.dart';
+import '../services/app_strings.dart';
 import 'package:printing/printing.dart';
 
 import '../db/app_database.dart';
@@ -46,12 +47,12 @@ class _SupplierDocumentDetailPageState
   Future<void> _editInvoiceNumber(String currentNumber) async {
     final controller = TextEditingController(text: currentNumber);
     final saved = await showDialog<bool>(context: context, builder: (dialogContext) => AlertDialog(
-      title: const Text('تعديل رقم الفاتورة'),
+      title: Text(AppStrings.current('تعديل رقم الفاتورة')),
       content: TextField(controller: controller, autofocus: true,
-        decoration: const InputDecoration(labelText: 'رقم الفاتورة', border: OutlineInputBorder())),
+        decoration: InputDecoration(labelText: AppStrings.current('رقم الفاتورة'), border: OutlineInputBorder())),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('إلغاء')),
-        FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('حفظ')),
+        TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: Text(AppStrings.current('إلغاء'))),
+        FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: Text(AppStrings.current('حفظ'))),
       ],
     ));
     if (saved == true) {
@@ -116,7 +117,7 @@ class _SupplierDocumentDetailPageState
           actions: [
             if (!widget.isReturn)
               IconButton(
-                tooltip: 'تعديل رقم الفاتورة',
+                tooltip: AppStrings.current('تعديل رقم الفاتورة'),
                 onPressed: () async {
                   final current = await _load();
                   if (!mounted || current == null) return;
@@ -125,7 +126,7 @@ class _SupplierDocumentDetailPageState
                 icon: const Icon(Icons.edit_note),
               ),
             IconButton(
-              tooltip: 'مشاركة PDF',
+              tooltip: AppStrings.current('مشاركة PDF'),
               onPressed: _pdfBusy ? null : () => _pdf(preview: false),
               icon: const Icon(Icons.picture_as_pdf_outlined),
             ),
@@ -138,7 +139,7 @@ class _SupplierDocumentDetailPageState
               return const Center(child: CircularProgressIndicator());
             }
             if (snapshot.hasError || snapshot.data == null) {
-              return const Center(child: Text('تعذر تحميل تفاصيل المستند'));
+              return const Center(child: Text(AppStrings.current('تعذر تحميل تفاصيل المستند')));
             }
             final data = snapshot.data!;
             final items = data['items'] as List<Map<String, Object?>>;
@@ -211,7 +212,7 @@ class _SupplierDocumentDetailPageState
                 if (items.isEmpty)
                   const Card(child: Padding(
                     padding: EdgeInsets.all(16),
-                    child: Text('لا توجد أصناف مسجلة'),
+                    child: Text(AppStrings.current('لا توجد أصناف مسجلة')),
                   )),
                 ...items.map((item) {
                   final quantity = (item['quantity'] as num).toDouble();
@@ -269,12 +270,12 @@ class _SupplierDocumentDetailPageState
                       ? const SizedBox(width: 18, height: 18,
                           child: CircularProgressIndicator(strokeWidth: 2))
                       : const Icon(Icons.picture_as_pdf),
-                  label: const Text('فتح / طباعة PDF'),
+                  label: Text(AppStrings.current('فتح / طباعة PDF')),
                 ),
                 FilledButton.icon(
                   onPressed: _pdfBusy ? null : () => _pdf(preview: false),
                   icon: const Icon(Icons.share_outlined),
-                  label: const Text('تصدير ومشاركة PDF'),
+                  label: Text(AppStrings.current('تصدير ومشاركة PDF')),
                 ),
               ],
             );
