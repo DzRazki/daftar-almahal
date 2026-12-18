@@ -1,19 +1,25 @@
+import 'dart:ui' as ui;
 import 'package:intl/intl.dart';
 import '../services/app_locale.dart';
 
-final DateFormat _dateFormat = DateFormat('yyyy/MM/dd – HH:mm', 'fr');
+String _effectiveLanguage() {
+  final selected = AppLocale.language.value;
+  if (selected != 'system') return selected;
+  final device = ui.PlatformDispatcher.instance.locale.languageCode;
+  return const {'ar', 'fr', 'en'}.contains(device) ? device : 'ar';
+}
 
 String _numberLocale() {
-  switch (AppLocale.language.value) {
+  switch (_effectiveLanguage()) {
     case 'ar': return 'ar_DZ';
     case 'en': return 'en_US';
     case 'fr': return 'fr_FR';
-    default: return 'fr_FR';
+    default: return 'ar_DZ';
   }
 }
 
 String _currencyLabel() {
-  switch (AppLocale.language.value) {
+  switch (_effectiveLanguage()) {
     case 'fr': return 'DA';
     case 'en': return 'DZD';
     default: return 'دج';
@@ -32,13 +38,14 @@ String formatMoney(num value) =>
 String formatDashMoney(num value) =>
     NumberFormat('#,##0', _numberLocale()).format(value.round());
 
-String formatDate(DateTime value) => _dateFormat.format(value);
+String formatDate(DateTime value) =>
+    DateFormat('yyyy/MM/dd – HH:mm', _numberLocale()).format(value);
 
 String formatInvoiceDate(DateTime value) =>
-    DateFormat('dd-MM-yyyy   HH:mm', 'fr').format(value);
+    DateFormat('dd-MM-yyyy   HH:mm', _numberLocale()).format(value);
 
 String formatShortDate(DateTime value) =>
-    DateFormat('yyyy/MM/dd', 'fr').format(value);
+    DateFormat('yyyy/MM/dd', _numberLocale()).format(value);
 
 double? parseAmount(String value) {
   final normalized = value
