@@ -328,7 +328,7 @@ class _HomeScreenState extends State<HomeScreen> {
                             ),
                           ],
                         ),
-                        child: const Text(
+                        child: Text(
                           AppStrings.current('الخدمات الرئيسية'),
                           style: TextStyle(
                             color: _gold,
@@ -584,18 +584,18 @@ class _RecentSalesCard extends StatelessWidget {
             child: Row(children: [
               const Icon(Icons.history_rounded, color: Color(0xFF07563F)),
               const SizedBox(width: 7),
-              const Expanded(
+              Expanded(
                 child: Text(
                   AppStrings.current('آخر العمليات'),
                   style: TextStyle(fontWeight: FontWeight.w900, fontSize: 18),
                 ),
               ),
-              TextButton(onPressed: onViewAll, child: const Text(AppStrings.current('عرض الكل'))),
+              TextButton(onPressed: onViewAll, child: Text(AppStrings.current('عرض الكل'))),
             ]),
           ),
           if (sales.isEmpty)
-            const Padding(
-              padding: EdgeInsets.all(18),
+            Padding(
+              padding: const EdgeInsets.all(18),
               child: Text(AppStrings.current('لا توجد عمليات بعد')),
             )
           else
