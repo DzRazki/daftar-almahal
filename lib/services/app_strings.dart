@@ -12,8 +12,8 @@ class AppStrings {
         : AppLocale.language.value;
     final translations = _catalog[arabic];
     if (translations == null) return arabic;
-    return language == 'fr' ? (translations[1] ?? arabic)
-        : language == 'en' ? (translations[2] ?? arabic) : arabic;
+    return language == 'fr' ? translations[1]
+        : language == 'en' ? translations[2] : arabic;
   }
 
   static const Map<String, List<String>> _catalog = {
