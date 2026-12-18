@@ -600,6 +600,103 @@ class AppStrings {
     'نسبة TVA':
   };
 
+  /// Pieces of dynamic strings ("label: $value"), months, and service/database
+  /// messages. They are matched as substrings, longest first, at Arabic-word
+  /// boundaries, after the whole-string lookup fails.
+  static const Map<String, List<String>> _fragments = {
+    ' (المتوفر: ': [' (المتوفر: ', ' (disponible : ', ' (available: '],
+    ' - اتركه فارغاً إذا لم يُدفع شيء': [' - اتركه فارغاً إذا لم يُدفع شيء', ' - laissez vide si rien n’est payé', ' - leave empty if nothing was paid'],
+    ' - المخزون: ': [' - المخزون: ', ' - stock : ', ' - stock: '],
+    ' - دفتر المحل': [' - دفتر المحل', ' - Daftar Almahal', ' - Daftar Almahal'],
+    ' - سعر البيع: ': [' - سعر البيع: ', ' - prix de vente : ', ' - selling price: '],
+    ' - متجري': [' - متجري', ' - Metjari', ' - Metjari'],
+    ' ثانية.': [' ثانية.', ' secondes.', ' seconds.'],
+    ' سجل. المورد المطابق بالاسم سيُحدّث، والاسم الجديد سيُضاف. لن تُمس الفواتير أو الأرصدة أو الحركات المالية.': [' سجل. المورد المطابق بالاسم سيُحدّث، والاسم الجديد سيُضاف. لن تُمس الفواتير أو الأرصدة أو الحركات المالية.', ' enregistrements. Le fournisseur portant le même nom sera mis à jour, le nouveau nom sera ajouté. Les factures, soldes et mouvements financiers ne seront pas modifiés.', ' records. A supplier with the same name will be updated and a new name will be added. Invoices, balances and financial movements are not touched.'],
+    ' صفوف فارغة': [' صفوف فارغة', ' lignes vides', ' empty rows'],
+    ' صنف': [' صنف', ' article(s)', ' item(s)'],
+    ' عملية': [' عملية', ' opération(s)', ' transaction(s)'],
+    ' فاتورة بعد المراجعة.': [' فاتورة بعد المراجعة.', ' factures après vérification.', ' invoices after review.'],
+    ' فقط': [' فقط', ' seulement', ' only'],
+    ' من أصل ': [' من أصل ', ' sur ', ' out of '],
+    ' منتج، وتجاوز ': [' منتج، وتجاوز ', ' produit(s), et ignoré ', ' product(s), and skipped '],
+    ' مورد': [' مورد', ' fournisseur(s)', ' supplier(s)'],
+    ' مورد وتحديث ': [' مورد وتحديث ', ' fournisseur(s) et mise à jour de ', ' supplier(s) and updated '],
+    ' مورد.': [' مورد.', ' fournisseur(s).', ' supplier(s).'],
+    ' وتحديث المخزون': [' وتحديث المخزون', ' et stock mis à jour', ' and stock updated'],
+    ' — الإجمالي: ': [' — الإجمالي: ', ' — total : ', ' — total: '],
+    ' — تحديث الكمية المتوفرة': [' — تحديث الكمية المتوفرة', ' — mise à jour de la quantité disponible', ' — update available quantity'],
+    ' — سعر البيع: ': [' — سعر البيع: ', ' — prix de vente : ', ' — selling price: '],
+    ' • الصلاحية ': [' • الصلاحية ', ' • expiration ', ' • expiry '],
+    ' • الصلاحية: ': [' • الصلاحية: ', ' • expiration : ', ' • expiry: '],
+    ' • فاتورة: ': [' • فاتورة: ', ' • facture : ', ' • invoice: '],
+    ' • متبقي ': [' • متبقي ', ' • restant ', ' • remaining '],
+    '. شكراً لكم.': ['. شكراً لكم.', '. Merci.', '. Thank you.'],
+    ' فاتورة من أوراق الملف:': [' فاتورة من أوراق الملف:', ' factures trouvées dans les feuilles du fichier :', ' invoices from the file sheets:'],
+    'ستُفتح كل فاتورة للمراجعة قبل الحفظ. هل تريد المتابعة؟': ['ستُفتح كل فاتورة للمراجعة قبل الحفظ. هل تريد المتابعة؟', 'Chaque facture sera ouverte pour vérification avant l’enregistrement. Voulez-vous continuer ?', 'Each invoice will open for review before saving. Do you want to continue?'],
+    '» من قائمة المنتجات؟ ستبقى الفواتير والمبيعات السابقة محفوظة.': ['» من قائمة المنتجات؟ ستبقى الفواتير والمبيعات السابقة محفوظة.', '» de la liste des produits ? Les factures et ventes précédentes seront conservées.', '» from the product list? Previous invoices and sales will be kept.'],
+    'إجمالي السطر المقروء: ': ['إجمالي السطر المقروء: ', 'Total de ligne lu : ', 'Line total read: '],
+    'إشعار مرتجع رقم ': ['إشعار مرتجع رقم ', 'Avis de retour n° ', 'Return notice no. '],
+    'اكتمل الاستيراد: إضافة ': ['اكتمل الاستيراد: إضافة ', 'Importation terminée : ajout de ', 'Import complete: added '],
+    'الرصيد المستحق للمورد: ': ['الرصيد المستحق للمورد: ', 'Solde dû au fournisseur : ', 'Balance due to supplier: '],
+    'السلام عليكم، نذكركم بأن رصيدكم في دفتر المحل هو ': ['السلام عليكم، نذكركم بأن رصيدكم في دفتر المحل هو ', 'Bonjour, nous vous rappelons que votre solde dans Daftar Almahal est de ', 'Hello, a reminder that your balance in Daftar Almahal is '],
+    'الفواتير المكتشفة: ': ['الفواتير المكتشفة: ', 'Factures détectées : ', 'Invoices detected: '],
+    'الكمية (المتبقي ': ['الكمية (المتبقي ', 'Quantité (restant ', 'Quantity (remaining '],
+    'الكمية المتاحة ': ['الكمية المتاحة ', 'Quantité disponible ', 'Available quantity '],
+    'المتبقي ': ['المتبقي ', 'Restant ', 'Remaining '],
+    'المتبقي: ': ['المتبقي: ', 'Restant : ', 'Remaining: '],
+    'المصدر: ': ['المصدر: ', 'Source : ', 'Source: '],
+    'الملف: ': ['الملف: ', 'Fichier : ', 'File: '],
+    'المنتج: ': ['المنتج: ', 'Produit : ', 'Product: '],
+    'المورد ': ['المورد ', 'Fournisseur ', 'Supplier '],
+    'المورد: ': ['المورد: ', 'Fournisseur : ', 'Supplier: '],
+    'الورقة: ': ['الورقة: ', 'Feuille : ', 'Sheet: '],
+    'تعذر إتمام العملية: ': ['تعذر إتمام العملية: ', 'Impossible de terminer l’opération : ', 'Could not complete the operation: '],
+    'تعذر إنشاء التقرير: ': ['تعذر إنشاء التقرير: ', 'Impossible de créer le rapport : ', 'Could not create the report: '],
+    'تعذر إنشاء كشف الحساب: ': ['تعذر إنشاء كشف الحساب: ', 'Impossible de créer le relevé : ', 'Could not create the statement: '],
+    'تعذر استيراد Excel: ': ['تعذر استيراد Excel: ', 'Impossible d’importer Excel : ', 'Could not import Excel: '],
+    'تعذر استيراد الملف: ': ['تعذر استيراد الملف: ', 'Impossible d’importer le fichier : ', 'Could not import the file: '],
+    'تعذر استيراد الموردين: ': ['تعذر استيراد الموردين: ', 'Impossible d’importer les fournisseurs : ', 'Could not import suppliers: '],
+    'تعذر الحفظ: ': ['تعذر الحفظ: ', 'Échec de l’enregistrement : ', 'Could not save: '],
+    'تعذر تسجيل البيع: ': ['تعذر تسجيل البيع: ', 'Impossible d’enregistrer la vente : ', 'Could not record the sale: '],
+    'تعذرت قراءة الصورة: ': ['تعذرت قراءة الصورة: ', 'Impossible de lire l’image : ', 'Could not read the image: '],
+    'تم استيراد ': ['تم استيراد ', 'Importé : ', 'Imported '],
+    'تم البيع لكن تعذر إنشاء الفاتورة: ': ['تم البيع لكن تعذر إنشاء الفاتورة: ', 'Vente enregistrée mais la facture n’a pas pu être créée : ', 'The sale was recorded but the invoice could not be created: '],
+    'تم التعرف على ': ['تم التعرف على ', 'Reconnu : ', 'Recognized '],
+    'تم تجاهل الأوراق التي لا تحتوي جدول فاتورة صالحاً: ': ['تم تجاهل الأوراق التي لا تحتوي جدول فاتورة صالحاً: ', 'Feuilles ignorées (aucun tableau de facture valide) : ', 'Ignored sheets without a valid invoice table: '],
+    'تم تسجيل الفاتورة رقم ': ['تم تسجيل الفاتورة رقم ', 'Facture enregistrée n° ', 'Invoice recorded no. '],
+    'تم حفظ ': ['تم حفظ ', 'Enregistré : ', 'Saved '],
+    'دفعات: ': ['دفعات: ', 'Lots : ', 'Batches: '],
+    'دفعة من: ': ['دفعة من: ', 'Paiement de : ', 'Payment from: '],
+    'رمز PIN غير صحيح. تم إيقاف المحاولات لمدة ': ['رمز PIN غير صحيح. تم إيقاف المحاولات لمدة ', 'Code PIN incorrect. Tentatives bloquées pendant ', 'Incorrect PIN. Attempts paused for '],
+    'سيتم فحص ': ['سيتم فحص ', 'Vérification de ', 'Will check '],
+    'فاتورة ': ['فاتورة ', 'Facture ', 'Invoice '],
+    'فاتورة بيع رقم ': ['فاتورة بيع رقم ', 'Facture de vente n° ', 'Sales invoice no. '],
+    'فاتورة رقم ': ['فاتورة رقم ', 'Facture n° ', 'Invoice no. '],
+    'فاتورة رقم #': ['فاتورة رقم #', 'Facture n° #', 'Invoice no. #'],
+    'فاتورة شراء رقم ': ['فاتورة شراء رقم ', 'Facture d’achat n° ', 'Purchase invoice no. '],
+    'قريب الانتهاء: ': ['قريب الانتهاء: ', 'Bientôt expiré : ', 'Near expiry: '],
+    'كشف حساب ': ['كشف حساب ', 'Relevé de compte ', 'Account statement '],
+    'محاولات كثيرة. أعد المحاولة بعد ': ['محاولات كثيرة. أعد المحاولة بعد ', 'Trop de tentatives. Réessayez dans ', 'Too many attempts. Try again in '],
+    'من إجمالي الفاتورة ': ['من إجمالي الفاتورة ', 'Sur le total de la facture ', 'Of invoice total '],
+    'منتهي: ': ['منتهي: ', 'Expiré : ', 'Expired: '],
+    'هل تريد إزالة «': ['هل تريد إزالة «', 'Voulez-vous retirer « ', 'Remove « '],
+    'وصل بيع رقم ': ['وصل بيع رقم ', 'Ticket de vente n° ', 'Sales receipt no. '],
+    'يناير': ['يناير', 'Janvier', 'January'],
+    'فبراير': ['فبراير', 'Février', 'February'],
+    'مارس': ['مارس', 'Mars', 'March'],
+    'أبريل': ['أبريل', 'Avril', 'April'],
+    'مايو': ['مايو', 'Mai', 'May'],
+    'يونيو': ['يونيو', 'Juin', 'June'],
+    'يوليو': ['يوليو', 'Juillet', 'July'],
+    'أغسطس': ['أغسطس', 'Août', 'August'],
+    'سبتمبر': ['سبتمبر', 'Septembre', 'September'],
+    'أكتوبر': ['أكتوبر', 'Octobre', 'October'],
+    'نوفمبر': ['نوفمبر', 'Novembre', 'November'],
+    'ديسمبر': ['ديسمبر', 'Décembre', 'December'],
+    'دج': ['دج', 'DA', 'DZD'],
+    'د.ج': ['د.ج', 'DA', 'DZD'],
+  };
+
   static String current(String arabic) {
     final language = AppLocale.language.value == 'system'
         ? WidgetsBinding.instance.platformDispatcher.locale.languageCode
@@ -612,8 +709,7 @@ class AppStrings {
   static Map<String, List<String>>? _fragmentTable;
   static RegExp? _fragmentPattern;
 
-  // Filled with the approved fragment catalog in the following instruction files.
-  static const Map<String, List<String>> _fragments = <String, List<String>>{};
+
 
   /// Translates a whole string from the catalog, or known pieces in dynamic text.
   static String _translate(String arabic, String language) {
