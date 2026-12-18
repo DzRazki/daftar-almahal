@@ -374,7 +374,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           title: Text(AppStrings.current('الحساب والمزامنة السحابية')),
           subtitle: const Text('إنشاء حساب أو تسجيل الدخول لاستعادة بيانات المتجر لاحقاً'),
           trailing: const Icon(Icons.chevron_left),
-          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const AccountScreen())),
+          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => AccountScreen())),
         )),
         Card(
           child: Column(children: [
