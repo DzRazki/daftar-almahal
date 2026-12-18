@@ -9,7 +9,7 @@ import '../widgets/entry_form_page.dart';
 import 'barcode_scanner_page.dart';
 
 class SalesEntryScreen extends StatefulWidget {
-  const SalesEntryScreen({super.key});
+  SalesEntryScreen({super.key});
   @override
   State<SalesEntryScreen> createState() => _SalesEntryScreenState();
 }
@@ -50,7 +50,7 @@ class _SalesEntryScreenState extends State<SalesEntryScreen> {
   Future<void> _scanProductBarcode() async {
     final scanned = await Navigator.push<List<String>>(
       context,
-      MaterialPageRoute(builder: (_) => const BarcodeScannerPage(continuous: true)),
+      MaterialPageRoute(builder: (_) => BarcodeScannerPage(continuous: true)),
     );
     if (scanned == null || !mounted) return;
     for (final code in scanned) {
@@ -217,11 +217,11 @@ class _SalesEntryScreenState extends State<SalesEntryScreen> {
 
   @override
   Widget build(BuildContext context) {
-    if (loading) return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    if (loading) return Scaffold(body: Center(child: CircularProgressIndicator()));
     return Scaffold(
-      backgroundColor: const Color(0xFFF3F5F2),
-      appBar: AppBar(title: Text(AppStrings.current('فاتورة بيع جديدة')), backgroundColor: const Color(0xFF064B3B), foregroundColor: Colors.white, actions: [IconButton(tooltip: AppStrings.current('مسح باركود المنتج'), onPressed: _scanProductBarcode, icon: const Icon(Icons.qr_code_scanner))]),
-      body: products.isEmpty ? const Center(child: Text(AppStrings.current('أضف منتجات إلى المخزون أولاً'))) :
+      backgroundColor: Color(0xFFF3F5F2),
+      appBar: AppBar(title: Text(AppStrings.current('فاتورة بيع جديدة')), backgroundColor: Color(0xFF064B3B), foregroundColor: Colors.white, actions: [IconButton(tooltip: AppStrings.current('مسح باركود المنتج'), onPressed: _scanProductBarcode, icon: Icon(Icons.qr_code_scanner))]),
+      body: products.isEmpty ? Center(child: Text(AppStrings.current('أضف منتجات إلى المخزون أولاً'))) :
       ListView(padding: const EdgeInsets.all(16), children: [
         _card('إضافة المنتجات', Icons.add_shopping_cart, [
           DropdownButtonFormField<int>(value: productId, isExpanded: true, decoration: InputDecoration(labelText: AppStrings.current('المنتج')),
@@ -236,18 +236,18 @@ class _SalesEntryScreenState extends State<SalesEntryScreen> {
               });
               _add();
             }),
-          const SizedBox(height: 12),
+          SizedBox(height: 12),
           Row(children: [
             Expanded(child: TextField(controller: quantity, focusNode: focus, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: InputDecoration(labelText: AppStrings.current('الكمية')))),
-            const SizedBox(width: 10),
+            SizedBox(width: 10),
             Expanded(child: TextField(controller: price, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: InputDecoration(labelText: AppStrings.current('سعر الوحدة')))),
           ]),
-          const SizedBox(height: 8),
-          const Text('اختر المنتج لإضافته مباشرة إلى الفاتورة، أو امسح QR / الباركود من أعلى الشاشة.', style: TextStyle(color: Colors.black54, fontSize: 12)),
+          SizedBox(height: 8),
+          Text('اختر المنتج لإضافته مباشرة إلى الفاتورة، أو امسح QR / الباركود من أعلى الشاشة.', style: TextStyle(color: Colors.black54, fontSize: 12)),
         ]),
-        const SizedBox(height: 14),
+        SizedBox(height: 14),
         _card('محتويات الفاتورة', Icons.receipt_long, [
-          if (cart.isEmpty) const Text('لم تتم إضافة منتجات بعد', textAlign: TextAlign.center)
+          if (cart.isEmpty) Text('لم تتم إضافة منتجات بعد', textAlign: TextAlign.center)
           else ...cart.asMap().entries.map((e) {
             final x = e.value;
             final line = (x['quantity'] as num).toDouble() * (x['unit_price'] as num).toDouble();
@@ -272,33 +272,33 @@ class _SalesEntryScreenState extends State<SalesEntryScreen> {
                     onEditingComplete: () => _finishCartQuantityEdit(id),
                   ),
                 ),
-                const SizedBox(width: 8),
+                SizedBox(width: 8),
                 Text('× ' + formatMoney((x['unit_price'] as num).toDouble())),
               ]),
               trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-                Text(formatMoney(line), style: const TextStyle(fontWeight: FontWeight.bold)),
+                Text(formatMoney(line), style: TextStyle(fontWeight: FontWeight.bold)),
                 IconButton(tooltip: AppStrings.current('حذف المنتج'), onPressed: () => setState(() {
                   cart.removeAt(e.key);
                   _cartQuantityControllers.remove(id)?.dispose();
-                }), icon: const Icon(Icons.close, color: Colors.red)),
+                }), icon: Icon(Icons.close, color: Colors.red)),
               ]));
           }),
-          const Divider(),
-          const Divider(),
-          Row(children: [const Expanded(child: Text('الإجمالي', style: TextStyle(fontWeight: FontWeight.w900))), Text(formatMoney(total), style: const TextStyle(fontWeight: FontWeight.w900, color: Color(0xFF08764F)))]),
+          Divider(),
+          Divider(),
+          Row(children: [Expanded(child: Text('الإجمالي', style: TextStyle(fontWeight: FontWeight.w900))), Text(formatMoney(total), style: TextStyle(fontWeight: FontWeight.w900, color: Color(0xFF08764F)))]),
         ]),
-        const SizedBox(height: 14),
+        SizedBox(height: 14),
         _card('بيانات الدفع', Icons.payments_outlined, [
           DropdownButtonFormField<int?>(value: customerId, isExpanded: true, decoration: InputDecoration(labelText: AppStrings.current('الزبون (اختياري)')),
             items: [const DropdownMenuItem<int?>(value: null, child: Text(AppStrings.current('بيع نقدي / بدون زبون'))), ...customers.map((c) => DropdownMenuItem<int?>(value: c.id, child: Text(c.name)))],
             onChanged: (v) => setState(() => customerId = v)),
-          const SizedBox(height: 12),
+          SizedBox(height: 12),
           TextField(controller: paid, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: InputDecoration(labelText: AppStrings.current('المبلغ المدفوع'), helperText: 'من إجمالي الفاتورة ${formatMoney(total)} دج - اتركه فارغاً إذا لم يُدفع شيء')),
         ]),
-        if (error != null) Padding(padding: const EdgeInsets.only(top: 12), child: Text(error!, style: const TextStyle(color: Colors.red))),
-        const SizedBox(height: 18),
+        if (error != null) Padding(padding: const EdgeInsets.only(top: 12), child: Text(error!, style: TextStyle(color: Colors.red))),
+        SizedBox(height: 18),
         SizedBox(height: 54, child: FilledButton.icon(onPressed: saving || cart.isEmpty ? null : _save,
-          icon: saving ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white)) : const Icon(Icons.check_circle),
+          icon: saving ? SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white)) : Icon(Icons.check_circle),
           label: Text(saving ? 'جارٍ تسجيل البيع...' : 'تأكيد البيع وحفظ الفاتورة'))),
       ]),
     );
@@ -306,10 +306,10 @@ class _SalesEntryScreenState extends State<SalesEntryScreen> {
   Widget _card(String title, IconData icon, List<Widget> children) => Container(
     padding: const EdgeInsets.all(16),
     decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20),
-      boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: .05), blurRadius: 12, offset: const Offset(0, 4))]),
+      boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: .05), blurRadius: 12, offset: Offset(0, 4))]),
     child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Row(children: [Icon(icon, color: const Color(0xFF08764F)), const SizedBox(width: 8), Text(title, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w900))]),
-      const SizedBox(height: 14), ...children,
+      Row(children: [Icon(icon, color: Color(0xFF08764F)), SizedBox(width: 8), Text(title, style: TextStyle(fontSize: 17, fontWeight: FontWeight.w900))]),
+      SizedBox(height: 14), ...children,
     ]),
   );
 }
