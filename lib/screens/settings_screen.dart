@@ -367,7 +367,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           title: Text(AppStrings.current('معلومات المتجر')),
           subtitle: const Text('بيانات المتجر والشعار والختم والتوقيع للفواتير'),
           trailing: const Icon(Icons.chevron_left),
-          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const StoreInformationScreen())),
+          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => StoreInformationScreen())),
         )),
         Card(child: ListTile(
           leading: const Icon(Icons.cloud_sync_outlined),
