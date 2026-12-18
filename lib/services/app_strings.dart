@@ -287,7 +287,6 @@ class AppStrings {
     'مسح منتجات الفاتورة': ['مسح منتجات الفاتورة', 'Scanner les articles de la facture', 'Scan invoice items'],
     'إنهاء (': ['إنهاء (', 'Terminer (', 'Finish ('],
     'وجّه الكاميرا نحو الباركود حتى يتم التقاطه تلقائياً': ['وجّه الكاميرا نحو الباركود حتى يتم التقاطه تلقائياً', 'Pointez la caméra vers le code-barres pour le scanner automatiquement', 'Point the camera at the barcode to scan it automatically'],
-  };
     'التقارير الشهرية وكشف PDF': ['التقارير الشهرية وكشف PDF', 'Rapports mensuels et relevés PDF', 'Monthly reports and PDF statements'],
     'لغة الهاتف': ['لغة الهاتف', 'Langue du téléphone', 'Phone language'],
     'اختر العربية أو الفرنسية أو الإنجليزية، أو اتبع لغة الهاتف': ['اختر العربية أو الفرنسية أو الإنجليزية، أو اتبع لغة الهاتف', 'Choisissez l’arabe, le français ou l’anglais, ou suivez la langue du téléphone', 'Choose Arabic, French or English, or follow the phone language'],
@@ -362,6 +361,7 @@ class AppStrings {
     'سجّل الدخول إلى حساب متجري أولاً وتأكد من وجود النسخة التلقائية.': ['سجّل الدخول إلى حساب متجري أولاً وتأكد من وجود النسخة التلقائية.', 'Connectez-vous d’abord à votre compte Metjari et vérifiez que la sauvegarde automatique existe.', 'Sign in to your Metjari account first and make sure the automatic backup exists.'],
     'النسخة الاحتياطية التلقائية من متجري': ['النسخة الاحتياطية التلقائية من متجري', 'Sauvegarde automatique de Metjari', 'Automatic backup from Metjari'],
     'نسخة احتياطية من دفتر المحل': ['نسخة احتياطية من دفتر المحل', 'Sauvegarde de Daftar Almahal', 'Daftar Almahal backup'],
+    'استرجاع': ['استرجاع', 'Restaurer', 'Restore'],
   };
 
   static String current(String arabic) {
