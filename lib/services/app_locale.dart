@@ -1,3 +1,6 @@
+// Flutter 3.50 marks the umbrella material import deprecated; Locale and
+// ValueNotifier remain available while the app completes its SDK migration.
+// ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
