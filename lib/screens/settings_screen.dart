@@ -9,6 +9,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../db/app_database.dart';
+import '../services/cloud_backup_service.dart';
 import '../services/expiry_notification_service.dart';
 import '../models/customer.dart';
 import 'reports_screen.dart';
@@ -27,12 +28,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
   bool? _dailyExpiryNotification;
   late Future<Map<String, Object?>> _expirySettingsFuture;
   late Future<Map<String, Object?>> _automaticBackupInfoFuture;
+  late Future<Map<String, Object?>> _cloudBackupInfoFuture;
 
   @override
   void initState() {
     super.initState();
     _expirySettingsFuture = AppDatabase.instance.getExpirySettings();
     _automaticBackupInfoFuture = AppDatabase.instance.getAutomaticBackupInfo();
+    _cloudBackupInfoFuture = CloudBackupService.instance.getLastUploadInfo();
   }
 
   Future<File> _writeTemp(String name, List<int> bytes) async {
@@ -144,6 +147,44 @@ class _SettingsScreenState extends State<SettingsScreen> {
     if (!await _confirmPinForDataProtection()) return;
     final file = await AppDatabase.instance.createAutomaticBackupShareCopy();
     await _shareFile(file, 'النسخة الاحتياطية التلقائية من متجري');
+  });
+
+  Future<void> _uploadAutomaticBackupToCloud() => _run(() async {
+    final uploaded = await CloudBackupService.instance.uploadLatestAutomaticBackup();
+    if (!uploaded) {
+      throw StateError('سجّل الدخول إلى حساب متجري أولاً وتأكد من وجود النسخة التلقائية.');
+    }
+    if (!mounted) return;
+    setState(() => _cloudBackupInfoFuture = CloudBackupService.instance.getLastUploadInfo());
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('تم رفع ملف النسخة التلقائية الوحيد والتحقق منه في السحابة.')),
+    );
+  });
+
+  Future<void> _restoreCloudAutomaticBackup() => _run(() async {
+    if (!await _confirmPinForDataProtection()) return;
+    final yes = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('استرجاع النسخة السحابية؟'),
+        content: const Text('سيتم استبدال بيانات هذا الهاتف بمحتوى ملف النسخة التلقائية المحفوظ في حسابك. ستُنشأ نسخة أمان محلية قبل الاستبدال.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('إلغاء')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('استرجاع')),
+        ],
+      ),
+    );
+    if (yes != true) return;
+    final content = await CloudBackupService.instance.downloadLatestAutomaticBackup();
+    await AppDatabase.instance.importData(content);
+    if (!mounted) return;
+    setState(() {
+      _automaticBackupInfoFuture = AppDatabase.instance.getAutomaticBackupInfo();
+      _cloudBackupInfoFuture = CloudBackupService.instance.getLastUploadInfo();
+    });
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('تم تنزيل النسخة السحابية واسترجاع بيانات المتجر بنجاح.')),
+    );
   });
 
   String _formatBackupSize(Object? value) {
@@ -310,6 +351,38 @@ class _SettingsScreenState extends State<SettingsScreen> {
           trailing: const Icon(Icons.chevron_left),
           onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const AccountScreen())),
         )),
+        Card(
+          child: Column(children: [
+            FutureBuilder<Map<String, Object?>>(
+              future: _cloudBackupInfoFuture,
+              builder: (context, snapshot) {
+                final info = snapshot.data ?? const <String, Object?>{};
+                final uploadedAt = DateTime.tryParse((info['uploaded_at'] ?? '').toString());
+                return ListTile(
+                  leading: const Icon(Icons.cloud_done_outlined, color: Color(0xFF176B57)),
+                  title: const Text('النسخة الاحتياطية السحابية'),
+                  subtitle: Text(uploadedAt == null
+                      ? 'لم يُسجّل رفع ناجح من هذا الهاتف بعد.'
+                      : 'آخر رفع ناجح: ${uploadedAt.toLocal().toString().substring(0, 16)}'),
+                );
+              },
+            ),
+            const Divider(height: 1),
+            ListTile(
+              leading: const Icon(Icons.cloud_upload_outlined),
+              title: const Text('رفع النسخة التلقائية الآن'),
+              subtitle: const Text('يرفع ملف JSON التلقائي نفسه ويستبدل النسخة السابقة بعد نجاح الرفع والتحقق.'),
+              onTap: _busy ? null : _uploadAutomaticBackupToCloud,
+            ),
+            const Divider(height: 1),
+            ListTile(
+              leading: const Icon(Icons.cloud_download_outlined),
+              title: const Text('استرجاع النسخة من السحابة'),
+              subtitle: const Text('يتطلب تأكيد PIN والموافقة قبل استبدال بيانات الهاتف.'),
+              onTap: _busy ? null : _restoreCloudAutomaticBackup,
+            ),
+          ]),
+        ),
         const SizedBox(height: 18),
         const Text('النسخ الاحتياطي', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 17)),
         const SizedBox(height: 8),
