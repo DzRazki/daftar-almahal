@@ -1,6 +1,7 @@
 // ignore_for_file: deprecated_member_use, prefer_interpolation_to_compose_strings
 
 import 'package:flutter/material.dart';
+import '../services/app_strings.dart';
 import '../db/app_database.dart';
 import '../models/customer.dart';
 import '../utils/format.dart';
@@ -60,11 +61,11 @@ class _SalesEntryScreenState extends State<SalesEntryScreen> {
         final add = await showDialog<bool>(
           context: context,
           builder: (dialogContext) => AlertDialog(
-            title: const Text('باركود غير مسجل'),
+            title: Text(AppStrings.current('باركود غير مسجل')),
             content: Text('الباركود ' + code + ' غير مسجل. هل تريد إضافة منتج جديد وربط هذا الباركود به الآن؟'),
             actions: [
-              TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('تجاهل')),
-              FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('إضافة منتج')),
+              TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: Text(AppStrings.current('تجاهل'))),
+              FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: Text(AppStrings.current('إضافة منتج'))),
             ],
           ),
         );
@@ -132,11 +133,11 @@ class _SalesEntryScreenState extends State<SalesEntryScreen> {
           subtitle: 'أدخل بيانات المنتج وسيتم ربطه بالباركود الممسوح',
           icon: Icons.qr_code_scanner,
           fields: [
-            TextField(controller: name, decoration: const InputDecoration(labelText: 'اسم المنتج *', border: OutlineInputBorder())),
-            TextField(controller: buy, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'سعر الشراء', border: OutlineInputBorder())),
-            TextField(controller: sell, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'سعر البيع *', border: OutlineInputBorder())),
-            TextField(controller: quantity, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'الكمية الافتتاحية', border: OutlineInputBorder())),
-            TextFormField(initialValue: code, readOnly: true, decoration: const InputDecoration(labelText: 'الباركود المرتبط', border: OutlineInputBorder())),
+            TextField(controller: name, decoration: InputDecoration(labelText: AppStrings.current('اسم المنتج *'), border: OutlineInputBorder())),
+            TextField(controller: buy, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: InputDecoration(labelText: AppStrings.current('سعر الشراء'), border: OutlineInputBorder())),
+            TextField(controller: sell, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: InputDecoration(labelText: AppStrings.current('سعر البيع *'), border: OutlineInputBorder())),
+            TextField(controller: quantity, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: InputDecoration(labelText: AppStrings.current('الكمية الافتتاحية'), border: OutlineInputBorder())),
+            TextFormField(initialValue: code, readOnly: true, decoration: InputDecoration(labelText: AppStrings.current('الباركود المرتبط'), border: OutlineInputBorder())),
           ],
           onSave: () async {
             double parse(TextEditingController c) => double.tryParse(c.text.trim().replaceAll(',', '.')) ?? -1;
@@ -219,11 +220,11 @@ class _SalesEntryScreenState extends State<SalesEntryScreen> {
     if (loading) return const Scaffold(body: Center(child: CircularProgressIndicator()));
     return Scaffold(
       backgroundColor: const Color(0xFFF3F5F2),
-      appBar: AppBar(title: const Text('فاتورة بيع جديدة'), backgroundColor: const Color(0xFF064B3B), foregroundColor: Colors.white, actions: [IconButton(tooltip: 'مسح باركود المنتج', onPressed: _scanProductBarcode, icon: const Icon(Icons.qr_code_scanner))]),
-      body: products.isEmpty ? const Center(child: Text('أضف منتجات إلى المخزون أولاً')) :
+      appBar: AppBar(title: Text(AppStrings.current('فاتورة بيع جديدة')), backgroundColor: const Color(0xFF064B3B), foregroundColor: Colors.white, actions: [IconButton(tooltip: AppStrings.current('مسح باركود المنتج'), onPressed: _scanProductBarcode, icon: const Icon(Icons.qr_code_scanner))]),
+      body: products.isEmpty ? const Center(child: Text(AppStrings.current('أضف منتجات إلى المخزون أولاً'))) :
       ListView(padding: const EdgeInsets.all(16), children: [
         _card('إضافة المنتجات', Icons.add_shopping_cart, [
-          DropdownButtonFormField<int>(value: productId, isExpanded: true, decoration: const InputDecoration(labelText: 'المنتج'),
+          DropdownButtonFormField<int>(value: productId, isExpanded: true, decoration: InputDecoration(labelText: AppStrings.current('المنتج')),
             items: products.map((p) => DropdownMenuItem<int>(value: p['id'] as int, child: Text('${p['name']} (المتوفر: ${p['quantity']})', overflow: TextOverflow.ellipsis))).toList(),
             onChanged: (v) {
               if (v == null) return;
@@ -237,9 +238,9 @@ class _SalesEntryScreenState extends State<SalesEntryScreen> {
             }),
           const SizedBox(height: 12),
           Row(children: [
-            Expanded(child: TextField(controller: quantity, focusNode: focus, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'الكمية'))),
+            Expanded(child: TextField(controller: quantity, focusNode: focus, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: InputDecoration(labelText: AppStrings.current('الكمية')))),
             const SizedBox(width: 10),
-            Expanded(child: TextField(controller: price, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'سعر الوحدة'))),
+            Expanded(child: TextField(controller: price, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: InputDecoration(labelText: AppStrings.current('سعر الوحدة')))),
           ]),
           const SizedBox(height: 8),
           const Text('اختر المنتج لإضافته مباشرة إلى الفاتورة، أو امسح QR / الباركود من أعلى الشاشة.', style: TextStyle(color: Colors.black54, fontSize: 12)),
@@ -257,7 +258,7 @@ class _SalesEntryScreenState extends State<SalesEntryScreen> {
             );
             return ListTile(contentPadding: EdgeInsets.zero, title: Text(x['product_name'].toString()),
               subtitle: Row(children: [
-                const Text('الكمية: '),
+                Text(AppStrings.current('الكمية: ')),
                 SizedBox(
                   width: 76,
                   child: TextField(
@@ -265,7 +266,7 @@ class _SalesEntryScreenState extends State<SalesEntryScreen> {
                     controller: quantityController,
                     keyboardType: const TextInputType.numberWithOptions(decimal: true),
                     textAlign: TextAlign.center,
-                    decoration: const InputDecoration(isDense: true, contentPadding: EdgeInsets.symmetric(horizontal: 6, vertical: 7), border: OutlineInputBorder()),
+                    decoration: InputDecoration(isDense: true, contentPadding: EdgeInsets.symmetric(horizontal: 6, vertical: 7), border: OutlineInputBorder()),
                     onChanged: (value) => _changeCartQuantity(id, value),
                     onSubmitted: (_) => _finishCartQuantityEdit(id),
                     onEditingComplete: () => _finishCartQuantityEdit(id),
@@ -276,7 +277,7 @@ class _SalesEntryScreenState extends State<SalesEntryScreen> {
               ]),
               trailing: Row(mainAxisSize: MainAxisSize.min, children: [
                 Text(formatMoney(line), style: const TextStyle(fontWeight: FontWeight.bold)),
-                IconButton(tooltip: 'حذف المنتج', onPressed: () => setState(() {
+                IconButton(tooltip: AppStrings.current('حذف المنتج'), onPressed: () => setState(() {
                   cart.removeAt(e.key);
                   _cartQuantityControllers.remove(id)?.dispose();
                 }), icon: const Icon(Icons.close, color: Colors.red)),
@@ -288,11 +289,11 @@ class _SalesEntryScreenState extends State<SalesEntryScreen> {
         ]),
         const SizedBox(height: 14),
         _card('بيانات الدفع', Icons.payments_outlined, [
-          DropdownButtonFormField<int?>(value: customerId, isExpanded: true, decoration: const InputDecoration(labelText: 'الزبون (اختياري)'),
-            items: [const DropdownMenuItem<int?>(value: null, child: Text('بيع نقدي / بدون زبون')), ...customers.map((c) => DropdownMenuItem<int?>(value: c.id, child: Text(c.name)))],
+          DropdownButtonFormField<int?>(value: customerId, isExpanded: true, decoration: InputDecoration(labelText: AppStrings.current('الزبون (اختياري)')),
+            items: [const DropdownMenuItem<int?>(value: null, child: Text(AppStrings.current('بيع نقدي / بدون زبون'))), ...customers.map((c) => DropdownMenuItem<int?>(value: c.id, child: Text(c.name)))],
             onChanged: (v) => setState(() => customerId = v)),
           const SizedBox(height: 12),
-          TextField(controller: paid, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: InputDecoration(labelText: 'المبلغ المدفوع', helperText: 'من إجمالي الفاتورة ${formatMoney(total)} دج - اتركه فارغاً إذا لم يُدفع شيء')),
+          TextField(controller: paid, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: InputDecoration(labelText: AppStrings.current('المبلغ المدفوع'), helperText: 'من إجمالي الفاتورة ${formatMoney(total)} دج - اتركه فارغاً إذا لم يُدفع شيء')),
         ]),
         if (error != null) Padding(padding: const EdgeInsets.only(top: 12), child: Text(error!, style: const TextStyle(color: Colors.red))),
         const SizedBox(height: 18),
