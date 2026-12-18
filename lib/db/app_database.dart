@@ -231,7 +231,7 @@ class AppDatabase {
         await db.execute('ALTER TABLE "$table" ADD COLUMN sync_uuid TEXT');
       }
       await db.execute(
-        'UPDATE "$table" SET sync_uuid = $uuidSql WHERE sync_uuid IS NULL OR sync_uuid = ""',
+        'UPDATE "$table" SET sync_uuid = $uuidSql WHERE sync_uuid IS NULL OR sync_uuid = ?', [''],
       );
       await db.execute(
         'CREATE UNIQUE INDEX IF NOT EXISTS "idx_${table}_sync_uuid" ON "$table"(sync_uuid)',
