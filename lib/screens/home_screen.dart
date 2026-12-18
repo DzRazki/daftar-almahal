@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import '../db/app_database.dart';
 import '../services/expiry_notification_service.dart';
 import '../utils/format.dart';
+import '../services/app_strings.dart';
 import 'settings_screen.dart';
 import 'inventory_screen.dart';
 import 'expenses_screen.dart';
@@ -83,23 +84,23 @@ class _HomeScreenState extends State<HomeScreen> {
             child: Row(children: [
               _BottomItem(
                 asset: 'gold_home',
-                label: 'الرئيسية',
+                label: AppStrings.current('الرئيسية'),
                 selected: true,
                 onTap: () {},
               ),
               _BottomItem(
                 asset: 'gold_reports',
-                label: 'التقارير',
+                label: AppStrings.current('التقارير'),
                 onTap: () => _open(const ReportsScreen()),
               ),
               _BottomItem(
                 asset: 'gold_invoices',
-                label: 'الفواتير',
+                label: AppStrings.current('الفواتير'),
                 onTap: () => _open(const SalesScreen()),
               ),
               _BottomItem(
                 icon: Icons.more_horiz_rounded,
-                label: 'المزيد',
+                label: AppStrings.current('المزيد'),
                 onTap: () => _open(const SettingsScreen()),
               ),
             ]),
@@ -153,7 +154,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
               ),
               IconButton(
-                tooltip: 'الإعدادات',
+                tooltip: AppStrings.current('الإعدادات'),
                 onPressed: () => _open(const SettingsScreen()),
                 icon: Image.asset('assets/images/gold_settings.png', width: 27, height: 27),
               ),
@@ -228,7 +229,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         children: [
                           Expanded(
                             child: _StatCard(
-                              title: 'الأرباح الصافية',
+                              title: AppStrings.current('الأرباح الصافية'),
                               value: formatDashMoney(_profit),
                               unit: 'د.ج',
                               asset: 'icon_profit',
@@ -237,7 +238,7 @@ class _HomeScreenState extends State<HomeScreen> {
                           const SizedBox(width: 7),
                           Expanded(
                             child: _StatCard(
-                              title: 'إجمالي المبيعات',
+                              title: AppStrings.current('إجمالي المبيعات'),
                               value: formatDashMoney(_sales),
                               unit: 'د.ج',
                               asset: 'icon_sales',
@@ -246,7 +247,7 @@ class _HomeScreenState extends State<HomeScreen> {
                           const SizedBox(width: 7),
                           Expanded(
                             child: _StatCard(
-                              title: 'عدد الفواتير',
+                              title: AppStrings.current('عدد الفواتير'),
                               value: '$_invoiceCount',
                               asset: 'icon_invoices',
                             ),
@@ -263,7 +264,7 @@ class _HomeScreenState extends State<HomeScreen> {
                           leading: const Icon(Icons.warning_amber_rounded,
                               color: Color(0xFF9B4200), size: 28),
                           title: Text(
-                            'تنبيه: $_lowStockCount منتجات منخفضة المخزون',
+                            '${AppStrings.current('تنبيه')}: $_lowStockCount ${AppStrings.current('منتجات منخفضة المخزون')}',
                             style: const TextStyle(
                               fontWeight: FontWeight.w800,
                               color: Color(0xFF68400B),
@@ -283,7 +284,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         child: ListTile(
                           leading: const Icon(Icons.error_outline, color: Color(0xFFB42318), size: 28),
                           title: Text(
-                            'تحذير: $_expiredCount منتجات منتهية الصلاحية',
+                            '${AppStrings.current('تحذير')}: $_expiredCount ${AppStrings.current('منتجات منتهية الصلاحية')}',
                             style: const TextStyle(fontWeight: FontWeight.w800, color: Color(0xFF8A1C13)),
                           ),
                           trailing: const Icon(Icons.chevron_left, color: Color(0xFF8A1C13)),
@@ -299,7 +300,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         child: ListTile(
                           leading: const Icon(Icons.schedule, color: Color(0xFF9B5700), size: 28),
                           title: Text(
-                            'تنبيه: $_nearExpiryCount منتجات قاربت على الانتهاء',
+                            '${AppStrings.current('تنبيه')}: $_nearExpiryCount ${AppStrings.current('منتجات قاربت على الانتهاء')}',
                             style: const TextStyle(fontWeight: FontWeight.w800, color: Color(0xFF754000)),
                           ),
                           trailing: const Icon(Icons.chevron_left, color: Color(0xFF754000)),
@@ -328,7 +329,7 @@ class _HomeScreenState extends State<HomeScreen> {
                           ],
                         ),
                         child: const Text(
-                          'الخدمات الرئيسية',
+                          AppStrings.current('الخدمات الرئيسية'),
                           style: TextStyle(
                             color: _gold,
                             fontSize: 19,
@@ -348,37 +349,37 @@ class _HomeScreenState extends State<HomeScreen> {
                       childAspectRatio: cardW / cardH,
                       children: [
                         _QuickActionCard(
-                          title: 'الزبائن',
+                          title: AppStrings.current('الزبائن'),
                           asset: 'icon_customers',
                           iconHeight: 100 * s,
                           onTap: () => _open(const CustomersScreen()),
                         ),
                         _QuickActionCard(
-                          title: 'نقطة البيع',
+                          title: AppStrings.current('نقطة البيع'),
                           asset: 'icon_pos',
                           iconHeight: 100 * s,
                           onTap: () => _open(const SalesScreen()),
                         ),
                         _QuickActionCard(
-                          title: 'المخزون',
+                          title: AppStrings.current('المخزون'),
                           asset: 'icon_inventory',
                           iconHeight: 100 * s,
                           onTap: () => _open(const InventoryScreen()),
                         ),
                         _QuickActionCard(
-                          title: 'الموردون',
+                          title: AppStrings.current('الموردون'),
                           asset: 'icon_suppliers',
                           iconHeight: 100 * s,
                           onTap: () => _open(const SuppliersScreen()),
                         ),
                         _QuickActionCard(
-                          title: 'المصاريف',
+                          title: AppStrings.current('المصاريف'),
                           asset: 'icon_expenses',
                           iconHeight: 100 * s,
                           onTap: () => _open(const ExpensesScreen()),
                         ),
                         _QuickActionCard(
-                          title: 'التقارير',
+                          title: AppStrings.current('التقارير'),
                           asset: 'icon_reports',
                           iconHeight: 100 * s,
                           onTap: () => _open(const ReportsScreen()),
@@ -585,17 +586,17 @@ class _RecentSalesCard extends StatelessWidget {
               const SizedBox(width: 7),
               const Expanded(
                 child: Text(
-                  'آخر العمليات',
+                  AppStrings.current('آخر العمليات'),
                   style: TextStyle(fontWeight: FontWeight.w900, fontSize: 18),
                 ),
               ),
-              TextButton(onPressed: onViewAll, child: const Text('عرض الكل')),
+              TextButton(onPressed: onViewAll, child: const Text(AppStrings.current('عرض الكل'))),
             ]),
           ),
           if (sales.isEmpty)
             const Padding(
               padding: EdgeInsets.all(18),
-              child: Text('لا توجد عمليات بعد'),
+              child: Text(AppStrings.current('لا توجد عمليات بعد')),
             )
           else
             ...sales.map((sale) {
@@ -624,7 +625,7 @@ class _RecentSalesCard extends StatelessWidget {
                 ),
                 subtitle: Text(
                   date == null
-                      ? (isPayment ? 'دفعة زبون' : 'فاتورة بيع')
+                      ? (isPayment ? AppStrings.current('دفعة زبون') : AppStrings.current('فاتورة بيع'))
                       : formatDate(date),
                 ),
                 trailing: Text(
