@@ -12,7 +12,7 @@ class SupplierDocumentDetailPage extends StatefulWidget {
   final int documentId;
   final bool isReturn;
 
-  const SupplierDocumentDetailPage({
+  SupplierDocumentDetailPage({
     super.key,
     required this.documentId,
     required this.isReturn,
@@ -100,7 +100,7 @@ class _SupplierDocumentDetailPageState
           children: [
             SizedBox(
               width: 126,
-              child: Text(label, style: const TextStyle(color: Colors.black54)),
+              child: Text(label, style: TextStyle(color: Colors.black54)),
             ),
             Expanded(
               child: Text(value,
@@ -123,12 +123,12 @@ class _SupplierDocumentDetailPageState
                   if (!mounted || current == null) return;
                   await _editInvoiceNumber(current['invoice_number']?.toString() ?? '');
                 },
-                icon: const Icon(Icons.edit_note),
+                icon: Icon(Icons.edit_note),
               ),
             IconButton(
               tooltip: AppStrings.current('مشاركة PDF'),
               onPressed: _pdfBusy ? null : () => _pdf(preview: false),
-              icon: const Icon(Icons.picture_as_pdf_outlined),
+              icon: Icon(Icons.picture_as_pdf_outlined),
             ),
           ],
         ),
@@ -136,10 +136,10 @@ class _SupplierDocumentDetailPageState
           future: _load(),
           builder: (context, snapshot) {
             if (snapshot.connectionState == ConnectionState.waiting) {
-              return const Center(child: CircularProgressIndicator());
+              return Center(child: CircularProgressIndicator());
             }
             if (snapshot.hasError || snapshot.data == null) {
-              return const Center(child: Text(AppStrings.current('تعذر تحميل تفاصيل المستند')));
+              return Center(child: Text(AppStrings.current('تعذر تحميل تفاصيل المستند')));
             }
             final data = snapshot.data!;
             final items = data['items'] as List<Map<String, Object?>>;
@@ -171,7 +171,7 @@ class _SupplierDocumentDetailPageState
                         Text(isReturn ? 'إشعار مرتجع رقم $number' : 'فاتورة شراء رقم $number',
                             style: Theme.of(context).textTheme.titleLarge,
                             textAlign: TextAlign.center),
-                        const SizedBox(height: 12),
+                        SizedBox(height: 12),
                         _info('المورد', supplier),
                         _info('التاريخ', DateTime.tryParse(data['created_at']?.toString() ?? '') == null ? '—' : formatInvoiceDate(DateTime.parse(data['created_at'].toString()))),
                         if (isReturn) ...[
@@ -197,7 +197,7 @@ class _SupplierDocumentDetailPageState
                           _info('المتبقي', formatMoney((data['remaining'] as num).toDouble()),
                               color: Colors.deepOrange),
                         ],
-                        const Divider(height: 24),
+                        Divider(height: 24),
                         _info(isReturn ? 'قيمة المرتجع' : 'إجمالي الفاتورة',
                             formatMoney(total),
                             color: Theme.of(context).colorScheme.primary),
@@ -205,12 +205,12 @@ class _SupplierDocumentDetailPageState
                     ),
                   ),
                 ),
-                const SizedBox(height: 12),
+                SizedBox(height: 12),
                 Text(isReturn ? 'الأصناف المرتجعة' : 'الأصناف المطلوبة',
                     style: Theme.of(context).textTheme.titleMedium),
-                const SizedBox(height: 6),
+                SizedBox(height: 6),
                 if (items.isEmpty)
-                  const Card(child: Padding(
+                  Card(child: Padding(
                     padding: EdgeInsets.all(16),
                     child: Text(AppStrings.current('لا توجد أصناف مسجلة')),
                   )),
@@ -222,59 +222,59 @@ class _SupplierDocumentDetailPageState
                     margin: const EdgeInsets.only(bottom: 8),
                     child: ListTile(
                       title: Text(item['product_name']?.toString() ?? 'صنف',
-                          style: const TextStyle(fontWeight: FontWeight.bold)),
+                          style: TextStyle(fontWeight: FontWeight.bold)),
                       subtitle: Text(
                         'الكمية: $quantity • سعر الشراء: ${formatMoney(price)}'
                         '${item['expiry_date'] == null ? '' : ' • الصلاحية: ${item['expiry_date']}'}',
                       ),
                       trailing: Text(formatMoney(lineTotal),
-                          style: const TextStyle(fontWeight: FontWeight.bold)),
+                          style: TextStyle(fontWeight: FontWeight.bold)),
                     ),
                   );
                 }),
                 if (!isReturn && payments.isNotEmpty) ...[
-                  const SizedBox(height: 12),
+                  SizedBox(height: 12),
                   Text('دفعات الفاتورة', style: Theme.of(context).textTheme.titleMedium),
                   ...payments.map((payment) => ListTile(
                         dense: true,
-                        leading: const Icon(Icons.payments_outlined),
+                        leading: Icon(Icons.payments_outlined),
                         title: Text(formatMoney((payment['amount'] as num).toDouble())),
                         subtitle: Text(payment['paid_at']?.toString() ?? ''),
                         trailing: Text(payment['note']?.toString() ?? ''),
                       )),
                 ],
                 if (isReturn && refund != null) ...[
-                  const SizedBox(height: 12),
+                  SizedBox(height: 12),
                   _info('المبلغ المسترد نقداً',
                       formatMoney((refund['amount'] as num).toDouble()),
                       color: Colors.green),
                 ],
                 if (settlements.isNotEmpty) ...[
-                  const SizedBox(height: 12),
+                  SizedBox(height: 12),
                   Text('تفاصيل الخصومات من الفواتير',
                       style: Theme.of(context).textTheme.titleMedium),
                   ...settlements.map((settlement) {
                     final target = settlement['target_invoice_number']?.toString();
                     return ListTile(
                       dense: true,
-                      leading: const Icon(Icons.receipt_long_outlined),
+                      leading: Icon(Icons.receipt_long_outlined),
                       title: Text(formatMoney((settlement['amount'] as num).toDouble())),
                       subtitle: Text('فاتورة ${target == null || target.isEmpty ? settlement['invoice_id'] : target}'),
                     );
                   }),
                 ],
-                const SizedBox(height: 18),
+                SizedBox(height: 18),
                 OutlinedButton.icon(
                   onPressed: _pdfBusy ? null : () => _pdf(preview: true),
                   icon: _pdfBusy
-                      ? const SizedBox(width: 18, height: 18,
+                      ? SizedBox(width: 18, height: 18,
                           child: CircularProgressIndicator(strokeWidth: 2))
-                      : const Icon(Icons.picture_as_pdf),
+                      : Icon(Icons.picture_as_pdf),
                   label: Text(AppStrings.current('فتح / طباعة PDF')),
                 ),
                 FilledButton.icon(
                   onPressed: _pdfBusy ? null : () => _pdf(preview: false),
-                  icon: const Icon(Icons.share_outlined),
+                  icon: Icon(Icons.share_outlined),
                   label: Text(AppStrings.current('تصدير ومشاركة PDF')),
                 ),
               ],
