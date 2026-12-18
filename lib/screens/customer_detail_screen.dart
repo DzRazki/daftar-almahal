@@ -41,7 +41,7 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
         title: Text(old != null ? 'تعديل العملية' : type == EntryType.debt ? 'تسجيل دين جديد' : 'تسجيل دفعة'),
         content: Column(mainAxisSize: MainAxisSize.min, children: [
           TextField(controller: amount, autofocus: true, keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            decoration: InputDecoration(labelText: AppStrings.current('المبلغ'), suffixText: 'دج')),
+            decoration: InputDecoration(labelText: AppStrings.current('المبلغ'), suffixText: currencyLabel())),
           SizedBox(height: 10),
           TextField(controller: note, decoration: InputDecoration(labelText: AppStrings.current('ملاحظة (اختياري)'))),
         ]),
