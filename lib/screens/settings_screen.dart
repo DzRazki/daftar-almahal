@@ -10,6 +10,7 @@ import 'package:share_plus/share_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../db/app_database.dart';
 import '../services/cloud_backup_service.dart';
+import '../services/app_locale.dart';
 import '../services/expiry_notification_service.dart';
 import '../models/customer.dart';
 import 'reports_screen.dart';
@@ -337,6 +338,29 @@ class _SettingsScreenState extends State<SettingsScreen> {
       appBar: AppBar(title: const Text('الإعدادات والنسخ الاحتياطي')),
       body: ListView(padding: const EdgeInsets.all(16), children: [
         if (_busy) const LinearProgressIndicator(),
+        Card(
+          child: ValueListenableBuilder<String>(
+            valueListenable: AppLocale.language,
+            builder: (context, language, _) => ListTile(
+              leading: const Icon(Icons.language),
+              title: const Text('لغة التطبيق'),
+              subtitle: const Text('اختر العربية أو الفرنسية أو الإنجليزية، أو اتبع لغة الهاتف'),
+              trailing: DropdownButton<String>(
+                value: language,
+                underline: const SizedBox.shrink(),
+                items: const [
+                  DropdownMenuItem(value: 'system', child: Text('لغة الهاتف')),
+                  DropdownMenuItem(value: 'ar', child: Text('العربية')),
+                  DropdownMenuItem(value: 'fr', child: Text('Français')),
+                  DropdownMenuItem(value: 'en', child: Text('English')),
+                ],
+                onChanged: (value) {
+                  if (value != null) AppLocale.setLanguage(value);
+                },
+              ),
+            ),
+          ),
+        ),
         Card(child: ListTile(
           leading: const Icon(Icons.storefront_outlined),
           title: const Text('معلومات المتجر'),
