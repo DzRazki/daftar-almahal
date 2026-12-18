@@ -15,7 +15,7 @@ class PurchaseInvoiceFormPage extends StatefulWidget {
     required this.supplierId,
     required this.supplierName,
     this.initialInvoiceNumber,
-    this.initialItems = [],
+    this.initialItems = const [],
   });
 
   @override
