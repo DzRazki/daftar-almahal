@@ -74,13 +74,13 @@ class _AccountScreenState extends State<AccountScreen> {
       _messageIsError = false;
       if (client.auth.currentUser != null) {
         try {
-          final uploaded = await CloudBackupService.instance.uploadLatestAutomaticBackup();
-          _message = uploaded
-              ? 'تم تسجيل الدخول ورفع النسخة الاحتياطية التلقائية إلى السحابة بنجاح.'
-              : 'تم تسجيل الدخول. ستُرفع النسخة التلقائية عند توفرها والاتصال بالإنترنت.';
+          final synchronized = await CloudBackupService.instance.synchronizeAccountBackup();
+          _message = synchronized
+              ? 'تم تسجيل الدخول ومزامنة النسخة الاحتياطية التلقائية. إذا كان هذا هاتفاً جديداً فقد استُعيدت بيانات المتجر تلقائياً.'
+              : 'تم تسجيل الدخول. ستتم استعادة النسخة أو رفعها تلقائياً عند توفر الاتصال.';
           _messageIsError = false;
         } catch (_) {
-          _message = 'تم تسجيل الدخول، لكن تعذر رفع النسخة الآن. ستبقى بياناتك محفوظة محلياً ويمكن إعادة المحاولة.';
+          _message = 'تم تسجيل الدخول، لكن تعذرت مزامنة النسخة الآن. بياناتك المحلية محفوظة، وستتم إعادة المحاولة عند عودة الاتصال.';
           _messageIsError = true;
         }
       }
