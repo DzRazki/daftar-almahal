@@ -1,14 +1,16 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'package:crypto/crypto.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:flutter/widgets.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 /// Keeps exactly one private cloud object per account: the local automatic
 /// backup JSON. It never uploads individual SQLite rows or outbox events.
-class CloudBackupService {
+class CloudBackupService with WidgetsBindingObserver {
   CloudBackupService._();
   static final CloudBackupService instance = CloudBackupService._();
 
@@ -19,6 +21,28 @@ class CloudBackupService {
 
   bool _uploading = false;
   bool _uploadPending = false;
+  bool _initialized = false;
+
+  /// Retries the latest local snapshot after login and whenever the app resumes.
+  void initialize() {
+    if (_initialized) return;
+    _initialized = true;
+    WidgetsBinding.instance.addObserver(this);
+    try {
+      _client?.auth.onAuthStateChange.listen((_) {
+        unawaited(uploadLatestAutomaticBackup().catchError((_) => false));
+      });
+    } catch (_) {
+      // Offline startup remains fully local.
+    }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      unawaited(uploadLatestAutomaticBackup().catchError((_) => false));
+    }
+  }
 
   SupabaseClient? get _client {
     try {
