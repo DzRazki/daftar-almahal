@@ -381,6 +381,7 @@ class AppStrings {
     "تعذر الحفظ: $error": ["تعذر الحفظ: $error","Échec de l’enregistrement : $error","Could not save: $error"],
     "جارٍ الحفظ...": ["جارٍ الحفظ...","Enregistrement...","Saving..."],
     "حفظ البيانات": ["حفظ البيانات","Enregistrer les données","Save data"],
+
   };
 
   static String current(String arabic) {
