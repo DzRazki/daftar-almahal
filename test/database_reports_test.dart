@@ -1076,4 +1076,52 @@ void main() {
     expect(files, hasLength(1));
   });
 
+
+  test('local sync outbox records inserts and cascading deletes with stable UUIDs', () async {
+    final db = AppDatabase.instance;
+    final raw = await db.database;
+    await raw.delete('sync_outbox');
+    await raw.delete('entries');
+    await raw.delete('customers');
+
+    final customerId = await db.addCustomer(Customer(
+      id: null,
+      name: 'زبون اختبار المزامنة',
+      createdAt: DateTime.now(),
+    ));
+    final customer = (await raw.query(
+      'customers', where: 'id=?', whereArgs: [customerId],
+    )).single;
+    final customerUuid = customer['sync_uuid'] as String;
+    expect(customerUuid, matches(RegExp(r'^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$')));
+
+    await db.addEntry(LedgerEntry(
+      id: null,
+      customerId: customerId,
+      type: EntryType.debt,
+      amount: 250,
+      createdAt: DateTime.now(),
+    ));
+
+    var changes = await db.getPendingSyncChanges();
+    expect(changes.any((row) =>
+      row['entity'] == 'customers' &&
+      row['record_uuid'] == customerUuid &&
+      row['operation'] == 'upsert'), isTrue);
+    expect(changes.any((row) =>
+      row['entity'] == 'entries' &&
+      row['operation'] == 'upsert'), isTrue);
+
+    await raw.delete('customers', where: 'id=?', whereArgs: [customerId]);
+    changes = await db.getPendingSyncChanges(limit: 1000);
+    expect(changes.any((row) =>
+      row['entity'] == 'customers' &&
+      row['record_uuid'] == customerUuid &&
+      row['operation'] == 'delete'), isTrue);
+    expect(changes.any((row) =>
+      row['entity'] == 'entries' &&
+      row['operation'] == 'delete'), isTrue);
+  });
+
+
 }
