@@ -2,7 +2,8 @@
 
 import 'package:flutter/material.dart';
 import '../db/app_database.dart';
-import '../utils/format.dart';
+import '../utils/format.dart';import '../services/app_strings.dart';
+
 import '../widgets/entry_form_page.dart';
 
 class ExpensesScreen extends StatefulWidget {
@@ -111,7 +112,7 @@ class _ExpensesScreenState extends State<ExpensesScreen>{
      TextField(controller: note, decoration: const InputDecoration(labelText: 'ملاحظة (اختياري)', border: OutlineInputBorder())),
     ])),
     actions: [
-     TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('إلغاء')),
+     TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: Text(AppStrings.current('إلغاء'))),
      FilledButton(onPressed: selectedInvoice == null ? null : () async {
       final value = double.tryParse(amount.text.trim().replaceAll(',', '.'));
       if (value == null || value <= 0) {
@@ -154,7 +155,7 @@ class _ExpensesScreenState extends State<ExpensesScreen>{
     return ListView.builder(itemCount:rows.length,itemBuilder:(c,i){final e=rows[i];return Card(margin:const EdgeInsets.symmetric(horizontal:16,vertical:4),child:ListTile(
      leading:const Icon(Icons.receipt_long),title:Text(e['title'].toString()),subtitle:Text('${e['category'] == 'supplier_payment' ? 'تخليص مورد' : e['category']} • ${formatDate(DateTime.parse(e['created_at'] as String))}'),
      trailing:Text(formatMoney((e['amount'] as num).toDouble()),style:const TextStyle(color:Colors.deepOrange,fontWeight:FontWeight.bold)),
-     onLongPress:e['category'] == 'supplier_payment' ? null : ()async{final yes=await showDialog<bool>(context:context,builder:(d)=>AlertDialog(title:const Text('حذف المصروف؟'),actions:[TextButton(onPressed:()=>Navigator.pop(d,false),child:const Text('إلغاء')),FilledButton(onPressed:()=>Navigator.pop(d,true),child:const Text('حذف'))]));if(yes==true){await AppDatabase.instance.deleteExpense(e['id'] as int);await reload();}}
+     onLongPress:e['category'] == 'supplier_payment' ? null : ()async{final yes=await showDialog<bool>(context:context,builder:(d)=>AlertDialog(title:const Text('حذف المصروف؟'),actions:[TextButton(onPressed:()=>Navigator.pop(d,false),child:Text(AppStrings.current('إلغاء'))),FilledButton(onPressed:()=>Navigator.pop(d,true),child:Text(AppStrings.current('حذف')))]));if(yes==true){await AppDatabase.instance.deleteExpense(e['id'] as int);await reload();}}
     ));});
    }))
   ]));
