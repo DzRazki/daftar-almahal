@@ -65,6 +65,46 @@ class AppDatabase {
     return File(p.join(directory, 'daftar-almahal-auto-backup.json')).exists();
   }
 
+  /// Returns metadata for the private automatic backup without exposing its contents.
+  Future<Map<String, Object?>> getAutomaticBackupInfo() async {
+    final directory = await getDatabasesPath();
+    final file = File(p.join(directory, 'daftar-almahal-auto-backup.json'));
+    if (!await file.exists()) {
+      return <String, Object?>{'exists': false, 'path': file.path};
+    }
+    final stat = await file.stat();
+    DateTime? createdAt;
+    try {
+      final decoded = jsonDecode(await file.readAsString());
+      if (decoded is Map && decoded['created_at'] is String) {
+        createdAt = DateTime.tryParse(decoded['created_at'] as String);
+      }
+    } catch (_) {
+      // Metadata remains available even if the backup needs recovery.
+    }
+    return <String, Object?>{
+      'exists': true,
+      'path': file.path,
+      'size': stat.size,
+      'modified': stat.modified,
+      'created_at': createdAt,
+    };
+  }
+
+  /// Copies the automatic backup to a temporary shareable file; the private
+  /// automatic backup remains untouched.
+  Future<File> createAutomaticBackupShareCopy() async {
+    final directory = await getDatabasesPath();
+    final source = File(p.join(directory, 'daftar-almahal-auto-backup.json'));
+    if (!await source.exists()) {
+      throw StateError('لا توجد نسخة احتياطية تلقائية حالياً');
+    }
+    final tempDirectory = await Directory.systemTemp.createTemp('metjari_backup_');
+    final copy = File(p.join(tempDirectory.path, 'metjari-automatic-backup.json'));
+    await source.copy(copy.path);
+    return copy;
+  }
+
   Future<Database> get database async {
     if (_db != null) return _db!;
     final root = await getDatabasesPath();
