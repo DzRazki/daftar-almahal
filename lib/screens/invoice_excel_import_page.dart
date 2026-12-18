@@ -8,7 +8,7 @@ import '../services/app_strings.dart';
 
 class InvoiceExcelImportPage extends StatefulWidget {
   final String supplierName;
-  const InvoiceExcelImportPage({super.key, required this.supplierName});
+  InvoiceExcelImportPage({super.key, required this.supplierName});
 
   @override
   State<InvoiceExcelImportPage> createState() => _InvoiceExcelImportPageState();
@@ -186,18 +186,18 @@ class _InvoiceExcelImportPageState extends State<InvoiceExcelImportPage> {
           padding: const EdgeInsets.all(14),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Text(widget.supplierName, style: Theme.of(context).textTheme.titleMedium),
-            const SizedBox(height: 8),
+            SizedBox(height: 8),
             Text(AppStrings.current('يقرأ التطبيق جميع أوراق ملف XLSX. يمكن أن تمثل كل ورقة مورداً وفاتورته؛ اسم المورد يُقرأ من حقل المورد أو من اسم الورقة.')),
-            const SizedBox(height: 12),
+            SizedBox(height: 12),
             OutlinedButton.icon(
               onPressed: _reading ? null : _pickExcel,
-              icon: const Icon(Icons.table_view_outlined),
+              icon: Icon(Icons.table_view_outlined),
               label: Text(AppStrings.current('اختيار ملف Excel')),
             ),
             if (_fileName != null) Text('الملف: $_fileName', textAlign: TextAlign.center),
           ]),
         )),
-        if (_reading) const Padding(
+        if (_reading) Padding(
           padding: EdgeInsets.all(24),
           child: Column(children: [CircularProgressIndicator(), SizedBox(height: 10), Text(AppStrings.current('جارٍ فحص جميع أوراق Excel...'))]),
         ),
@@ -206,13 +206,13 @@ class _InvoiceExcelImportPageState extends State<InvoiceExcelImportPage> {
           child: Text(_error!, style: TextStyle(color: _invoices.isEmpty ? Colors.red : Colors.orange.shade800)),
         ),
         if (_invoices.isNotEmpty) ...[
-          Text('الفواتير المكتشفة: ${_invoices.length}', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 17)),
-          const SizedBox(height: 8),
+          Text('الفواتير المكتشفة: ${_invoices.length}', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 17)),
+          SizedBox(height: 8),
           ..._invoices.map((invoice) {
             final items = invoice['items'] as List;
             return Card(
               child: ListTile(
-                leading: const Icon(Icons.receipt_long_outlined),
+                leading: Icon(Icons.receipt_long_outlined),
                 title: Text(invoice['supplierName'].toString()),
                 subtitle: Text(
                   'الورقة: ${invoice['sheetName']}\nرقم الفاتورة: ${(invoice['invoiceNumber'] as String).isEmpty ? 'غير محدد' : invoice['invoiceNumber']}\nالأصناف: ${items.length} — الإجمالي: ${(invoice['total'] as double).toStringAsFixed(2)} دج',
@@ -221,12 +221,12 @@ class _InvoiceExcelImportPageState extends State<InvoiceExcelImportPage> {
               ),
             );
           }),
-          const SizedBox(height: 12),
+          SizedBox(height: 12),
           Text(AppStrings.current('ستراجع كل فاتورة في نموذج الشراء قبل حفظها. لن تُحفظ البيانات من هذه الشاشة مباشرة.')),
-          const SizedBox(height: 12),
+          SizedBox(height: 12),
           FilledButton.icon(
             onPressed: _continue,
-            icon: const Icon(Icons.arrow_forward),
+            icon: Icon(Icons.arrow_forward),
             label: Text(AppStrings.current('متابعة مراجعة الفواتير')),
           ),
         ],
