@@ -2,6 +2,7 @@
 
 import 'package:flutter/material.dart';
 import '../services/app_strings.dart';
+import '../utils/format.dart';
 import '../db/app_database.dart';
 import 'barcode_scanner_page.dart';
 

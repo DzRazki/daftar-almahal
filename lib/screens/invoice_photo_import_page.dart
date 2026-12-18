@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import '../services/app_strings.dart';
+import '../utils/format.dart';
 import '../utils/ocr_text_utils.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:tesseract_ocr/ocr_engine_config.dart';
