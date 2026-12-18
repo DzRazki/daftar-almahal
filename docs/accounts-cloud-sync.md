@@ -25,3 +25,15 @@
 - مفتاح Supabase المضمّن في تطبيق الهاتف هو publishable key فقط.
 - يمنع تضمين service_role أو مفاتيح قاعدة البيانات الخاصة في التطبيق.
 - حاوية النسخ الاحتياطية خاصة، وسياسات RLS تقصر الوصول على مجلد المستخدم.
+
+
+## تسجيل الدخول باستخدام Google
+- أضيف زر Google إلى شاشة الحساب مع إعادة توجيه Android إلى:
+  `com.dzrazki.daftar_almahal://login-callback/`.
+- يضيف سير البناء مرشح deep link إلى نشاط Android الرئيسي عند توليد منصة Android.
+- يجب إضافة رابط إعادة التوجيه أعلاه إلى قائمة Redirect URLs في Supabase Auth.
+- يجب تفعيل Google provider في Supabase وإدخال OAuth Client ID وClient Secret من Google Cloud؛ لا تُضمّن الأسرار داخل تطبيق الهاتف أو المستودع.
+- في Google Cloud يجب أن يكون Authorized redirect URI هو:
+  `https://kgyfnzmnodgbnywxvyea.supabase.co/auth/v1/callback`.
+- يلزم إعداد OAuth consent screen وعميل Android مع اسم الحزمة `com.dzrazki.daftar_almahal` وبصمات SHA-1 لشهادات التوقيع المستخدمة في الاختبار والإصدار.
+- لا يعتبر تسجيل Google مكتملاً أو قابلاً للاختبار قبل إدخال بيانات المزود الصحيحة في لوحة Supabase وإضافة رابط إعادة التوجيه.
