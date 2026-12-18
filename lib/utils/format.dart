@@ -20,6 +20,8 @@ String _currencyLabel() {
   }
 }
 
+String currencyLabel() => _currencyLabel();
+
 String formatMoney(num value) =>
     '${NumberFormat('#,##0.00', _numberLocale()).format(value)} ${_currencyLabel()}';
 
