@@ -10,7 +10,7 @@ import 'package:tesseract_ocr/tesseract_ocr.dart';
 
 class InvoicePhotoImportPage extends StatefulWidget {
   final String supplierName;
-  const InvoicePhotoImportPage({super.key, required this.supplierName});
+  InvoicePhotoImportPage({super.key, required this.supplierName});
 
   @override
   State<InvoicePhotoImportPage> createState() => _InvoicePhotoImportPageState();
@@ -192,38 +192,38 @@ class _InvoicePhotoImportPageState extends State<InvoicePhotoImportPage> {
           padding: const EdgeInsets.all(14),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Text(widget.supplierName, style: Theme.of(context).textTheme.titleMedium),
-            const SizedBox(height: 6),
+            SizedBox(height: 6),
             Text(AppStrings.current('صوّر الفاتورة أو اختر صورة محفوظة. تتم القراءة على الهاتف دون إرسال الصورة إلى خادم خارجي.')),
-            const SizedBox(height: 12),
+            SizedBox(height: 12),
             Row(children: [
               Expanded(child: OutlinedButton.icon(
                 onPressed: _reading ? null : () => _pickImage(ImageSource.camera),
-                icon: const Icon(Icons.camera_alt_outlined), label: Text(AppStrings.current('تصوير')),
+                icon: Icon(Icons.camera_alt_outlined), label: Text(AppStrings.current('تصوير')),
               )),
-              const SizedBox(width: 8),
+              SizedBox(width: 8),
               Expanded(child: OutlinedButton.icon(
                 onPressed: _reading ? null : () => _pickImage(ImageSource.gallery),
-                icon: const Icon(Icons.photo_library_outlined), label: Text(AppStrings.current('من المعرض')),
+                icon: Icon(Icons.photo_library_outlined), label: Text(AppStrings.current('من المعرض')),
               )),
             ]),
           ]),
         )),
         if (_image != null) ...[
-          const SizedBox(height: 12),
+          SizedBox(height: 12),
           ClipRRect(borderRadius: BorderRadius.circular(14), child: Image.file(File(_image!.path), height: 190, fit: BoxFit.contain)),
         ],
-        if (_reading) const Padding(
+        if (_reading) Padding(
           padding: EdgeInsets.all(24),
           child: Column(children: [CircularProgressIndicator(), SizedBox(height: 10), Text(AppStrings.current('جارٍ قراءة الفاتورة...'))]),
         ),
         if (_error != null) Padding(
           padding: const EdgeInsets.symmetric(vertical: 10),
-          child: Text(_error!, style: const TextStyle(color: Colors.red)),
+          child: Text(_error!, style: TextStyle(color: Colors.red)),
         ),
         if (_recognizedText.text.isNotEmpty) ...[
-          const SizedBox(height: 14),
-          const Text('بيانات المورد المستخرجة — راجعها قبل تحديث الملف', style: TextStyle(fontWeight: FontWeight.bold)),
-          const SizedBox(height: 8),
+          SizedBox(height: 14),
+          Text('بيانات المورد المستخرجة — راجعها قبل تحديث الملف', style: TextStyle(fontWeight: FontWeight.bold)),
+          SizedBox(height: 8),
           ...[
             ('name', 'اسم المورد'),
             ('phone', 'رقم الهاتف'),
@@ -237,17 +237,17 @@ class _InvoicePhotoImportPageState extends State<InvoicePhotoImportPage> {
             child: TextField(
               controller: _supplierFields[field.$1],
               maxLines: field.$1 == 'address' ? 2 : 1,
-              decoration: InputDecoration(labelText: field.$2, border: const OutlineInputBorder(), isDense: true),
+              decoration: InputDecoration(labelText: field.$2, border: OutlineInputBorder(), isDense: true),
             ),
           )),
           TextField(
             controller: _invoiceNumber,
             decoration: InputDecoration(labelText: AppStrings.current('رقم الفاتورة المستخرج (قابل للتعديل)'), border: OutlineInputBorder()),
           ),
-          const SizedBox(height: 14),
+          SizedBox(height: 14),
           Row(children: [
-            const Expanded(child: Text('الأصناف المقترحة — راجع كل قيمة', style: TextStyle(fontWeight: FontWeight.bold))),
-            TextButton.icon(onPressed: _addLine, icon: const Icon(Icons.add), label: Text(AppStrings.current('إضافة صنف'))),
+            Expanded(child: Text('الأصناف المقترحة — راجع كل قيمة', style: TextStyle(fontWeight: FontWeight.bold))),
+            TextButton.icon(onPressed: _addLine, icon: Icon(Icons.add), label: Text(AppStrings.current('إضافة صنف'))),
           ]),
           if (_lines.isEmpty) Text(AppStrings.current('لم يتم التعرف على أسطر المنتجات بوضوح. يمكنك إضافتها يدوياً.')),
           ...List.generate(_lines.length, (index) {
@@ -258,24 +258,24 @@ class _InvoicePhotoImportPageState extends State<InvoicePhotoImportPage> {
                 padding: const EdgeInsets.all(10),
                 child: Column(children: [
                   Row(children: [
-                    Expanded(child: Text('الصنف \${index + 1}', style: const TextStyle(fontWeight: FontWeight.bold))),
+                    Expanded(child: Text('الصنف \${index + 1}', style: TextStyle(fontWeight: FontWeight.bold))),
                     IconButton(onPressed: () => setState(() {
                       _lines.removeAt(index).dispose();
                       if (!_lines.any((item) => item.ocrTotalMatches == false) &&
                           _error?.startsWith('بعض إجماليات الأسطر') == true) {
                         _error = null;
                       }
-                    }), icon: const Icon(Icons.delete_outline)),
+                    }), icon: Icon(Icons.delete_outline)),
                   ]),
                   TextField(controller: line.name, decoration: InputDecoration(labelText: AppStrings.current('اسم الصنف'), border: OutlineInputBorder())),
-                  const SizedBox(height: 8),
+                  SizedBox(height: 8),
                   Row(children: [
                     Expanded(child: TextField(controller: line.quantity, keyboardType: const TextInputType.numberWithOptions(decimal: true), onChanged: (_) => setState(() => _refreshOcrTotalMatch(line)), decoration: InputDecoration(labelText: AppStrings.current('الكمية'), border: OutlineInputBorder()))),
-                    const SizedBox(width: 8),
+                    SizedBox(width: 8),
                     Expanded(child: TextField(controller: line.unitCost, keyboardType: const TextInputType.numberWithOptions(decimal: true), onChanged: (_) => setState(() => _refreshOcrTotalMatch(line)), decoration: InputDecoration(labelText: AppStrings.current('سعر الوحدة'), border: OutlineInputBorder()))),
                   ]),
                   if (line.ocrLineTotal.text.isNotEmpty) ...[
-                    const SizedBox(height: 6),
+                    SizedBox(height: 6),
                     Align(
                       alignment: Alignment.centerRight,
                       child: Text(
@@ -287,7 +287,7 @@ class _InvoicePhotoImportPageState extends State<InvoicePhotoImportPage> {
                       ),
                     ),
                     if (line.ocrTotalMatches == false)
-                      const Align(
+                      Align(
                         alignment: Alignment.centerRight,
                         child: Text('تحقق من الكمية والسعر والإجمالي قبل الحفظ', style: TextStyle(color: Colors.red)),
                       ),
@@ -300,8 +300,8 @@ class _InvoicePhotoImportPageState extends State<InvoicePhotoImportPage> {
             title: Text(AppStrings.current('عرض النص الكامل المستخرج')),
             children: [TextField(controller: _recognizedText, minLines: 4, maxLines: 12, decoration: InputDecoration(border: OutlineInputBorder(), hintText: AppStrings.current('النص المقروء من الفاتورة')))],
           ),
-          const SizedBox(height: 12),
-          FilledButton.icon(onPressed: _continue, icon: const Icon(Icons.arrow_forward), label: Text(AppStrings.current('مراجعة الفاتورة في نموذج الشراء'))),
+          SizedBox(height: 12),
+          FilledButton.icon(onPressed: _continue, icon: Icon(Icons.arrow_forward), label: Text(AppStrings.current('مراجعة الفاتورة في نموذج الشراء'))),
         ],
       ],
     ),
