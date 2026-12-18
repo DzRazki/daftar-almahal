@@ -29,7 +29,7 @@
 
 ## تسجيل الدخول باستخدام Google
 - أضيف زر Google إلى شاشة الحساب مع إعادة توجيه Android إلى:
-  `com.dzrazki.daftar_almahal://login-callback/`.
+  `com.dzrazki.daftaralmahal://login-callback`.
 - يضيف سير البناء مرشح deep link إلى نشاط Android الرئيسي عند توليد منصة Android.
 - يجب إضافة رابط إعادة التوجيه أعلاه إلى قائمة Redirect URLs في Supabase Auth.
 - يجب تفعيل Google provider في Supabase وإدخال OAuth Client ID وClient Secret من Google Cloud؛ لا تُضمّن الأسرار داخل تطبيق الهاتف أو المستودع.
