@@ -6,8 +6,8 @@ import 'package:file_picker/file_picker.dart';
 import '../db/app_database.dart';
 import '../utils/format.dart';
 import '../widgets/entry_form_page.dart';
-import 'barcode_scanner_page.dart'import '../services/app_strings.dart';
-;
+import 'barcode_scanner_page.dart';
+import '../services/app_strings.dart';
 import 'supplier_return_form_page.dart';
 
 class InventoryScreen extends StatefulWidget {
