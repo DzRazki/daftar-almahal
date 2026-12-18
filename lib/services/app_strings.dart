@@ -10,10 +10,7 @@ class AppStrings {
     final language = AppLocale.language.value == 'system'
         ? Localizations.localeOf(context).languageCode
         : AppLocale.language.value;
-    final translations = _catalog[arabic];
-    if (translations == null) return arabic;
-    return language == 'fr' ? translations[1]
-        : language == 'en' ? translations[2] : arabic;
+    return _translate(arabic, language);
   }
 
   static const Map<String, List<String>> _catalog = {
@@ -390,9 +387,60 @@ class AppStrings {
     final language = AppLocale.language.value == 'system'
         ? WidgetsBinding.instance.platformDispatcher.locale.languageCode
         : AppLocale.language.value;
-    final translations = _catalog[arabic];
-    if (translations == null) return arabic;
-    return language == 'fr' ? translations[1] : language == 'en' ? translations[2] : arabic;
+    return _translate(arabic, language);
+  }
+
+  static final RegExp _arabicLetters = RegExp(r'[\\u0600-\\u06FF]');
+  static final Map<String, String> _translationCache = <String, String>{};
+  static Map<String, List<String>>? _fragmentTable;
+  static RegExp? _fragmentPattern;
+
+  // Filled with the approved fragment catalog in the following instruction files.
+  static const Map<String, List<String>> _fragments = <String, List<String>>{};
+
+  /// Translates a whole string from the catalog, or known pieces in dynamic text.
+  static String _translate(String arabic, String language) {
+    if (language != 'fr' && language != 'en') return arabic;
+    if (!_arabicLetters.hasMatch(arabic)) return arabic;
+    final column = language == 'fr' ? 1 : 2;
+    final cacheKey = '$language|$arabic';
+    final cached = _translationCache[cacheKey];
+    if (cached != null) return cached;
+    final exact = _catalog[arabic];
+    final result = exact != null ? exact[column] : _translateFragments(arabic, column);
+    if (_translationCache.length > 4000) _translationCache.clear();
+    _translationCache[cacheKey] = result;
+    return result;
+  }
+
+  static String _boundaryPattern(String key) {
+    final first = key.codeUnitAt(0);
+    final last = key.codeUnitAt(key.length - 1);
+    bool isArabic(int unit) => unit >= 0x0600 && unit <= 0x06FF;
+    return (isArabic(first) ? r'(?<![\\u0600-\\u06FF])' : '') +
+        RegExp.escape(key) +
+        (isArabic(last) ? r'(?![\\u0600-\\u06FF])' : '');
+  }
+
+  static String _translateFragments(String text, int column) {
+    var table = _fragmentTable;
+    var pattern = _fragmentPattern;
+    if (table == null || pattern == null) {
+      final merged = <String, List<String>>{..._fragments};
+      _catalog.forEach((key, value) {
+        if (key.startsWith(' ') || key.endsWith(' ') || key.endsWith(': ')) {
+          merged.putIfAbsent(key, () => value);
+        }
+      });
+      final keys = merged.keys.toList()
+        ..sort((a, b) => b.length.compareTo(a.length));
+      table = merged;
+      pattern = RegExp(keys.map(_boundaryPattern).join('|'));
+      _fragmentTable = table;
+      _fragmentPattern = pattern;
+    }
+    final lookup = table;
+    return text.replaceAllMapped(pattern!, (m) => lookup![m.group(0)!]![column]);
   }
 
   static String format(String arabic, Map<String, Object?> values) {
