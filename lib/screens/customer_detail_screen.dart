@@ -1,6 +1,7 @@
 // ignore_for_file: deprecated_member_use
 
 import 'package:flutter/material.dart';
+import '../services/app_strings.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:share_plus/share_plus.dart';
 import '../db/app_database.dart';
@@ -40,13 +41,13 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
         title: Text(old != null ? 'تعديل العملية' : type == EntryType.debt ? 'تسجيل دين جديد' : 'تسجيل دفعة'),
         content: Column(mainAxisSize: MainAxisSize.min, children: [
           TextField(controller: amount, autofocus: true, keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            decoration: const InputDecoration(labelText: 'المبلغ', suffixText: 'دج')),
+            decoration: InputDecoration(labelText: AppStrings.current('المبلغ'), suffixText: 'دج')),
           const SizedBox(height: 10),
-          TextField(controller: note, decoration: const InputDecoration(labelText: 'ملاحظة (اختياري)')),
+          TextField(controller: note, decoration: InputDecoration(labelText: AppStrings.current('ملاحظة (اختياري)'))),
         ]),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('إلغاء')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('حفظ')),
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(AppStrings.current('إلغاء'))),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(AppStrings.current('حفظ'))),
         ],
       ),
     );
@@ -60,18 +61,18 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
       else { await AppDatabase.instance.updateEntry(entry); }
       await _load();
     } else if (result == true && value == null && mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('أدخل مبلغاً صحيحاً أكبر من صفر')));
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text(AppStrings.current('أدخل مبلغاً صحيحاً أكبر من صفر'))));
     }
     amount.dispose(); note.dispose();
   }
 
   Future<void> _deleteEntry(LedgerEntry entry) async {
     final yes = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
-      title: const Text('حذف العملية؟'),
-      content: const Text('سيتم تحديث رصيد الزبون بعد الحذف.'),
+      title: Text(AppStrings.current('حذف العملية؟')),
+      content: Text(AppStrings.current('سيتم تحديث رصيد الزبون بعد الحذف.')),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('إلغاء')),
-        FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('حذف')),
+        TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(AppStrings.current('إلغاء'))),
+        FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(AppStrings.current('حذف'))),
       ],
     ));
     if (yes == true) { await AppDatabase.instance.deleteEntry(entry.id!); await _load(); }
@@ -80,7 +81,7 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
   Future<void> _remind() async {
     final phone = (_customer?.phone ?? '').replaceAll(RegExp(r'[^0-9+]'), '');
     if (phone.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('أضف رقم هاتف الزبون أولاً')));
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text(AppStrings.current('أضف رقم هاتف الزبون أولاً'))));
       return;
     }
     var normalized = phone.startsWith('+') ? phone.substring(1) : phone;
@@ -88,7 +89,7 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
     final message = Uri.encodeComponent('السلام عليكم، نذكركم بأن رصيدكم في دفتر المحل هو ${formatMoney(_customer?.balance ?? 0)}. شكراً لكم.');
     final uri = Uri.parse('https://wa.me/$normalized?text=$message');
     if (!await launchUrl(uri, mode: LaunchMode.externalApplication) && mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تعذر فتح واتساب')));
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text(AppStrings.current('تعذر فتح واتساب'))));
     }
   }
 
@@ -111,11 +112,11 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
 
   Future<void> _deleteCustomer() async {
     final yes = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
-      title: const Text('حذف الزبون؟'),
-      content: const Text('سيتم حذف الزبون وجميع عملياته نهائياً.'),
+      title: Text(AppStrings.current('حذف الزبون؟')),
+      content: Text(AppStrings.current('سيتم حذف الزبون وجميع عملياته نهائياً.')),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('إلغاء')),
-        FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('حذف نهائياً')),
+        TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(AppStrings.current('إلغاء'))),
+        FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(AppStrings.current('حذف نهائياً'))),
       ],
     ));
     if (yes == true && mounted) {
@@ -128,19 +129,19 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
   Widget build(BuildContext context) {
     if (_loading) return const Scaffold(body: Center(child: CircularProgressIndicator()));
     final c = _customer;
-    if (c == null) return const Scaffold(body: Center(child: Text('الزبون غير موجود')));
+    if (c == null) return const Scaffold(body: Center(child: Text(AppStrings.current('الزبون غير موجود'))));
     return Scaffold(
       appBar: AppBar(
         title: Text(c.name, style: const TextStyle(fontWeight: FontWeight.bold)),
         actions: [
-          IconButton(tooltip: 'تصدير كشف الحساب PDF', onPressed: _exportStatement, icon: const Icon(Icons.picture_as_pdf_outlined)),
-          IconButton(tooltip: 'تذكير واتساب', onPressed: _remind, icon: const Icon(Icons.chat_outlined)),
-          IconButton(tooltip: 'حذف الزبون', onPressed: _deleteCustomer, icon: const Icon(Icons.delete_outline)),
+          IconButton(tooltip: AppStrings.current('تصدير كشف الحساب PDF'), onPressed: _exportStatement, icon: const Icon(Icons.picture_as_pdf_outlined)),
+          IconButton(tooltip: AppStrings.current('تذكير واتساب'), onPressed: _remind, icon: const Icon(Icons.chat_outlined)),
+          IconButton(tooltip: AppStrings.current('حذف الزبون'), onPressed: _deleteCustomer, icon: const Icon(Icons.delete_outline)),
         ],
       ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => _addEntry(EntryType.debt),
-        icon: const Icon(Icons.add), label: const Text('تسجيل دين'),
+        icon: const Icon(Icons.add), label: Text(AppStrings.current('تسجيل دين')),
       ),
       body: ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 100), children: [
         Container(
@@ -167,13 +168,13 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
         Row(children: [
           Expanded(child: OutlinedButton.icon(
             onPressed: () => _addEntry(EntryType.payment),
-            icon: const Icon(Icons.payments_outlined), label: const Text('تسجيل دفعة'),
+            icon: const Icon(Icons.payments_outlined), label: Text(AppStrings.current('تسجيل دفعة')),
             style: OutlinedButton.styleFrom(minimumSize: const Size(0, 48)),
           )),
           const SizedBox(width: 10),
           Expanded(child: FilledButton.icon(
             onPressed: _remind, icon: const Icon(Icons.message_outlined),
-            label: const Text('تذكير واتساب'), style: FilledButton.styleFrom(minimumSize: const Size(0, 48)),
+            label: Text(AppStrings.current('تذكير واتساب')), style: FilledButton.styleFrom(minimumSize: const Size(0, 48)),
           )),
         ]),
         const SizedBox(height: 22),
