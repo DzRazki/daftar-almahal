@@ -293,7 +293,7 @@ class _SalesEntryScreenState extends State<SalesEntryScreen> {
             items: [DropdownMenuItem<int?>(value: null, child: Text(AppStrings.current('بيع نقدي / بدون زبون'))), ...customers.map((c) => DropdownMenuItem<int?>(value: c.id, child: Text(c.name)))],
             onChanged: (v) => setState(() => customerId = v)),
           SizedBox(height: 12),
-          TextField(controller: paid, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: InputDecoration(labelText: AppStrings.current('المبلغ المدفوع'), helperText: 'من إجمالي الفاتورة ${formatMoney(total)} دج - اتركه فارغاً إذا لم يُدفع شيء')),
+          TextField(controller: paid, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: InputDecoration(labelText: AppStrings.current('المبلغ المدفوع'), helperText: 'من إجمالي الفاتورة ${formatMoney(total)} - اتركه فارغاً إذا لم يُدفع شيء')),
         ]),
         if (error != null) Padding(padding: const EdgeInsets.only(top: 12), child: Text(error!, style: TextStyle(color: Colors.red))),
         SizedBox(height: 18),
