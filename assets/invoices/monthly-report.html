@@ -29,10 +29,14 @@ table{width:100%;border-collapse:collapse;font-size:10px}th{color:var(--gold);te
 <div class="net"><div class="sub">صافي الربح بعد تكلفة البضاعة والمصاريف التشغيلية</div><div class="v" id="net"></div></div>
 <footer id="footer"></footer></div>
 <script>
-function money(v){return (Number(v)||0).toLocaleString('en-US',{maximumFractionDigits:2})+' دج'}
+let reportCurrency='دج';
+let reportNumberLocale='fr-FR';
+function money(v){return (Number(v)||0).toLocaleString(reportNumberLocale,{maximumFractionDigits:2})+' '+reportCurrency}
 function esc(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function row(a,b){return '<div class="row"><span>'+a+'</span><b>'+b+'</b></div>'}
 function renderMonthlyReport(d){
+reportCurrency=d.currencyLabel||'دج';
+reportNumberLocale=d.numberLocale||'fr-FR';
 document.getElementById('title').textContent=(d.store.name||'متجري')+' – التقرير الشهري';
 document.getElementById('store').textContent=[d.store.address,d.store.phone,d.store.activity].filter(Boolean).join(' • ');
 document.getElementById('period').textContent=d.month;

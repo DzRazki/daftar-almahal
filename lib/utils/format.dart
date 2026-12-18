@@ -22,6 +22,9 @@ String _currencyLabel() {
 
 String currencyLabel() => _currencyLabel();
 
+/// Locale used consistently by app amounts and generated reports.
+String numberLocale() => _numberLocale();
+
 String formatMoney(num value) =>
     '${NumberFormat('#,##0.00', _numberLocale()).format(value)} ${_currencyLabel()}';
 

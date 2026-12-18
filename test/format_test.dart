@@ -1,8 +1,30 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:daftar_almahal/services/app_locale.dart';
 import 'package:daftar_almahal/utils/format.dart';
 import 'package:daftar_almahal/utils/ocr_text_utils.dart';
 
 void main() {
+  group('localized currency formatting', () {
+    setUp(() => SharedPreferences.setMockInitialValues({}));
+
+    test('uses the selected currency for Arabic, French and English', () async {
+      await AppLocale.setLanguage('ar');
+      expect(currencyLabel(), 'دج');
+      expect(formatMoney(1250), endsWith('دج'));
+
+      await AppLocale.setLanguage('fr');
+      expect(currencyLabel(), 'DA');
+      expect(formatMoney(1250), endsWith('DA'));
+      expect(formatMoney(1250), isNot(contains('دج')));
+
+      await AppLocale.setLanguage('en');
+      expect(currencyLabel(), 'DZD');
+      expect(formatMoney(1250), endsWith('DZD'));
+      expect(formatMoney(1250), isNot(contains('دج')));
+    });
+  });
+
   group('parseAmount', () {
     test('accepts positive decimal with comma separator', () {
       expect(parseAmount('125,50'), 125.5);

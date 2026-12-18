@@ -8,6 +8,7 @@ import 'package:path_provider/path_provider.dart';
 
 import '../db/app_database.dart';
 import 'pdf_arabic_font.dart';
+import '../utils/format.dart' show currencyLabel, numberLocale;
 
 class MonthlyReportPdfService {
   static final HtmlToPdfConverter _converter = HtmlToPdfConverter();
@@ -110,6 +111,8 @@ class MonthlyReportPdfService {
     final data = <String, Object?>{
       'store': store,
       'month': _monthName(month),
+      'currencyLabel': currencyLabel(),
+      'numberLocale': numberLocale(),
       'days': days,
       'daily': daily,
       'sales': sales,
