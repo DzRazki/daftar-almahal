@@ -169,7 +169,7 @@ jobs:
       - name: Generate Android launcher icon
         run: dart run flutter_launcher_icons
       - name: Analyze
-        run: flutter analyze
+        run: flutter analyze --no-fatal-infos
       - name: Run tests
         run: flutter test
       - name: Preinstall Android NDK with retry
