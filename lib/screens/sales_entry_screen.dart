@@ -290,7 +290,7 @@ class _SalesEntryScreenState extends State<SalesEntryScreen> {
         SizedBox(height: 14),
         _card('بيانات الدفع', Icons.payments_outlined, [
           DropdownButtonFormField<int?>(value: customerId, isExpanded: true, decoration: InputDecoration(labelText: AppStrings.current('الزبون (اختياري)')),
-            items: [const DropdownMenuItem<int?>(value: null, child: Text(AppStrings.current('بيع نقدي / بدون زبون'))), ...customers.map((c) => DropdownMenuItem<int?>(value: c.id, child: Text(c.name)))],
+            items: [DropdownMenuItem<int?>(value: null, child: Text(AppStrings.current('بيع نقدي / بدون زبون'))), ...customers.map((c) => DropdownMenuItem<int?>(value: c.id, child: Text(c.name)))],
             onChanged: (v) => setState(() => customerId = v)),
           SizedBox(height: 12),
           TextField(controller: paid, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: InputDecoration(labelText: AppStrings.current('المبلغ المدفوع'), helperText: 'من إجمالي الفاتورة ${formatMoney(total)} دج - اتركه فارغاً إذا لم يُدفع شيء')),
