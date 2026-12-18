@@ -1,9 +1,11 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'package:path/path.dart' as p;
 import 'package:sqflite/sqflite.dart';
 import '../models/customer.dart';
 import '../models/ledger_entry.dart';
+import '../services/cloud_backup_service.dart';
 
 class AppDatabase {
   AppDatabase._();
@@ -52,6 +54,9 @@ class AppDatabase {
       await _validateBackup(check, db);
       // On Android, rename within the same directory atomically replaces the old file.
       await temporary.rename(target.path);
+      // Keep the local backup authoritative; cloud upload is best-effort and
+      // always targets the single account-owned automatic-backup.json object.
+      unawaited(CloudBackupService.instance.uploadLatestAutomaticBackup().catchError((_) => false));
     } catch (error, stack) {
       stderr.writeln('Automatic backup refresh failed: $error\n$stack');
       if (temporary != null && await temporary.exists()) {
