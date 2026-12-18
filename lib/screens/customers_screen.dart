@@ -138,7 +138,7 @@ class _CustomersScreenState extends State<CustomersScreen> {
         future: _customers,
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) return const Center(child: CircularProgressIndicator());
-          if (snapshot.hasError) return const Center(child: Text('تعذر تحميل قائمة الزبائن'));
+          if (snapshot.hasError) return Center(child: Text(AppStrings.current('تعذر تحميل قائمة الزبائن')));
           final customers = snapshot.data ?? [];
           if (customers.isEmpty) {
             return Center(
@@ -150,12 +150,12 @@ class _CustomersScreenState extends State<CustomersScreen> {
                     const Icon(Icons.people_outline, size: 58, color: Colors.black38),
                     const SizedBox(height: 12),
                     Text(
-                      _search.text.isEmpty ? 'لا يوجد زبائن بعد' : 'لا توجد نتائج مطابقة',
+                      AppStrings.current(_search.text.isEmpty ? 'لا يوجد زبائن بعد' : 'لا توجد نتائج مطابقة'),
                       style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 17),
                     ),
                     if (_search.text.isEmpty)
-                      const Text(
-                        'اضغط على «زبون جديد» لإضافة أول زبون',
+                      Text(
+                        AppStrings.current('اضغط على «زبون جديد» لإضافة أول زبون'),
                         style: TextStyle(color: Colors.black54),
                       ),
                   ],
@@ -179,12 +179,12 @@ class _CustomersScreenState extends State<CustomersScreen> {
                       style: const TextStyle(color: Color(0xFF176B57), fontWeight: FontWeight.bold)),
                   ),
                   title: Text(customer.name, style: const TextStyle(fontWeight: FontWeight.w700)),
-                  subtitle: Text(customer.phone.isEmpty ? 'لا يوجد رقم هاتف' : customer.phone),
+                  subtitle: Text(customer.phone.isEmpty ? AppStrings.current('لا يوجد رقم هاتف') : customer.phone),
                   trailing: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.end, children: [
                     Text(formatMoney(customer.balance), style: TextStyle(
                       fontWeight: FontWeight.bold,
                       color: customer.balance > 0 ? const Color(0xFFB45309) : const Color(0xFF16835F))),
-                    const Text('الرصيد', style: TextStyle(fontSize: 11, color: Colors.black45)),
+                    Text(AppStrings.current('الرصيد'), style: const TextStyle(fontSize: 11, color: Colors.black45)),
                   ]),
                   onTap: () async {
                     await Navigator.push(context, MaterialPageRoute(builder: (_) => CustomerDetailScreen(customerId: customer.id!)));
