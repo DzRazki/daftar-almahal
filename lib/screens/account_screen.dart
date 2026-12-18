@@ -1,9 +1,11 @@
 // ignore_for_file: use_build_context_synchronously, deprecated_member_use
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../services/cloud_backup_service.dart';
 
-/// Email authentication UI for the Metjari cloud account.
+/// Email and Google authentication UI for the Metjari cloud account.
 class AccountScreen extends StatefulWidget {
   const AccountScreen({super.key});
 
@@ -21,6 +23,85 @@ class _AccountScreenState extends State<AccountScreen> {
   bool _obscure = true;
   String? _message;
   bool _messageIsError = false;
+  bool _googleSignInPending = false;
+  late final StreamSubscription<AuthState> _authSubscription;
+  static const _googleRedirectUrl =
+      'com.dzrazki.daftar_almahal://login-callback/';
+
+  @override
+  void initState() {
+    super.initState();
+    _authSubscription = _client?.auth.onAuthStateChange.listen((state) {
+          if (state.event == AuthChangeEvent.signedIn &&
+              _googleSignInPending) {
+            _googleSignInPending = false;
+            unawaited(_completeGoogleSignIn());
+          }
+        }) ??
+        const Stream<AuthState>.empty().listen((_) {});
+  }
+
+  Future<void> _completeGoogleSignIn() async {
+    if (!mounted) return;
+    setState(() {
+      _busy = true;
+      _message = null;
+    });
+    try {
+      final synchronized =
+          await CloudBackupService.instance.synchronizeAccountBackup();
+      _message = synchronized
+          ? 'تم تسجيل الدخول باستخدام Google ومزامنة النسخة الاحتياطية التلقائية.'
+          : 'تم تسجيل الدخول باستخدام Google. ستتم المزامنة تلقائياً عند توفر الاتصال.';
+      _messageIsError = false;
+    } catch (_) {
+      _message =
+          'تم تسجيل الدخول باستخدام Google، لكن تعذرت المزامنة الآن. بياناتك المحلية محفوظة وستتم إعادة المحاولة عند عودة الاتصال.';
+      _messageIsError = true;
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _signInWithGoogle() async {
+    final client = _client;
+    if (client == null) {
+      setState(() {
+        _message = 'تعذر الاتصال بخدمة الحسابات. تحقق من الإنترنت ثم أعد المحاولة.';
+        _messageIsError = true;
+      });
+      return;
+    }
+    setState(() {
+      _busy = true;
+      _message = null;
+      _googleSignInPending = true;
+    });
+    try {
+      final launched = await client.auth.signInWithOAuth(
+        OAuthProvider.google,
+        redirectTo: _googleRedirectUrl,
+      );
+      if (!launched) {
+        _googleSignInPending = false;
+        _message = 'تعذر فتح صفحة تسجيل الدخول باستخدام Google.';
+        _messageIsError = true;
+      } else {
+        _message = 'أكمل تسجيل الدخول في Google، وسيعود التطبيق تلقائياً.';
+        _messageIsError = false;
+      }
+    } on AuthException catch (error) {
+      _googleSignInPending = false;
+      _message = _friendlyAuthError(error);
+      _messageIsError = true;
+    } catch (_) {
+      _googleSignInPending = false;
+      _message = 'تعذر بدء تسجيل الدخول باستخدام Google. تحقق من إعداد الخدمة والإنترنت.';
+      _messageIsError = true;
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
 
   SupabaseClient? get _client {
     try {
@@ -35,6 +116,7 @@ class _AccountScreenState extends State<AccountScreen> {
     _email.dispose();
     _password.dispose();
     _storeName.dispose();
+    _authSubscription.cancel();
     super.dispose();
   }
 
@@ -210,6 +292,34 @@ class _AccountScreenState extends State<AccountScreen> {
                       }),
             ),
             const SizedBox(height: 16),
+            SizedBox(
+              width: double.infinity,
+              child: OutlinedButton.icon(
+                onPressed: _busy ? null : _signInWithGoogle,
+                icon: const Icon(Icons.g_mobiledata, size: 30),
+                label: Text(_creating
+                    ? 'إنشاء حساب باستخدام Google'
+                    : 'المتابعة باستخدام Google'),
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size.fromHeight(50),
+                  side: const BorderSide(color: Color(0xFFD5DDD9)),
+                  foregroundColor: const Color(0xFF26332E),
+                ),
+              ),
+            ),
+            const SizedBox(height: 14),
+            Row(
+              children: [
+                const Expanded(child: Divider()),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  child: Text('أو باستخدام البريد الإلكتروني',
+                      style: TextStyle(color: Colors.grey.shade700)),
+                ),
+                const Expanded(child: Divider()),
+              ],
+            ),
+            const SizedBox(height: 14),
             Form(
               key: _formKey,
               child: Column(
