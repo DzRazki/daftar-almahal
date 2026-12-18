@@ -362,6 +362,19 @@ class AppStrings {
     'النسخة الاحتياطية التلقائية من متجري': ['النسخة الاحتياطية التلقائية من متجري', 'Sauvegarde automatique de Metjari', 'Automatic backup from Metjari'],
     'نسخة احتياطية من دفتر المحل': ['نسخة احتياطية من دفتر المحل', 'Sauvegarde de Daftar Almahal', 'Daftar Almahal backup'],
     'استرجاع': ['استرجاع', 'Restaurer', 'Restore'],
+    'إضافة زبون جديد': ['إضافة زبون جديد', 'Ajouter un client', 'Add new customer'],
+    'أدخل بيانات الزبون لحفظ حسابه ومتابعة معاملاته': ['أدخل بيانات الزبون لحفظ حسابه ومتابعة معاملاته', 'Saisissez les informations du client pour enregistrer son compte et suivre ses opérations', 'Enter customer details to save their account and track transactions'],
+    'اسم الزبون *': ['اسم الزبون *', 'Nom du client *', 'Customer name *'],
+    'ملاحظة': ['ملاحظة', 'Remarque', 'Note'],
+    'تحديث': ['تحديث', 'Actualiser', 'Refresh'],
+    'زبون جديد': ['زبون جديد', 'Nouveau client', 'New customer'],
+    'ابحث باسم الزبون أو رقم الهاتف': ['ابحث باسم الزبون أو رقم الهاتف', 'Rechercher par nom ou numéro de téléphone', 'Search by customer name or phone number'],
+    'الديون على عاتق الزبائن': ['الديون على عاتق الزبائن', 'Dettes des clients', 'Customer debts'],
+    'لا يوجد زبائن بعد': ['لا يوجد زبائن بعد', 'Aucun client pour le moment', 'No customers yet'],
+    'لا توجد نتائج مطابقة': ['لا توجد نتائج مطابقة', 'Aucun résultat correspondant', 'No matching results'],
+    'اضغط على «زبون جديد» لإضافة أول زبون': ['اضغط على «زبون جديد» لإضافة أول زبون', 'Appuyez sur « Nouveau client » pour ajouter le premier client', 'Tap “New customer” to add your first customer'],
+    'لا يوجد رقم هاتف': ['لا يوجد رقم هاتف', 'Aucun numéro de téléphone', 'No phone number'],
+    'تعذر تحميل قائمة الزبائن': ['تعذر تحميل قائمة الزبائن', 'Impossible de charger la liste des clients', 'Could not load customer list'],
   };
 
   static String current(String arabic) {
