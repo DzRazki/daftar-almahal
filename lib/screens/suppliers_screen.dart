@@ -8,7 +8,8 @@ import 'purchase_invoice_form_page.dart';
 import 'supplier_return_form_page.dart';
 import 'supplier_document_detail_page.dart';
 import 'invoice_photo_import_page.dart';
-import 'invoice_excel_import_page.dart';
+import 'inimport '../services/app_strings.dart';
+voice_excel_import_page.dart';
 import 'supplier_profiles_import_page.dart';
 
 class SuppliersScreen extends StatefulWidget {
@@ -54,7 +55,7 @@ class _SuppliersScreenState extends State<SuppliersScreen> {
       fields: [
         TextField(controller: name, autofocus: true, decoration: const InputDecoration(labelText: 'اسم المورد *', prefixIcon: Icon(Icons.person_outline), border: OutlineInputBorder())),
         TextField(controller: phone, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'رقم الهاتف', prefixIcon: Icon(Icons.phone_outlined), border: OutlineInputBorder())),
-        TextField(controller: address, maxLines: 2, decoration: const InputDecoration(labelText: 'العنوان', prefixIcon: Icon(Icons.location_on_outlined), border: OutlineInputBorder())),
+        TextField(controller: address, maxLines: 2, decoration: const InputDecoration(labelText: AppStrings.current('العنوان'), prefixIcon: Icon(Icons.location_on_outlined), border: OutlineInputBorder())),
         TextField(controller: email, keyboardType: TextInputType.emailAddress, decoration: const InputDecoration(labelText: 'البريد الإلكتروني', prefixIcon: Icon(Icons.email_outlined), border: OutlineInputBorder())),
         TextField(controller: nif, decoration: const InputDecoration(labelText: 'الرقم الجبائي NIF', border: OutlineInputBorder())),
         TextField(controller: rc, decoration: const InputDecoration(labelText: 'السجل التجاري RC', border: OutlineInputBorder())),
@@ -89,7 +90,7 @@ class _SuppliersScreenState extends State<SuppliersScreen> {
         title: const Text('تأكيد استيراد الموردين'),
         content: Text('سيتم فحص ${imported.length} سجل. المورد المطابق بالاسم سيُحدّث، والاسم الجديد سيُضاف. لن تُمس الفواتير أو الأرصدة أو الحركات المالية.'),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('إلغاء')),
+          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: Text(AppStrings.current('إلغاء'))),
           FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('تأكيد الاستيراد')),
         ],
       ),
@@ -300,8 +301,8 @@ class _SuppliersScreenState extends State<SuppliersScreen> {
                             'تم التعرف على ${invoices.length} فاتورة من أوراق الملف:\n\n$summary\n\nستُفتح كل فاتورة للمراجعة قبل الحفظ. هل تريد المتابعة؟',
                           )),
                           actions: [
-                            TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('إلغاء')),
-                            FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('متابعة')),
+                            TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: Text(AppStrings.current('إلغاء'))),
+                            FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: Text(AppStrings.current('متابعة'))),
                           ],
                         ),
                       );
