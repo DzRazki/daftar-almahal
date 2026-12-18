@@ -1,6 +1,7 @@
 // ignore_for_file: use_build_context_synchronously, deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../services/cloud_backup_service.dart';
 
 /// Email authentication UI for the Metjari cloud account.
 class AccountScreen extends StatefulWidget {
@@ -71,6 +72,18 @@ class _AccountScreenState extends State<AccountScreen> {
         _message = 'تم تسجيل الدخول بنجاح.';
       }
       _messageIsError = false;
+      if (client.auth.currentUser != null) {
+        try {
+          final uploaded = await CloudBackupService.instance.uploadLatestAutomaticBackup();
+          _message = uploaded
+              ? 'تم تسجيل الدخول ورفع النسخة الاحتياطية التلقائية إلى السحابة بنجاح.'
+              : 'تم تسجيل الدخول. ستُرفع النسخة التلقائية عند توفرها والاتصال بالإنترنت.';
+          _messageIsError = false;
+        } catch (_) {
+          _message = 'تم تسجيل الدخول، لكن تعذر رفع النسخة الآن. ستبقى بياناتك محفوظة محلياً ويمكن إعادة المحاولة.';
+          _messageIsError = true;
+        }
+      }
     } on AuthException catch (error) {
       _message = _friendlyAuthError(error);
       _messageIsError = true;
@@ -167,7 +180,7 @@ class _AccountScreenState extends State<AccountScreen> {
               child: Padding(
                 padding: EdgeInsets.all(14),
                 child: Text(
-                    'تم ربط الحساب. المزامنة ونقل بيانات SQLite إلى السحابة لم يتم تفعيلهما بعد؛ بيانات هذا الهاتف تبقى محلية كما هي.'),
+                    'الحساب مرتبط. يرفع التطبيق ملف النسخة الاحتياطية التلقائية الوحيد إلى مساحة خاصة بحسابك بعد تحديثه، ويمكن استعادته على هاتف آخر.'),
               ),
             ),
             const SizedBox(height: 12),
@@ -288,7 +301,7 @@ class _AccountScreenState extends State<AccountScreen> {
           ],
           const SizedBox(height: 20),
           const Text(
-            'ملاحظة: إنشاء الحساب لا يرفع بياناتك تلقائياً. سنضيف المزامنة بعد اختبار الحسابات بأمان، مع الإبقاء على النسخة المحلية.',
+            'النسخ السحابي يستخدم ملف النسخة التلقائية الوحيد فقط. تبقى قاعدة البيانات المحلية هي الأساس ويعمل التطبيق دون إنترنت.',
             textAlign: TextAlign.center,
             style: TextStyle(fontSize: 12, color: Colors.black54),
           ),
