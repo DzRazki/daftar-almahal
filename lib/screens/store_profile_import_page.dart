@@ -8,6 +8,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:table_parser/table_parser.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import '../services/app_strings.dart';
 import '../utils/ocr_text_utils.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:tesseract_ocr/ocr_engine_config.dart';
@@ -311,38 +312,38 @@ class _StoreProfileImportPageState extends State<StoreProfileImportPage> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('استيراد معلومات المتجر')),
+    appBar: AppBar(title: Text(AppStrings.current('استيراد معلومات المتجر'))),
     body: ListView(
       padding: const EdgeInsets.all(16),
       children: [
         const Card(
           child: Padding(
             padding: EdgeInsets.all(14),
-            child: Text('استخرج بيانات متجرك من صورة أو ملف Excel. القراءة تتم على الهاتف، ولا يتم حفظ أي معلومة قبل مراجعتها والضغط على حفظ معلومات المتجر.'),
+            child: Text(AppStrings.current('استخرج بيانات متجرك من صورة أو ملف Excel. القراءة تتم على الهاتف، ولا يتم حفظ أي معلومة قبل مراجعتها والضغط على حفظ معلومات المتجر.')),
           ),
         ),
         Row(children: [
           Expanded(child: OutlinedButton.icon(
             onPressed: _busy ? null : () => _readImage(ImageSource.camera),
             icon: const Icon(Icons.camera_alt_outlined),
-            label: const Text('تصوير'),
+            label: Text(AppStrings.current('تصوير')),
           )),
           const SizedBox(width: 8),
           Expanded(child: OutlinedButton.icon(
             onPressed: _busy ? null : () => _readImage(ImageSource.gallery),
             icon: const Icon(Icons.photo_library_outlined),
-            label: const Text('من المعرض'),
+            label: Text(AppStrings.current('من المعرض')),
           )),
         ]),
         OutlinedButton.icon(
           onPressed: _busy ? null : _readExcel,
           icon: const Icon(Icons.table_view_outlined),
-          label: const Text('استيراد ملف Excel (.xlsx)'),
+          label: Text(AppStrings.current('استيراد ملف Excel (.xlsx)')),
         ),
         if (_sourceName != null) Text('المصدر: $_sourceName', textAlign: TextAlign.center),
         if (_busy) const Padding(
           padding: EdgeInsets.all(20),
-          child: Column(children: [CircularProgressIndicator(), SizedBox(height: 8), Text('جارٍ استخراج البيانات...')]),
+          child: Column(children: [CircularProgressIndicator(), SizedBox(height: 8), Text(AppStrings.current('جارٍ استخراج البيانات...'))]),
         ),
         if (_error != null) Padding(
           padding: const EdgeInsets.symmetric(vertical: 8),
@@ -369,12 +370,12 @@ class _StoreProfileImportPageState extends State<StoreProfileImportPage> {
           FilledButton.icon(
             onPressed: _busy ? null : _continue,
             icon: const Icon(Icons.check),
-            label: const Text('اعتماد البيانات ومراجعتها في صفحة المتجر'),
+            label: Text(AppStrings.current('اعتماد البيانات ومراجعتها في صفحة المتجر')),
           ),
         ],
         if (_rawText.isNotEmpty)
           ExpansionTile(
-            title: const Text('عرض النص المستخرج من الصورة'),
+            title: Text(AppStrings.current('عرض النص المستخرج من الصورة')),
             children: [SelectableText(_rawText)],
           ),
       ],
