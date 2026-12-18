@@ -6,7 +6,8 @@ import 'package:file_picker/file_picker.dart';
 import '../db/app_database.dart';
 import '../utils/format.dart';
 import '../widgets/entry_form_page.dart';
-import 'barcode_scanner_page.dart';
+import 'barcode_scanner_page.dart'import '../services/app_strings.dart';
+;
 import 'supplier_return_form_page.dart';
 
 class InventoryScreen extends StatefulWidget {
@@ -108,8 +109,8 @@ class _InventoryScreenState extends State<InventoryScreen>{
    title:const Text('باركود غير مسجل'),
    content:const Text('لم يتم العثور على منتج بهذا الباركود. هل تريد إضافة منتج جديد وربط الباركود به؟'),
    actions:[
-    TextButton(onPressed:()=>Navigator.pop(d,false),child:const Text('إلغاء')),
-    FilledButton(onPressed:()=>Navigator.pop(d,true),child:const Text('إضافة منتج')),
+    TextButton(onPressed:()=>Navigator.pop(d,false),child:Text(AppStrings.current('إلغاء'))),
+    FilledButton(onPressed:()=>Navigator.pop(d,true),child:Text(AppStrings.current('إضافة منتج'))),
    ],
   ));
   if(add==true&&mounted)await edit(initialBarcode:value);
@@ -132,12 +133,12 @@ class _InventoryScreenState extends State<InventoryScreen>{
    content:TextField(controller:controller,keyboardType:const TextInputType.numberWithOptions(decimal:true),
     decoration:InputDecoration(labelText:'الكمية (المتبقي $max)',border:const OutlineInputBorder())),
    actions:[
-    TextButton(onPressed:()=>Navigator.pop(d),child:const Text('إلغاء')),
+    TextButton(onPressed:()=>Navigator.pop(d),child:Text(AppStrings.current('إلغاء'))),
     FilledButton(onPressed:(){
      final value=double.tryParse(controller.text.trim().replaceAll(',','.'));
      if(value==null||value<=0||value>max)return;
      Navigator.pop(d,value);
-    },child:const Text('تأكيد')),
+    },child:Text(AppStrings.current('تأكيد'))),
    ],
   ));
   controller.dispose();
@@ -182,7 +183,7 @@ class _InventoryScreenState extends State<InventoryScreen>{
   final confirmed=await showDialog<bool>(context:context,builder:(d)=>AlertDialog(
    title:const Text('إخفاء المنتج من التصنيفات'),
    content:Text('هل تريد إزالة «${product['name']}» من قائمة المنتجات؟ ستبقى الفواتير والمبيعات السابقة محفوظة.'),
-   actions:[TextButton(onPressed:()=>Navigator.pop(d,false),child:const Text('إلغاء')),FilledButton(onPressed:()=>Navigator.pop(d,true),child:const Text('إخفاء'))],
+   actions:[TextButton(onPressed:()=>Navigator.pop(d,false),child:Text(AppStrings.current('إلغاء'))),FilledButton(onPressed:()=>Navigator.pop(d,true),child:const Text('إخفاء'))],
   ));
   if(confirmed!=true)return;
   try{
@@ -262,7 +263,7 @@ class _InventoryScreenState extends State<InventoryScreen>{
       trailing:Row(mainAxisSize:MainAxisSize.min,children:[
        if(q<=0.000001)IconButton(tooltip:'إزالة من التصنيفات',onPressed:()=>_archiveProduct(p),icon:const Icon(Icons.close,color:Colors.red)),
        PopupMenuButton<String>(onSelected:(v){if(v=='edit')edit(old:p);if(v=='in')move(p,'in');if(v=='out')move(p,'out');},itemBuilder:(_)=>const [
-        PopupMenuItem(value:'in',child:Text('إدخال كمية')),PopupMenuItem(value:'out',child:Text('إخراج كمية')),PopupMenuItem(value:'edit',child:Text('تعديل'))]),
+        PopupMenuItem(value:'in',child:Text('إدخال كمية')),PopupMenuItem(value:'out',child:Text('إخراج كمية')),PopupMenuItem(value:'edit',child:Text(AppStrings.current('تعديل')))]),
       ]),
      ));
     });
