@@ -47,7 +47,7 @@ class _SalesScreenState extends State<SalesScreen> {
   }
 
   Future<void> _newSale() async {
-    final id = await Navigator.push<int>(context, MaterialPageRoute(builder: (_) => const SalesEntryScreen()));
+    final id = await Navigator.push<int>(context, MaterialPageRoute(builder: (_) => SalesEntryScreen()));
     if (id == null || !mounted) return;
     await _reload();
     if (!mounted) return;
