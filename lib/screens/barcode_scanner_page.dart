@@ -1,6 +1,7 @@
 // ignore_for_file: deprecated_member_use
 
 import 'package:flutter/material.dart';
+import '../services/app_strings.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 
 class BarcodeScannerPage extends StatefulWidget {
@@ -48,9 +49,9 @@ class _BarcodeScannerPageState extends State<BarcodeScannerPage> {
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(
-      title: Text(widget.continuous ? 'مسح منتجات الفاتورة' : 'مسح الباركود'),
+      title: Text(widget.continuous ? AppStrings.current('مسح منتجات الفاتورة') : AppStrings.current('مسح الباركود')),
       actions: widget.continuous
-          ? [TextButton(onPressed: _finish, child: Text('إنهاء (${_scanned.length})', style: const TextStyle(color: Colors.white)))]
+          ? [TextButton(onPressed: _finish, child: Text('${AppStrings.current('إنهاء')} (${_scanned.length})', style: const TextStyle(color: Colors.white)))]
           : null,
     ),
     body: Stack(children: [
@@ -70,9 +71,9 @@ class _BarcodeScannerPageState extends State<BarcodeScannerPage> {
         child: Text(
           widget.continuous
               ? (_armed
-                  ? 'وجّه الكاميرا نحو كل منتج. أزل الباركود من أمام الكاميرا بين كل مسحة. تم مسح ${_scanned.length} منتج.'
-                  : 'تم تسجيل المسحة. أبعد الباركود قليلاً لتجهيز المسحة التالية.')
-              : 'وجّه الكاميرا نحو الباركود حتى يتم التقاطه تلقائياً',
+                  ? '${AppStrings.current('وجّه الكاميرا نحو كل منتج. أزل الباركود من أمام الكاميرا بين كل مسحة. تم مسح')} ${_scanned.length} ${AppStrings.current('منتج')}'
+                  : AppStrings.current('تم تسجيل المسحة. أبعد الباركود قليلاً لتجهيز المسحة التالية.'))
+              : AppStrings.current('وجّه الكاميرا نحو الباركود حتى يتم التقاطه تلقائياً'),
           textAlign: TextAlign.center,
           style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, shadows: [Shadow(color: Colors.black87, blurRadius: 8)]),
         ),
