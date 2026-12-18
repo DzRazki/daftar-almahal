@@ -279,7 +279,7 @@ class _InvoicePhotoImportPageState extends State<InvoicePhotoImportPage> {
                     Align(
                       alignment: Alignment.centerRight,
                       child: Text(
-                        'إجمالي السطر المقروء: ${line.ocrLineTotal.text} دج',
+                        'إجمالي السطر المقروء: ${line.ocrLineTotal.text} ${currencyLabel()}',
                         style: TextStyle(
                           color: line.ocrTotalMatches == false ? Colors.red : Colors.green,
                           fontWeight: FontWeight.w600,
