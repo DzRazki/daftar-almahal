@@ -1,14 +1,31 @@
 import 'package:intl/intl.dart';
+import '../services/app_locale.dart';
 
-final NumberFormat _moneyFormat = NumberFormat('#,##0.00', 'fr_FR');
 final DateFormat _dateFormat = DateFormat('yyyy/MM/dd – HH:mm', 'fr');
 
-final NumberFormat _wholeFormat = NumberFormat('#,##0', 'en');
+String _numberLocale() {
+  switch (AppLocale.language.value) {
+    case 'ar': return 'ar_DZ';
+    case 'en': return 'en_US';
+    case 'fr': return 'fr_FR';
+    default: return 'fr_FR';
+  }
+}
 
-String formatMoney(num value) => '${_moneyFormat.format(value)} دج';
+String _currencyLabel() {
+  switch (AppLocale.language.value) {
+    case 'fr': return 'DA';
+    case 'en': return 'DZD';
+    default: return 'دج';
+  }
+}
+
+String formatMoney(num value) =>
+    '${NumberFormat('#,##0.00', _numberLocale()).format(value)} ${_currencyLabel()}';
 
 /// Compact dashboard amount, e.g. 125,750 (no decimals).
-String formatDashMoney(num value) => _wholeFormat.format(value.round());
+String formatDashMoney(num value) =>
+    NumberFormat('#,##0', _numberLocale()).format(value.round());
 
 String formatDate(DateTime value) => _dateFormat.format(value);
 
