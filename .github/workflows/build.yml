@@ -91,7 +91,7 @@ jobs:
                   </intent-filter>
           """
           activity = re.search(
-              r'(<activity\\b[^>]*android:name="[^"]*MainActivity"[^>]*>)(.*?)(</activity>)',
+              r'(<activity\b[^>]*android:name="[^"]*MainActivity"[^>]*>)(.*?)(</activity>)',
               source,
               flags=re.DOTALL,
           )
