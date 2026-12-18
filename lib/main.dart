@@ -10,7 +10,6 @@ import 'app_brand.dart';
 import 'services/app_locale.dart';
 import 'services/expiry_notification_service.dart';
 import 'screens/language_selection_screen.dart';
-import 'screens/splash_screen.dart';
 import 'security/pin_gate.dart';
 import 'services/cloud_backup_service.dart';
 
