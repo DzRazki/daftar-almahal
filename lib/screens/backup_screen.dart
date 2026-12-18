@@ -104,8 +104,10 @@ class _BackupScreenState extends State<BackupScreen> {
     return ListTile(leading:const Icon(Icons.cloud_done_outlined,color:_green),title:Text(_t('النسخة الاحتياطية السحابية')),
       subtitle:Text(dt==null?_t('لم يُسجّل رفع ناجح من هذا الهاتف بعد.'):'${_t('آخر رفع ناجح')}: ${_date(dt)}'));
   });
+  
   @override
-  Widget build(BuildContext context) => ValueListenableBuilder<String>(valueListenable:AppLocale.language,
+  Widget build(BuildContext context) => ValueListenableBuilder<String>(valueListenable: AppLocale.language, builder: (context, language, _) => _buildLocalized(context));
+Widget _buildLocalized(BuildContext context) => ValueListenableBuilder<String>(valueListenable:AppLocale.language,
     builder:(context,language,_)=>Scaffold(appBar:AppBar(title:Text(_t('النسخ الاحتياطي والحفظ'))),
       body:ListView(padding:const EdgeInsets.all(16),children:[
         if(_busy) const LinearProgressIndicator(),

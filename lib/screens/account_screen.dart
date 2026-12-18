@@ -1,4 +1,5 @@
 // ignore_for_file: use_build_context_synchronously, deprecated_member_use
+import '../services/app_locale.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -224,8 +225,10 @@ class _AccountScreenState extends State<AccountScreen> {
     }
   }
 
+  
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ValueListenableBuilder<String>(valueListenable: AppLocale.language, builder: (context, language, _) => _buildLocalized(context));
+Widget _buildLocalized(BuildContext context) {
     final client = _client;
     final user = client?.auth.currentUser;
     return Scaffold(

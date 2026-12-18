@@ -1,5 +1,6 @@
 // ignore_for_file: use_build_context_synchronously, deprecated_member_use, curly_braces_in_flow_control_structures
 
+import '../services/app_locale.dart';
 import 'package:flutter/material.dart';
 import 'package:share_plus/share_plus.dart';
 import '../db/app_database.dart';
@@ -84,8 +85,13 @@ class _SalesScreenState extends State<SalesScreen> {
     }
   }
 
+  
   @override
-  Widget build(BuildContext context) => Scaffold(
+  Widget build(BuildContext context) => ValueListenableBuilder<String>(
+    valueListenable: AppLocale.language,
+    builder: (context, language, _) => _buildLocalized(context),
+  );
+Widget _buildLocalized(BuildContext context) => Scaffold(
     appBar: AppBar(title: const Text('المبيعات والفواتير')),
     floatingActionButton: FloatingActionButton.extended(
       onPressed: _newSale, icon: const Icon(Icons.add_shopping_cart), label: const Text('بيع جديد'),

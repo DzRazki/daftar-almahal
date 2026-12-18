@@ -58,11 +58,11 @@ class _CustomersScreenState extends State<CustomersScreen> {
         icon: Icons.person_add_alt_1_rounded,
         fields: [
           TextField(controller: name, autofocus: true, textInputAction: TextInputAction.next,
-            decoration: const InputDecoration(labelText: AppStrings.current('اسم الزبون *'), prefixIcon: Icon(Icons.person_outline), border: OutlineInputBorder())),
+            decoration: InputDecoration(labelText: AppStrings.current('اسم الزبون *'), prefixIcon: Icon(Icons.person_outline), border: OutlineInputBorder())),
           TextField(controller: phone, keyboardType: TextInputType.phone,
-            decoration: const InputDecoration(labelText: AppStrings.current('رقم الهاتف'), prefixIcon: Icon(Icons.phone_outlined), border: OutlineInputBorder())),
+            decoration: InputDecoration(labelText: AppStrings.current('رقم الهاتف'), prefixIcon: Icon(Icons.phone_outlined), border: OutlineInputBorder())),
           TextField(controller: note, maxLines: 3,
-            decoration: const InputDecoration(labelText: AppStrings.current('ملاحظة'), prefixIcon: Icon(Icons.notes), border: OutlineInputBorder())),
+            decoration: InputDecoration(labelText: AppStrings.current('ملاحظة'), prefixIcon: Icon(Icons.notes), border: OutlineInputBorder())),
         ],
         onSave: () async {
           if (name.text.trim().isEmpty) return false;
@@ -78,8 +78,13 @@ class _CustomersScreenState extends State<CustomersScreen> {
     if (saved == true) _reload();
   }
 
+  
   @override
   Widget build(BuildContext context) => ValueListenableBuilder<String>(
+    valueListenable: AppLocale.language,
+    builder: (context, language, _) => _buildLocalized(context),
+  );
+Widget _buildLocalized(BuildContext context) => ValueListenableBuilder<String>(
     valueListenable: AppLocale.language,
     builder: (context, language, _) => Scaffold(
     appBar: AppBar(
@@ -122,7 +127,7 @@ class _CustomersScreenState extends State<CustomersScreen> {
                 child: Row(children: [
                   const Icon(Icons.account_balance_wallet_outlined, color: Colors.white, size: 28),
                   const SizedBox(width: 12),
-                  const Expanded(
+                  Expanded(
                     child: Text(AppStrings.current('الديون على عاتق الزبائن'),
                       style: TextStyle(fontWeight: FontWeight.bold, color: Colors.white)),
                   ),

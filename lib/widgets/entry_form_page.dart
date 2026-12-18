@@ -1,5 +1,6 @@
 // ignore_for_file: deprecated_member_use
 
+import '../services/app_locale.dart';
 import 'package:flutter/material.dart';
 
 class EntryFormPage extends StatefulWidget {
@@ -49,8 +50,10 @@ class _EntryFormPageState extends State<EntryFormPage> {
     }
   }
 
+  
   @override
-  Widget build(BuildContext context) => Scaffold(
+  Widget build(BuildContext context) => ValueListenableBuilder<String>(valueListenable: AppLocale.language, builder: (context, language, _) => _buildLocalized(context));
+Widget _buildLocalized(BuildContext context) => Scaffold(
     backgroundColor: const Color(0xFFF3F5F2),
     appBar: AppBar(
       title: Text(widget.title, style: const TextStyle(fontWeight: FontWeight.w900)),

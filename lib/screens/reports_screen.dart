@@ -1,5 +1,6 @@
 // ignore_for_file: deprecated_member_use
 
+import '../services/app_locale.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:share_plus/share_plus.dart';
@@ -87,8 +88,13 @@ class _ReportsScreenState extends State<ReportsScreen> {
     }
   }
 
+  
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ValueListenableBuilder<String>(
+    valueListenable: AppLocale.language,
+    builder: (context, language, _) => _buildLocalized(context),
+  );
+Widget _buildLocalized(BuildContext context) {
     final debts = (_totals['debts'] as num?)?.toDouble() ?? 0;
     final payments = (_totals['payments'] as num?)?.toDouble() ?? 0;
     final operations = (_totals['operations'] as num?)?.toInt() ?? 0;

@@ -375,6 +375,15 @@ class AppStrings {
     'اضغط على «زبون جديد» لإضافة أول زبون': ['اضغط على «زبون جديد» لإضافة أول زبون', 'Appuyez sur « Nouveau client » pour ajouter le premier client', 'Tap “New customer” to add your first customer'],
     'لا يوجد رقم هاتف': ['لا يوجد رقم هاتف', 'Aucun numéro de téléphone', 'No phone number'],
     'تعذر تحميل قائمة الزبائن': ['تعذر تحميل قائمة الزبائن', 'Impossible de charger la liste des clients', 'Could not load customer list'],
+    "النسخة الاحتياطية": ["النسخة الاحتياطية","Sauvegarde","Backup"],
+    "اللغة العربية": ["اللغة العربية","Arabe","Arabic"],
+    "العربية": ["العربية","Arabe","Arabic"],
+    "الإنجليزية": ["الإنجليزية","Anglais","English"],
+    "الفرنسية": ["الفرنسية","Français","French"],
+    "يرجى التحقق من البيانات المطلوبة": ["يرجى التحقق من البيانات المطلوبة","Veuillez vérifier les champs obligatoires","Please check the required fields"],
+    "تعذر الحفظ: $error": ["تعذر الحفظ: $error","Échec de l’enregistrement : $error","Could not save: $error"],
+    "جارٍ الحفظ...": ["جارٍ الحفظ...","Enregistrement...","Saving..."],
+    "حفظ البيانات": ["حفظ البيانات","Enregistrer les données","Save data"],
   };
 
   static String current(String arabic) {

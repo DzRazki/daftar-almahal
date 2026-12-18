@@ -1,5 +1,6 @@
 // ignore_for_file: deprecated_member_use
 
+import '../services/app_locale.dart';
 import 'package:flutter/material.dart';
 import '../db/app_database.dart';
 import '../utils/format.dart';
@@ -134,7 +135,13 @@ class _ExpensesScreenState extends State<ExpensesScreen>{
   if (saved == true) await reload();
  }
 
- @override Widget build(BuildContext context)=>Scaffold(
+ 
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder<String>(
+    valueListenable: AppLocale.language,
+    builder: (context, language, _) => _buildLocalized(context),
+  );
+Widget _buildLocalized(BuildContext context) =>Scaffold(
   appBar:AppBar(title:const Text('مصاريف المحل')),
   floatingActionButton:FloatingActionButton.extended(onPressed:add,icon:const Icon(Icons.add),label:const Text('مصروف جديد')),
   body:Column(children:[

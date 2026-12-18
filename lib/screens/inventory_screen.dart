@@ -1,5 +1,6 @@
 // ignore_for_file: deprecated_member_use
 
+import '../services/app_locale.dart';
 import 'package:flutter/material.dart';
 import 'package:excel/excel.dart';
 import 'package:file_picker/file_picker.dart';
@@ -236,7 +237,13 @@ class _InventoryScreenState extends State<InventoryScreen>{
   ));
  }
 
- @override Widget build(BuildContext context)=>Scaffold(
+ 
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder<String>(
+    valueListenable: AppLocale.language,
+    builder: (context, language, _) => _buildLocalized(context),
+  );
+Widget _buildLocalized(BuildContext context) =>Scaffold(
   appBar:AppBar(title:const Text('إدارة المخزون'),actions:[IconButton(tooltip:'مسح باركود',onPressed:_scanInventorySearch,icon:const Icon(Icons.qr_code_scanner)),IconButton(tooltip:'استيراد منتجات Excel',onPressed:importExcel,icon:const Icon(Icons.file_upload_outlined))]),
   floatingActionButton:FloatingActionButton.extended(onPressed:()=>edit(),icon:const Icon(Icons.add),label:const Text('منتج جديد')),
   body:Column(children:[

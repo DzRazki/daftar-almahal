@@ -1,5 +1,6 @@
 // ignore_for_file: deprecated_member_use, prefer_interpolation_to_compose_strings
 
+import '../services/app_locale.dart';
 import 'package:flutter/material.dart';
 import '../services/app_strings.dart';
 import '../db/app_database.dart';
@@ -215,8 +216,13 @@ class _SalesEntryScreenState extends State<SalesEntryScreen> {
   @override
   void dispose() { quantity.dispose(); price.dispose(); paid.dispose(); focus.dispose(); for (final c in _cartQuantityControllers.values) { c.dispose(); } super.dispose(); }
 
+  
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ValueListenableBuilder<String>(
+    valueListenable: AppLocale.language,
+    builder: (context, language, _) => _buildLocalized(context),
+  );
+Widget _buildLocalized(BuildContext context) {
     if (loading) return Scaffold(body: Center(child: CircularProgressIndicator()));
     return Scaffold(
       backgroundColor: Color(0xFFF3F5F2),

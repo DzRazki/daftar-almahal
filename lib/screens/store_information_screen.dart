@@ -1,4 +1,5 @@
 // ignore_for_file: use_build_context_synchronously, deprecated_member_use
+import '../services/app_locale.dart';
 import 'dart:convert';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
@@ -196,8 +197,10 @@ class _StoreInformationScreenState extends State<StoreInformationScreen> {
     super.dispose();
   }
 
+  
   @override
-  Widget build(BuildContext context) => Scaffold(
+  Widget build(BuildContext context) => ValueListenableBuilder<String>(valueListenable: AppLocale.language, builder: (context, language, _) => _buildLocalized(context));
+Widget _buildLocalized(BuildContext context) => Scaffold(
     appBar: AppBar(title: Text(AppStrings.current('معلومات المتجر'))),
     body: _loading
         ? Center(child: CircularProgressIndicator())

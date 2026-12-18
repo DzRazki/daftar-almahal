@@ -1,5 +1,6 @@
 // ignore_for_file: deprecated_member_use, use_build_context_synchronously
 
+import '../services/app_locale.dart';
 import 'package:flutter/material.dart';
 import '../db/app_database.dart';
 import '../utils/format.dart';
@@ -408,8 +409,13 @@ class _SuppliersScreenState extends State<SuppliersScreen> {
     _reload();
   }
 
+  
   @override
-  Widget build(BuildContext context) => Scaffold(
+  Widget build(BuildContext context) => ValueListenableBuilder<String>(
+    valueListenable: AppLocale.language,
+    builder: (context, language, _) => _buildLocalized(context),
+  );
+Widget _buildLocalized(BuildContext context) => Scaffold(
     appBar: AppBar(title: const Text('إدارة الموردين')),
     floatingActionButton: FloatingActionButton.extended(
       onPressed: () => _editSupplier(), icon: const Icon(Icons.person_add_alt_1), label: const Text('مورد جديد'),

@@ -1,5 +1,6 @@
 // ignore_for_file: deprecated_member_use
 
+import '../services/app_locale.dart';
 import 'package:flutter/material.dart';
 import '../services/app_strings.dart';
 import 'package:printing/printing.dart';
@@ -110,8 +111,13 @@ class _SupplierDocumentDetailPageState
         ),
       );
 
+  
   @override
-  Widget build(BuildContext context) => Scaffold(
+  Widget build(BuildContext context) => ValueListenableBuilder<String>(
+    valueListenable: AppLocale.language,
+    builder: (context, language, _) => _buildLocalized(context),
+  );
+Widget _buildLocalized(BuildContext context) => Scaffold(
         appBar: AppBar(
           title: Text(widget.isReturn ? 'تفاصيل المرتجع' : 'تفاصيل فاتورة الشراء'),
           actions: [
