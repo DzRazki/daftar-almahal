@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:table_parser/table_parser.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import '../services/app_strings.dart';
 import '../utils/ocr_text_utils.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:tesseract_ocr/ocr_engine_config.dart';
@@ -194,7 +195,7 @@ class _SupplierProfilesImportPageState extends State<SupplierProfilesImportPage>
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('استيراد بيانات الموردين')),
+    appBar: AppBar(title: Text(AppStrings.current('استيراد بيانات الموردين'))),
     body: ListView(
       padding: const EdgeInsets.all(16),
       children: [
@@ -203,19 +204,19 @@ class _SupplierProfilesImportPageState extends State<SupplierProfilesImportPage>
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             const Text('استيراد معلومات الموردين مثل معلومات المتجر', style: TextStyle(fontWeight: FontWeight.bold)),
             const SizedBox(height: 6),
-            const Text('الصورة لمورد واحد في كل مرة، وExcel لمورد واحد أو قائمة موردين كاملة. راجع البيانات قبل الحفظ.'),
+            Text(AppStrings.current('الصورة لمورد واحد في كل مرة، وExcel لمورد واحد أو قائمة موردين كاملة. راجع البيانات قبل الحفظ.')),
             const SizedBox(height: 12),
             OutlinedButton.icon(
               onPressed: _busy ? null : () => _readImage(ImageSource.camera),
-              icon: const Icon(Icons.camera_alt_outlined), label: const Text('تصوير بيانات مورد'),
+              icon: const Icon(Icons.camera_alt_outlined), label: Text(AppStrings.current('تصوير بيانات مورد')),
             ),
             OutlinedButton.icon(
               onPressed: _busy ? null : () => _readImage(ImageSource.gallery),
-              icon: const Icon(Icons.photo_library_outlined), label: const Text('اختيار صورة من المعرض'),
+              icon: const Icon(Icons.photo_library_outlined), label: Text(AppStrings.current('اختيار صورة من المعرض')),
             ),
             FilledButton.icon(
               onPressed: _busy ? null : _readExcel,
-              icon: const Icon(Icons.table_view_outlined), label: const Text('استيراد قائمة من Excel'),
+              icon: const Icon(Icons.table_view_outlined), label: Text(AppStrings.current('استيراد قائمة من Excel')),
             ),
             if (_sourceName != null) Text('الملف: $_sourceName', style: const TextStyle(fontSize: 12)),
             if (_busy) const Padding(padding: EdgeInsets.all(12), child: Center(child: CircularProgressIndicator())),
@@ -262,7 +263,7 @@ class _SupplierProfilesImportPageState extends State<SupplierProfilesImportPage>
           ),
         ],
         if (_rawText.isNotEmpty) ExpansionTile(
-          title: const Text('عرض النص المستخرج من الصورة'),
+          title: Text(AppStrings.current('عرض النص المستخرج من الصورة')),
           children: [Padding(padding: const EdgeInsets.all(12), child: SelectableText(_rawText))],
         ),
       ],
