@@ -73,6 +73,39 @@ jobs:
           manifest.write_text(source, encoding="utf-8")
           print("Internet and scheduled notification manifest entries are configured.")
           PY
+      - name: Configure Supabase OAuth deep link
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          manifest = Path("android/app/src/main/AndroidManifest.xml")
+          source = manifest.read_text(encoding="utf-8")
+          scheme = "com.dzrazki.daftar_almahal"
+          intent_filter = f"""
+                  <intent-filter>
+                      <action android:name="android.intent.action.VIEW" />
+                      <category android:name="android.intent.category.DEFAULT" />
+                      <category android:name="android.intent.category.BROWSABLE" />
+                      <data android:scheme="{scheme}" android:host="login-callback" />
+                  </intent-filter>
+          """
+          activity = re.search(
+              r'(<activity\\b[^>]*android:name="[^"]*MainActivity"[^>]*>)(.*?)(</activity>)',
+              source,
+              flags=re.DOTALL,
+          )
+          if not activity:
+              raise SystemExit("Could not locate Flutter MainActivity in Android manifest")
+          if "login-callback" not in activity.group(2):
+              source = (
+                  source[:activity.end(2)]
+                  + intent_filter
+                  + source[activity.end(2):]
+              )
+          manifest.write_text(source, encoding="utf-8")
+          print("Supabase Google OAuth deep link configured.")
+          PY
       - name: Set Android compile SDK
         run: |
           if [ -f android/app/build.gradle.kts ]; then
