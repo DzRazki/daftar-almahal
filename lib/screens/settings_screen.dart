@@ -12,6 +12,7 @@ import '../security/pin_security.dart';
 import '../services/app_locale.dart';
 import '../services/app_strings.dart';
 import '../services/expiry_notification_service.dart';
+import '../utils/format.dart';
 import 'account_screen.dart';
 import 'backup_screen.dart';
 import 'reports_screen.dart';
