@@ -330,7 +330,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         ),
                         child: Text(
                           AppStrings.current('الخدمات الرئيسية'),
-                          style: TextStyle(
+                          style: const TextStyle(
                             color: _gold,
                             fontSize: 19,
                             fontWeight: FontWeight.w900,
@@ -587,7 +587,7 @@ class _RecentSalesCard extends StatelessWidget {
               Expanded(
                 child: Text(
                   AppStrings.current('آخر العمليات'),
-                  style: TextStyle(fontWeight: FontWeight.w900, fontSize: 18),
+                  style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 18),
                 ),
               ),
               TextButton(onPressed: onViewAll, child: Text(AppStrings.current('عرض الكل'))),
