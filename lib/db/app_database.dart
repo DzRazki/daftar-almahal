@@ -2161,6 +2161,27 @@ class AppDatabase {
     }
   }
 
+  /// True when this installation already contains any store records.
+  /// Used only to decide whether a first-time account login should restore
+  /// cloud data instead of overwriting it with a newly created empty database.
+  Future<bool> hasBusinessData() async {
+    final db = await database;
+    const tables = <String>[
+      'customers', 'entries', 'products', 'stock_movements', 'expenses',
+      'sales', 'sale_items', 'suppliers', 'supplier_entries',
+      'purchase_invoices', 'purchase_items', 'stock_batches',
+      'purchase_payments', 'supplier_returns', 'supplier_return_items',
+      'inventory_adjustments', 'expiry_settings',
+      'supplier_return_settlements', 'supplier_return_cash_refunds',
+      'sale_item_batch_allocations', 'store_profile',
+    ];
+    for (final table in tables) {
+      final rows = await db.rawQuery('SELECT EXISTS(SELECT 1 FROM "$table" LIMIT 1) AS has_data');
+      if ((rows.first['has_data'] as int? ?? 0) == 1) return true;
+    }
+    return false;
+  }
+
   Future<void> importData(String jsonText) async {
     final decoded = jsonDecode(jsonText);
     if (decoded is! Map) {
