@@ -4,7 +4,8 @@ import 'package:flutter/material.dart';
 import '../db/app_database.dart';
 import '../models/customer.dart';
 import '../utils/format.dart';
-import 'customer_detail_screen.dart';import '../services/app_strings.dart';
+import 'customer_detail_screen.dart';
+import '../services/app_strings.dart';
 
 import '../widgets/entry_form_page.dart';
 
