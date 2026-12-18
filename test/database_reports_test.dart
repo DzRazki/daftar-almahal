@@ -1032,4 +1032,48 @@ void main() {
     expect((sale['paid'] as num).toDouble(), 0.3);
   });
 
+
+  test('automatic backup is refreshed after successful customer and ledger writes', () async {
+    final db = AppDatabase.instance;
+    final backupDirectory = await getDatabasesPath();
+    final backupFile = File('$backupDirectory/daftar-almahal-auto-backup.json');
+
+    final customerId = await db.addCustomer(Customer(
+      id: null,
+      name: 'عميل النسخ التلقائي ${DateTime.now().microsecondsSinceEpoch}',
+      phone: '0550000000',
+      createdAt: DateTime.now(),
+    ));
+
+    expect(await backupFile.exists(), isTrue);
+    var snapshot = jsonDecode(await backupFile.readAsString()) as Map<String, dynamic>;
+    expect(
+      (snapshot['customers'] as List).any((row) => row['id'] == customerId),
+      isTrue,
+    );
+
+    await db.addEntry(LedgerEntry(
+      id: null,
+      customerId: customerId,
+      type: EntryType.debt,
+      amount: 725,
+      createdAt: DateTime.now(),
+    ));
+
+    snapshot = jsonDecode(await backupFile.readAsString()) as Map<String, dynamic>;
+    expect(
+      (snapshot['entries'] as List).any(
+        (row) => row['customer_id'] == customerId && (row['amount'] as num) == 725,
+      ),
+      isTrue,
+    );
+
+    final files = Directory(backupDirectory)
+        .listSync()
+        .whereType<File>()
+        .where((file) => file.path.endsWith('daftar-almahal-auto-backup.json'))
+        .toList();
+    expect(files, hasLength(1));
+  });
+
 }
