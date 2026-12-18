@@ -110,7 +110,7 @@ class AppDatabase {
     final root = await getDatabasesPath();
     _db = await openDatabase(
       p.join(root, 'daftar_almahal.db'),
-      version: 13,
+      version: 14,
       onCreate: (db, version) async {
         await db.execute('''
           CREATE TABLE customers(
@@ -147,6 +147,7 @@ class AppDatabase {
         await _createSalesTaxFields(db);
         await _createSupplierProfileFields(db);
         await _createPurchaseTaxFields(db);
+        await _createSyncInfrastructure(db);
       },
       onUpgrade: (db, oldVersion, newVersion) async {
         if (oldVersion < 2) await _createBusinessTables(db);
@@ -164,6 +165,7 @@ class AppDatabase {
           await _createSupplierProfileFields(db);
         }
         if (oldVersion < 13) await _createPurchaseTaxFields(db);
+        if (oldVersion < 14) await _createSyncInfrastructure(db);
       },
       onConfigure: (db) async => db.execute('PRAGMA foreign_keys = ON'),
     );
@@ -172,6 +174,196 @@ class AppDatabase {
       await _refreshAutomaticBackup();
     }
     return _db!;
+  }
+
+  static const List<String> _syncEntityTables = <String>[
+    'customers', 'entries', 'products', 'stock_movements', 'expenses',
+    'sales', 'sale_items', 'suppliers', 'supplier_entries',
+    'purchase_invoices', 'purchase_items', 'stock_batches',
+    'purchase_payments', 'supplier_returns', 'supplier_return_items',
+    'inventory_adjustments', 'expiry_settings',
+    'supplier_return_settlements', 'supplier_return_cash_refunds',
+    'sale_item_batch_allocations', 'store_profile',
+  ];
+
+  /// Adds stable row identities and a transactional local outbox.
+  /// No network requests are made here; all writes remain local-first.
+  Future<void> _createSyncInfrastructure(DatabaseExecutor db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS sync_outbox(
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        entity TEXT NOT NULL,
+        record_uuid TEXT NOT NULL,
+        operation TEXT NOT NULL CHECK(operation IN ('upsert','delete')),
+        payload TEXT NOT NULL,
+        created_at TEXT NOT NULL,
+        attempts INTEGER NOT NULL DEFAULT 0,
+        last_error TEXT NOT NULL DEFAULT ''
+      )
+    ''');
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS sync_config(
+        key TEXT PRIMARY KEY,
+        value TEXT NOT NULL
+      )
+    ''');
+    await db.execute(
+      'CREATE INDEX IF NOT EXISTS idx_sync_outbox_created ON sync_outbox(created_at, id)',
+    );
+
+    const uuidSql = "lower(hex(randomblob(4))) || '-' || "
+        "lower(hex(randomblob(2))) || '-4' || "
+        "substr(lower(hex(randomblob(2))), 2) || '-' || "
+        "substr('89ab', abs(random()) % 4 + 1, 1) || "
+        "substr(lower(hex(randomblob(2))), 2) || '-' || "
+        "lower(hex(randomblob(6)))";
+
+    for (final table in _syncEntityTables) {
+      final schema = await db.rawQuery('PRAGMA table_info("$table")');
+      if (schema.isEmpty) {
+        throw StateError('Sync entity table is missing: $table');
+      }
+      final names = schema.map((column) => column['name'] as String).toSet();
+      if (!names.contains('id')) {
+        throw StateError('Sync entity table has no id column: $table');
+      }
+      if (!names.contains('sync_uuid')) {
+        await db.execute('ALTER TABLE "$table" ADD COLUMN sync_uuid TEXT');
+      }
+      await db.execute(
+        'UPDATE "$table" SET sync_uuid = $uuidSql WHERE sync_uuid IS NULL OR sync_uuid = ""',
+      );
+      await db.execute(
+        'CREATE UNIQUE INDEX IF NOT EXISTS "idx_${table}_sync_uuid" ON "$table"(sync_uuid)',
+      );
+
+      final currentPairs = <String>[];
+      final newPairs = <String>[];
+      final oldPairs = <String>[];
+      final updateColumns = <String>[];
+      for (final column in schema) {
+        final name = column['name'] as String;
+        if (name == 'sync_uuid') continue;
+        currentPairs.add("'$name'");
+        currentPairs.add('"$name"');
+        newPairs.add("'$name'");
+        newPairs.add('NEW."$name"');
+        oldPairs.add("'$name'");
+        oldPairs.add('OLD."$name"');
+        if (name != 'id') updateColumns.add('"$name"');
+      }
+      final currentJson = 'json_object(${currentPairs.join(', ')})';
+      final newJson = 'json_object(${newPairs.join(', ')})';
+      final oldJson = 'json_object(${oldPairs.join(', ')})';
+      const enabled = "(SELECT value FROM sync_config WHERE key='suppress_outbox') IS NOT '1'";
+
+      await db.execute('''
+        CREATE TRIGGER IF NOT EXISTS "sync_${table}_insert"
+        AFTER INSERT ON "$table"
+        WHEN $enabled
+        BEGIN
+          UPDATE "$table" SET sync_uuid = COALESCE(NEW.sync_uuid, $uuidSql)
+          WHERE id = NEW.id;
+          INSERT INTO sync_outbox(entity, record_uuid, operation, payload, created_at)
+          SELECT '$table', sync_uuid, 'upsert', $currentJson,
+            strftime('%Y-%m-%dT%H:%M:%fZ','now')
+          FROM "$table" WHERE id = NEW.id;
+        END
+      ''');
+
+      if (updateColumns.isNotEmpty) {
+        await db.execute('''
+          CREATE TRIGGER IF NOT EXISTS "sync_${table}_update"
+          AFTER UPDATE OF ${updateColumns.join(', ')} ON "$table"
+          WHEN $enabled AND NEW.sync_uuid IS NOT NULL
+          BEGIN
+            INSERT INTO sync_outbox(entity, record_uuid, operation, payload, created_at)
+            VALUES ('$table', NEW.sync_uuid, 'upsert', $newJson,
+              strftime('%Y-%m-%dT%H:%M:%fZ','now'));
+          END
+        ''');
+      }
+
+      await db.execute('''
+        CREATE TRIGGER IF NOT EXISTS "sync_${table}_delete"
+        AFTER DELETE ON "$table"
+        WHEN $enabled AND OLD.sync_uuid IS NOT NULL
+        BEGIN
+          INSERT INTO sync_outbox(entity, record_uuid, operation, payload, created_at)
+          VALUES ('$table', OLD.sync_uuid, 'delete', $oldJson,
+            strftime('%Y-%m-%dT%H:%M:%fZ','now'));
+        END
+      ''');
+    }
+  }
+
+  Future<List<Map<String, Object?>>> getPendingSyncChanges({int limit = 200}) async {
+    final db = await database;
+    return db.query(
+      'sync_outbox',
+      orderBy: 'id ASC',
+      limit: limit.clamp(1, 1000),
+    );
+  }
+
+  Future<void> acknowledgeSyncChanges(List<int> ids) async {
+    if (ids.isEmpty) return;
+    final db = await database;
+    final placeholders = List.filled(ids.length, '?').join(',');
+    await db.delete('sync_outbox', where: 'id IN ($placeholders)', whereArgs: ids);
+  }
+
+  Future<void> recordSyncFailure(int id, String message) async {
+    final db = await database;
+    await db.rawUpdate(
+      'UPDATE sync_outbox SET attempts = attempts + 1, last_error = ? WHERE id = ?',
+      [message, id],
+    );
+  }
+
+  Future<String> getOrCreateSyncDeviceUuid() async {
+    final db = await database;
+    final rows = await db.query(
+      'sync_config',
+      columns: ['value'],
+      where: 'key = ?',
+      whereArgs: ['device_uuid'],
+      limit: 1,
+    );
+    if (rows.isNotEmpty) return rows.first['value'] as String;
+    const uuidSql = "lower(hex(randomblob(4))) || '-' || "
+        "lower(hex(randomblob(2))) || '-4' || "
+        "substr(lower(hex(randomblob(2))), 2) || '-' || "
+        "substr('89ab', abs(random()) % 4 + 1, 1) || "
+        "substr(lower(hex(randomblob(2))), 2) || '-' || "
+        "lower(hex(randomblob(6)))";
+    final generated = await db.rawQuery('SELECT $uuidSql AS value');
+    final value = generated.first['value'] as String;
+    await db.insert('sync_config', {'key': 'device_uuid', 'value': value});
+    return value;
+  }
+
+  /// Runs a local merge without generating new outbox events.
+  Future<T> runWithoutSyncOutbox<T>(
+    Future<T> Function(Transaction transaction) action,
+  ) async {
+    final db = await database;
+    return db.transaction((txn) async {
+      await txn.insert(
+        'sync_config',
+        {'key': 'suppress_outbox', 'value': '1'},
+        conflictAlgorithm: ConflictAlgorithm.replace,
+      );
+      try {
+        return await action(txn);
+      } finally {
+        await txn.delete(
+          'sync_config',
+          where: 'key = ?',
+          whereArgs: ['suppress_outbox'],
+        );
+      }
+    });
   }
 
   Future<void> _createStoreProfile(DatabaseExecutor db) async {
