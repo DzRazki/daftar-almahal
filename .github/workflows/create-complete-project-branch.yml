@@ -1,0 +1,96 @@
+name: Create clean branch from complete project archive
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/create-complete-project-branch.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout archive source
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          path: source
+
+      - name: Checkout base project branch
+        uses: actions/checkout@v4
+        with:
+          ref: feature/accounts-cloud-sync
+          path: work
+          fetch-depth: 0
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Extract archive as project root and create new branch
+        shell: bash
+        run: |
+          set -euo pipefail
+          BRANCH="complete-project-import"
+          git -C work fetch origin "$BRANCH" 2>/dev/null && {
+            echo "Branch $BRANCH already exists; refusing to overwrite it."
+            exit 1
+          } || true
+          git -C work switch -c "$BRANCH"
+          python3 - <<'PY'
+          from pathlib import Path
+          from zipfile import ZipFile
+          import shutil
+          import stat
+
+          archive = Path("source/daftar-almahal-complete.zip")
+          if not archive.is_file():
+              raise SystemExit("Complete project archive is missing.")
+
+          work = Path("work")
+          with ZipFile(archive) as z:
+              members = [i for i in z.infolist() if not i.is_dir()]
+              roots = {Path(i.filename).parts[0] for i in members if Path(i.filename).parts}
+              if len(roots) != 1:
+                  raise SystemExit(f"Unexpected archive roots: {sorted(roots)}")
+              root = next(iter(roots))
+
+              # Clear the checked-out branch working tree, retaining Git metadata.
+              for child in work.iterdir():
+                  if child.name == ".git":
+                      continue
+                  if child.is_dir() and not child.is_symlink():
+                      shutil.rmtree(child)
+                  else:
+                      child.unlink()
+
+              extracted = 0
+              for info in members:
+                  p = Path(info.filename)
+                  if p.is_absolute() or ".." in p.parts or not p.parts or p.parts[0] != root:
+                      raise SystemExit(f"Unsafe archive path: {info.filename}")
+                  mode = info.external_attr >> 16
+                  if stat.S_ISLNK(mode):
+                      raise SystemExit(f"Symlink is not allowed: {info.filename}")
+                  rel = Path(*p.parts[1:])
+                  if not rel.parts:
+                      continue
+                  destination = work / rel
+                  destination.parent.mkdir(parents=True, exist_ok=True)
+                  destination.write_bytes(z.read(info))
+                  extracted += 1
+
+          if not (work / "pubspec.yaml").is_file() or not (work / "lib/main.dart").is_file():
+              raise SystemExit("Extracted archive does not have Flutter project files at its root.")
+          print(f"Extracted {extracted} project files into repository root.")
+          PY
+          git -C work add -A
+          git -C work -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -m "Import complete project archive as clean branch"
+          git -C work push origin "$BRANCH"
+
+      - name: Verify new branch root
+        run: |
+          test -f work/pubspec.yaml
+          test -f work/lib/main.dart
+          git -C work status --short
+          git -C work log -1 --oneline
