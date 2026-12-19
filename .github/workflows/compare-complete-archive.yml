@@ -1,0 +1,100 @@
+name: Compare complete archive with accounts branch
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/compare-complete-archive.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout main (archive source)
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          path: source
+
+      - name: Checkout target branch
+        uses: actions/checkout@v4
+        with:
+          ref: feature/accounts-cloud-sync
+          path: target
+          fetch-depth: 1
+
+      - name: Compare archive files against target branch
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          from zipfile import ZipFile
+          import hashlib
+
+          source = Path("source")
+          target = Path("target")
+          archive = source / "daftar-almahal-complete.zip"
+          report = []
+          with ZipFile(archive) as z:
+              names = [n for n in z.namelist() if n and not n.endswith("/")]
+              roots = {n.split("/", 1)[0] for n in names}
+              if len(roots) != 1:
+                  raise SystemExit(f"Unexpected archive roots: {sorted(roots)}")
+              root = next(iter(roots))
+              archive_files = {}
+              for name in names:
+                  p = Path(name)
+                  if p.is_absolute() or ".." in p.parts:
+                      raise SystemExit(f"Unsafe archive path: {name}")
+                  rel = Path(*p.parts[1:])
+                  if not rel.parts:
+                      continue
+                  archive_files[rel.as_posix()] = z.read(name)
+
+          ignored = {".git"}
+          target_files = {}
+          for p in target.rglob("*"):
+              if not p.is_file() or any(part in ignored for part in p.parts):
+                  continue
+              rel = p.relative_to(target).as_posix()
+              target_files[rel] = p.read_bytes()
+
+          added = sorted(set(archive_files) - set(target_files))
+          removed = sorted(set(target_files) - set(archive_files))
+          changed = sorted(
+              p for p in set(archive_files) & set(target_files)
+              if hashlib.sha256(archive_files[p]).digest() != hashlib.sha256(target_files[p]).digest()
+          )
+          same = sorted(set(archive_files) & set(target_files) - set(changed))
+
+          report.extend([
+              f"ARCHIVE_FILE_COUNT={len(archive_files)}",
+              f"TARGET_FILE_COUNT={len(target_files)}",
+              f"ADDED_IN_ARCHIVE={len(added)}",
+              f"CHANGED_IN_ARCHIVE={len(changed)}",
+              f"MISSING_FROM_ARCHIVE={len(removed)}",
+              f"IDENTICAL={len(same)}",
+              "",
+              "[ADDED]",
+              *added,
+              "",
+              "[CHANGED]",
+              *changed,
+              "",
+              "[MISSING_FROM_ARCHIVE]",
+              *removed,
+          ])
+          output = "\\n".join(report) + "\\n"
+          print(output)
+          Path("comparison-report.txt").write_text(output, encoding="utf-8")
+          PY
+
+      - name: Upload comparison report
+        uses: actions/upload-artifact@v4
+        with:
+          name: complete-archive-comparison
+          path: comparison-report.txt
+          if-no-files-found: error
