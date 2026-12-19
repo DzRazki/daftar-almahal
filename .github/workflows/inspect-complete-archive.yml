@@ -1,0 +1,61 @@
+name: Inspect complete project archive
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/inspect-complete-archive.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Validate and list archive contents
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          from zipfile import ZipFile
+          import hashlib
+
+          archive = Path("daftar-almahal-complete.zip")
+          if not archive.is_file():
+              raise SystemExit("Archive not found at repository root.")
+          print(f"ARCHIVE={archive.name}")
+          print(f"SIZE={archive.stat().st_size}")
+          print(f"SHA256={hashlib.sha256(archive.read_bytes()).hexdigest()}")
+
+          with ZipFile(archive) as z:
+              bad = z.testzip()
+              if bad:
+                  raise SystemExit(f"Corrupt ZIP member: {bad}")
+              files = [n for n in z.namelist() if n and not n.endswith("/")]
+              if not files:
+                  raise SystemExit("Archive is empty.")
+              roots = sorted({n.split("/", 1)[0] for n in files})
+              print(f"FILE_COUNT={len(files)}")
+              print("ROOT_ENTRIES:")
+              for root in roots:
+                  print(f"  {root}")
+              print("FILES:")
+              for name in sorted(files):
+                  print(name)
+              Path("archive-manifest.txt").write_text(
+                  "\\n".join(sorted(files)) + "\\n", encoding="utf-8"
+              )
+          PY
+
+      - name: Upload archive manifest
+        uses: actions/upload-artifact@v4
+        with:
+          name: complete-archive-manifest
+          path: archive-manifest.txt
+          if-no-files-found: error
