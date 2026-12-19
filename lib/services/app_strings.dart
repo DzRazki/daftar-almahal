@@ -816,7 +816,7 @@ class AppStrings {
       _fragmentPattern = pattern;
     }
     final lookup = table;
-    return text.replaceAllMapped(pattern!, (m) => lookup![m.group(0)!]![column]);
+    return text.replaceAllMapped(pattern, (m) => lookup[m.group(0)!]![column]);
   }
 
   static String format(String arabic, Map<String, Object?> values) {
