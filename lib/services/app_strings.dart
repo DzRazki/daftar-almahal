@@ -767,7 +767,7 @@ class AppStrings {
     return _translate(arabic, language);
   }
 
-  static final RegExp _arabicLetters = RegExp(r'[\\u0600-\\u06FF]');
+  static final RegExp _arabicLetters = RegExp(r'[\u0600-\u06FF]');
   static final Map<String, String> _translationCache = <String, String>{};
   static Map<String, List<String>>? _fragmentTable;
   static RegExp? _fragmentPattern;
@@ -793,9 +793,9 @@ class AppStrings {
     final first = key.codeUnitAt(0);
     final last = key.codeUnitAt(key.length - 1);
     bool isArabic(int unit) => unit >= 0x0600 && unit <= 0x06FF;
-    return (isArabic(first) ? r'(?<![\\u0600-\\u06FF])' : '') +
+    return (isArabic(first) ? r'(?<![\u0600-\u06FF])' : '') +
         RegExp.escape(key) +
-        (isArabic(last) ? r'(?![\\u0600-\\u06FF])' : '');
+        (isArabic(last) ? r'(?![\u0600-\u06FF])' : '');
   }
 
   static String _translateFragments(String text, int column) {
