@@ -21,6 +21,41 @@ jobs:
           cache: true
       - name: Generate Android platform
         run: flutter create --platforms=android --org com.dzrazki --project-name daftar_almahal .
+      - name: Restore custom app launcher icon
+        run: |
+          python3 -m pip install --quiet Pillow
+          python3 - <<'PY'
+          from pathlib import Path
+          from PIL import Image, ImageOps
+
+          source = Path("assets/logo/1797065298089.jpg")
+          if not source.is_file():
+              raise SystemExit(f"Custom app icon source is missing: {source}")
+
+          # Use the image the project owner supplied as the actual launcher icon.
+          with Image.open(source) as original:
+              icon = ImageOps.fit(
+                  original.convert("RGBA"),
+                  (512, 512),
+                  method=Image.Resampling.LANCZOS,
+                  centering=(0.5, 0.5),
+              )
+
+          densities = {
+              "mipmap-mdpi": 48,
+              "mipmap-hdpi": 72,
+              "mipmap-xhdpi": 96,
+              "mipmap-xxhdpi": 144,
+              "mipmap-xxxhdpi": 192,
+          }
+          for folder, size in densities.items():
+              output_dir = Path("android/app/src/main/res") / folder
+              output_dir.mkdir(parents=True, exist_ok=True)
+              resized = icon.resize((size, size), Image.Resampling.LANCZOS)
+              resized.save(output_dir / "ic_launcher.png", format="PNG")
+              resized.save(output_dir / "ic_launcher_round.png", format="PNG")
+          print("Restored the supplied custom launcher icon in all Android densities.")
+          PY
       - name: Enable internet for release PDF fonts
         run: |
           python3 - <<'PY'
