@@ -70,11 +70,10 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          sudo apt-get update
-          sudo apt-get install -y imagemagick
           mkdir -p assets/logo
-          cp build-support/matjari_app_icon.svg assets/logo/matjari_app_icon.svg
-          convert -background none assets/logo/matjari_app_icon.svg -resize 1024x1024 assets/logo/matjari_app_icon.png
+          # Use the replacement icon uploaded by the repository owner.
+          cp build-support/matjari_app_icon.svg.png assets/logo/matjari_app_icon.png
+          file assets/logo/matjari_app_icon.png
           python3 - <<'PY'
           from pathlib import Path
           pubspec = Path("pubspec.yaml")
