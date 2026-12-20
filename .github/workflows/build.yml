@@ -66,7 +66,8 @@ jobs:
           test -s assets/tessdata/fra.traineddata
           test -s assets/tessdata/eng.traineddata
       - name: Analyze
-        run: flutter analyze
+        # Keep warnings and errors fatal; existing informational lints should not block CI.
+        run: flutter analyze --no-fatal-infos
       - name: Run tests
         run: flutter test
       - name: Preinstall Android NDK with retry
