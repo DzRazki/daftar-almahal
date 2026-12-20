@@ -242,13 +242,13 @@ class _InvoiceExcelImportPageState extends State<InvoiceExcelImportPage> {
           Text('الفواتير المكتشفة: ${_invoices.length}', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 17)),
           SizedBox(height: 8),
           ..._invoices.map((invoice) {
-            final items = invoice['items'] as List;
+            final items = invoice['items'] is List ? invoice['items'] as List : const <Object?>[];
             return Card(
               child: ListTile(
                 leading: Icon(Icons.receipt_long_outlined),
                 title: Text(invoice['supplierName'].toString()),
                 subtitle: Text(
-                  'الورقة: ${invoice['sheetName']}\nرقم الفاتورة: ${(invoice['invoiceNumber'] as String).isEmpty ? 'غير محدد' : invoice['invoiceNumber']}\nالأصناف: ${items.length} — الإجمالي: ${(invoice['total'] as double).toStringAsFixed(2)} ${currencyLabel()}',
+                  'الورقة: ${invoice['sheetName']}\nرقم الفاتورة: ${(invoice['invoiceNumber'] ?? '').toString().isEmpty ? 'غير محدد' : invoice['invoiceNumber']}\nالأصناف: ${items.length} — الإجمالي: ${_number((invoice['total'] ?? 0).toString()).toStringAsFixed(2)} ${currencyLabel()}',
                 ),
                 isThreeLine: true,
               ),
