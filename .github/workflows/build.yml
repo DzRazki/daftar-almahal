@@ -54,6 +54,17 @@ jobs:
           fi
       - name: Install dependencies
         run: flutter pub get
+      - name: Download Tesseract OCR language data
+        run: |
+          mkdir -p assets/tessdata
+          for lang in ara fra eng; do
+            curl --fail --location --retry 3 --retry-delay 2 \
+              "https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/main/${lang}.traineddata" \
+              --output "assets/tessdata/${lang}.traineddata"
+          done
+          test -s assets/tessdata/ara.traineddata
+          test -s assets/tessdata/fra.traineddata
+          test -s assets/tessdata/eng.traineddata
       - name: Analyze
         run: flutter analyze
       - name: Run tests
