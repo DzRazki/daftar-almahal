@@ -160,7 +160,11 @@ class OcrTextUtils {
     // Fallback for OCR output where column separators were lost. This format
     // cannot safely identify numeric values embedded in product names, so it
     // is deliberately conservative and expects the description before values.
-    final numberToken = RegExp(r'\d+(?:[.,]\d{1,2})?');
+    // Keep thousands groups together (e.g. "1 250,00") so they are
+    // not mistaken for separate quantity and unit-price columns.
+    final numberToken = RegExp(
+      r'\\d{1,3}(?:[ \\u00A0\\u202F]\\d{3})+(?:[,.]\\d{1,2})?|\\d+(?:[,.]\\d{1,2})?',
+    );
     final parsed = <Map<String, Object?>>[];
     for (final rawLine in lines.skip(headerIndex + 1)) {
       final line = rawLine.trim();
@@ -178,27 +182,6 @@ class OcrTextUtils {
       final tokens = matches.map((m) => m.group(0)!).toList();
       final starts = matches.map((m) => m.start).toList();
       final values = tokens.map(parseLocalizedNumber).toList();
-      if (values.any((v) => v == null)) continue;
-      bool isThousandsPair(int left, int right) =>
-          left >= 0 &&
-          RegExp(r'^\d{1,3}$').hasMatch(tokens[left]) &&
-          RegExp(r'^\d{3}[.,]\d{1,2}$').hasMatch(tokens[right]);
-      if (tokens.length >= 4 && isThousandsPair(tokens.length - 2, tokens.length - 1)) {
-        final left = tokens.length - 2;
-        tokens[left] = tokens[left] + tokens[left + 1];
-        values[left] = parseLocalizedNumber(tokens[left]);
-        tokens.removeAt(left + 1);
-        values.removeAt(left + 1);
-        starts.removeAt(left + 1);
-      }
-      if (tokens.length >= 4 && isThousandsPair(tokens.length - 3, tokens.length - 2)) {
-        final left = tokens.length - 3;
-        tokens[left] = tokens[left] + tokens[left + 1];
-        values[left] = parseLocalizedNumber(tokens[left]);
-        tokens.removeAt(left + 1);
-        values.removeAt(left + 1);
-        starts.removeAt(left + 1);
-      }
       if (tokens.length < 2 || values.any((v) => v == null)) continue;
       final quantity = values[0]!;
       final unitCost = values[1]!;
