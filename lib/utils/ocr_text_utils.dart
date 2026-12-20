@@ -59,12 +59,12 @@ class OcrTextUtils {
     var headerIndex = -1;
     for (var i = 0; i < lines.length; i++) {
       final header = normalizeArabic(lines[i]).toLowerCase();
-      final hasQuantity = header.contains('qte') || header.contains('qté') ||
-          header.contains('quantite') || header.contains('quantité') ||
-          header.contains('الكمية') || header.contains('كمية');
-      final hasUnitPrice = header.contains('p.u') || header.contains('pu') ||
-          header.contains('prix unitaire') || header.contains('سعر الوحدة') ||
-          header.contains('ثمن الوحدة');
+      final hasQuantity = RegExp(
+        r'\b(qte|qté|quantite|quantité)\b|الكمية|كمية',
+      ).hasMatch(header);
+      final hasUnitPrice = RegExp(
+        r'\b(p\.?\s*u\.?|prix\s*(?:d[’'']?achat|achat|unitaire)|purchase\s*price|unit\s*price)\b|سعر\s*(?:الشراء|الوحدة)|ثمن\s*(?:الشراء|الوحدة)',
+      ).hasMatch(header);
       if (hasQuantity && hasUnitPrice) {
         headerIndex = i;
         break;
@@ -75,9 +75,76 @@ class OcrTextUtils {
     // above the item-table header as product quantities or prices.
     if (headerIndex < 0) return <Map<String, Object?>>[];
 
-    // OCR frequently inserts spaces between the quantity and the unit price.
-    // Tokenize decimal/integer values separately, then read the numeric columns
-    // from the right: line total, unit price, quantity.
+    final headerLine = lines[headerIndex];
+    final hasColumnSeparators = RegExp(r'[|;\t]').hasMatch(headerLine);
+    if (hasColumnSeparators) {
+      final headers = headerLine.split(RegExp(r'\s*[|;\t]\s*'));
+      String normalizedHeader(String value) =>
+          normalizeArabic(value).toLowerCase().replaceAll(RegExp(r'\s+'), ' ').trim();
+      final normalizedHeaders = headers.map(normalizedHeader).toList();
+      bool matchesAny(String value, List<String> aliases) =>
+          aliases.any((alias) => value.contains(normalizedHeader(alias)));
+
+      final quantityColumn = normalizedizedIndex(normalizedHeaders, (h) =>
+          matchesAny(h, ['qte', 'qté', 'quantité', 'الكمية', 'كمية']));
+      final priceColumn = normalizedizedIndex(normalizedHeaders, (h) =>
+          matchesAny(h, ["p.u", 'prix achat', "prix d'achat", 'prix unitaire',
+            'purchase price', 'unit price', 'سعر الشراء', 'سعر الوحدة', 'ثمن الشراء', 'ثمن الوحدة']));
+      final nameColumn = normalizedizedIndex(normalizedHeaders, (h) =>
+          matchesAny(h, ['désignation', 'designation', 'article', 'produit',
+            'product', 'اسم الصنف', 'الصنف', 'المنتج']));
+      final totalColumn = normalizedizedIndex(normalizedHeaders, (h) =>
+          matchesAny(h, ['total', 'montant', 'المجموع', 'الإجمالي']));
+
+      if (quantityColumn >= 0 && priceColumn >= 0 && nameColumn >= 0) {
+        final parsed = <Map<String, Object?>>[];
+        for (final rawLine in lines.skip(headerIndex + 1)) {
+          final line = rawLine.trim();
+          if (line.length < 2) continue;
+          final lower = normalizeArabic(line).toLowerCase();
+          if (lower.contains('sous-total') || lower.contains('net a payer') ||
+              lower.contains('tva') || lower.contains('taxe') ||
+              lower.contains('المجموع') || lower.contains('الإجمالي') ||
+              lower.contains('الضريبة') || lower.contains('المبلغ المستحق')) {
+            continue;
+          }
+          final cells = line.split(RegExp(r'\s*[|;\t]\s*'));
+          if (cells.length <= [quantityColumn, priceColumn, nameColumn,
+              if (totalColumn >= 0) totalColumn].reduce((a, b) => a > b ? a : b)) {
+            continue;
+          }
+          final name = cells[nameColumn].trim()
+              .replaceAll(RegExp(r'\s+'), ' ');
+          final quantity = parseLocalizedNumber(cells[quantityColumn]);
+          final unitCost = parseLocalizedNumber(cells[priceColumn]);
+          final lineTotal = totalColumn >= 0
+              ? parseLocalizedNumber(cells[totalColumn])
+              : null;
+          if (name.length < 2 || quantity == null || quantity <= 0 ||
+              unitCost == null || unitCost < 0) {
+            continue;
+          }
+          final totalMatches = lineTotal == null
+              ? null
+              : ((quantity * unitCost) - lineTotal).abs() <=
+                  (lineTotal.abs() * 0.01).clamp(0.05, 1.0);
+          parsed.add({
+            'product_name': name,
+            'quantity': quantity,
+            'unit_cost': unitCost,
+            'ocr_line_total': lineTotal,
+            'ocr_total_matches': totalMatches,
+            'has_detected_header': true,
+          });
+          if (parsed.length >= 30) break;
+        }
+        return parsed;
+      }
+    }
+
+    // Fallback for OCR output where column separators were lost. This format
+    // cannot safely identify numeric values embedded in product names, so it
+    // is deliberately conservative and expects the description before values.
     final numberToken = RegExp(r'\d+(?:[.,]\d{1,2})?');
     final parsed = <Map<String, Object?>>[];
     for (final rawLine in lines.skip(headerIndex + 1)) {
@@ -90,7 +157,6 @@ class OcrTextUtils {
           lower.contains('الضريبة') || lower.contains('المبلغ المستحق')) {
         continue;
       }
-
       final normalizedLine = normalizeDigits(line);
       final matches = numberToken.allMatches(normalizedLine).toList();
       if (matches.length < 2) continue;
@@ -98,9 +164,6 @@ class OcrTextUtils {
       final starts = matches.map((m) => m.start).toList();
       final values = tokens.map(parseLocalizedNumber).toList();
       if (values.any((v) => v == null)) continue;
-
-      // Rejoin OCR-split thousands groups from the right, but only when a
-      // separate quantity and unit-price column remain to their left.
       bool isThousandsPair(int left, int right) =>
           left >= 0 &&
           RegExp(r'^\d{1,3}$').hasMatch(tokens[left]) &&
@@ -121,22 +184,18 @@ class OcrTextUtils {
         values.removeAt(left + 1);
         starts.removeAt(left + 1);
       }
-
       if (tokens.length < 2 || values.any((v) => v == null)) continue;
       final quantity = values[0]!;
       final unitCost = values[1]!;
       final lineTotal = tokens.length >= 3 ? values[2] : null;
       if (quantity <= 0 || unitCost < 0) continue;
-
       final name = normalizedLine.substring(0, starts[0])
           .replaceAll(RegExp(r'[|:;•*]+'), ' ')
           .replaceAll(RegExp(r'\s+'), ' ').trim();
       if (name.length < 2 || RegExp(r'^[-./\s]+$').hasMatch(name)) continue;
-
-      final expectedTotal = quantity * unitCost;
       final totalMatches = lineTotal == null
           ? null
-          : (expectedTotal - lineTotal).abs() <=
+          : ((quantity * unitCost) - lineTotal).abs() <=
               (lineTotal.abs() * 0.01).clamp(0.05, 1.0);
       parsed.add({
         'product_name': name,
@@ -150,4 +209,10 @@ class OcrTextUtils {
     }
     return parsed;
   }
+
+  static int normalizedizedIndex(
+    List<String> headers,
+    bool Function(String header) predicate,
+  ) => headers.indexWhere(predicate);
+
 }
