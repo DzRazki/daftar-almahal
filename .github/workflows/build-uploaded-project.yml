@@ -5,6 +5,7 @@ on:
     branches: [final-update-integration]
     paths:
       - 'medjss.zip'
+      - 'build-support/**'
       - '.github/workflows/build-uploaded-project.yml'
 
 permissions:
@@ -63,6 +64,43 @@ jobs:
 
           print(f"PROJECT_ROOT={project_root}")
           print("Extracted full Flutter project into workspace root.")
+          PY
+
+      - name: Apply requested launcher icon and language button fixes
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y imagemagick
+          mkdir -p assets/logo
+          cp build-support/matjari_app_icon.svg assets/logo/matjari_app_icon.svg
+          convert -background none assets/logo/matjari_app_icon.svg -resize 1024x1024 assets/logo/matjari_app_icon.png
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          pubspec = Path("pubspec.yaml")
+          text = pubspec.read_text()
+          block = """flutter_launcher_icons:
+            android: true
+            ios: false
+            image_path: "assets/logo/matjari_app_icon.png"
+            adaptive_icon_background: "#003D2B"
+            adaptive_icon_foreground: "assets/logo/matjari_app_icon.png"
+          """
+          pattern = r"(?ms)^flutter_launcher_icons:\\s*\\n(?:^[ \\t].*\\n?)*"
+          if re.search(pattern, text):
+              text = re.sub(pattern, block, text, count=1)
+          else:
+              text = text.rstrip() + "\\n\\n" + block
+          pubspec.write_text(text)
+
+          screen = Path("lib/screens/language_selection_screen.dart")
+          source = screen.read_text()
+          source = source.replace("متابعة  •  Continue", "متابعة")
+          source = source.replace("متابعة • Continue", "متابعة")
+          screen.write_text(source)
+          print("Applied launcher icon configuration and single-language button label.")
           PY
 
       - name: Upload extracted source for targeted review
