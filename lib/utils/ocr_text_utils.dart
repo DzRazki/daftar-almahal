@@ -68,7 +68,7 @@ class OcrTextUtils {
           .replaceAll('ù', 'u')
           .replaceAll(RegExp(r"[’']"), '')
           .replaceAll(RegExp(r'[^a-z0-9\u0600-\u06FF]+'), ' ');
-      final compactWithoutSpaces = compactHeader.replaceAll(RegExp(r'\\s+'), '');
+      final compactWithoutSpaces = compactHeader.replaceAll(RegExp(r'\s+'), '');
       final hasQuantity = compactHeader.contains('qte') ||
           compactHeader.contains('quantite') ||
           compactHeader.contains('الكمية') || compactHeader.contains('كمية');
