@@ -44,7 +44,7 @@ jobs:
                   f"Expected exactly one Flutter pubspec.yaml, found {len(candidates)}: {candidates}"
               )
           project_root = candidates[0].parent
-          required = ["lib", "android"]
+          required = ["lib"]
           missing = [name for name in required if not (project_root / name).exists()]
           if missing:
               raise SystemExit(f"Flutter project is incomplete; missing: {missing}")
@@ -70,6 +70,12 @@ jobs:
         with:
           channel: stable
           cache: true
+
+      - name: Generate Android platform files when absent
+        run: |
+          if [ ! -d android ]; then
+            flutter create . --platforms=android --org com.dzrazki --project-name daftar_almahal
+          fi
 
       - name: Install dependencies
         run: flutter pub get
