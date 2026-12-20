@@ -52,6 +52,55 @@ jobs:
             echo 'Android app Gradle file not found' >&2
             exit 1
           fi
+      - name: Enable core library desugaring
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          kts = Path("android/app/build.gradle.kts")
+          groovy = Path("android/app/build.gradle")
+          gradle = kts if kts.exists() else groovy
+          if not gradle.exists():
+              raise SystemExit("Android app Gradle file not found")
+
+          source = gradle.read_text(encoding="utf-8")
+          is_kts = gradle.suffix == ".kts"
+          enabled = "isCoreLibraryDesugaringEnabled = true" if is_kts else "coreLibraryDesugaringEnabled true"
+          dependency = (
+              'coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")'
+              if is_kts else
+              "coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.1.5'"
+          )
+
+          if enabled not in source:
+              token = "compileOptions {"
+              if token not in source:
+                  raise SystemExit("compileOptions block not found")
+              source = source.replace(token, token + "\n        " + enabled, 1)
+
+          if dependency not in source:
+              token = "dependencies {"
+              start = source.find(token)
+              if start < 0:
+                  raise SystemExit("dependencies block not found")
+              opening = source.find("{", start)
+              depth = 0
+              closing = -1
+              for index in range(opening, len(source)):
+                  if source[index] == "{":
+                      depth += 1
+                  elif source[index] == "}":
+                      depth -= 1
+                      if depth == 0:
+                          closing = index
+                          break
+              if closing < 0:
+                  raise SystemExit("Could not locate end of dependencies block")
+              source = source[:closing] + "    " + dependency + "\n" + source[closing:]
+
+          gradle.write_text(source, encoding="utf-8")
+          print(f"Enabled core library desugaring in {gradle}")
+          PY
       - name: Install dependencies
         run: flutter pub get
       - name: Download Tesseract OCR language data
