@@ -65,6 +65,17 @@ jobs:
           print("Extracted full Flutter project into workspace root.")
           PY
 
+      - name: Upload extracted source for targeted review
+        uses: actions/upload-artifact@v4
+        with:
+          name: metjari-extracted-source
+          path: |
+            lib/**
+            android/**
+            assets/**
+            pubspec.yaml
+          if-no-files-found: error
+
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
         with:
