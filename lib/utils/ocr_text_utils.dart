@@ -1,0 +1,153 @@
+/// Shared normalization helpers for Arabic/French invoice and profile OCR.
+class OcrTextUtils {
+  static String normalizeDigits(String value) {
+    const arabic = '٠١٢٣٤٥٦٧٨٩';
+    const persian = '۰۱۲۳۴۵۶۷۸۹';
+    var result = value;
+    for (var i = 0; i < 10; i++) {
+      result = result.replaceAll(arabic[i], '$i').replaceAll(persian[i], '$i');
+    }
+    return result;
+  }
+
+  static String normalizeArabic(String value) => normalizeDigits(value)
+      .replaceAll('أ', 'ا')
+      .replaceAll('إ', 'ا')
+      .replaceAll('آ', 'ا')
+      .replaceAll('ى', 'ي');
+
+  /// Parses common Algerian/French formats such as 1250,50, 1 250,00,
+  /// 1.250,00 and 1,250.00 without treating a thousands separator as decimal.
+  static double? parseLocalizedNumber(String value) {
+    var text = normalizeDigits(value).toLowerCase()
+        .replaceAll('٫', ',')
+        .replaceAll('٬', '')
+        .replaceAll('\u00A0', '')
+        .replaceAll(RegExp(r'[\s\u202F]'), '')
+        .replaceAll(RegExp(r'(dzd|da|دج)'), '')
+        .replaceAll(RegExp(r'[^0-9, .+\-]'), '');
+    text = text.replaceAll(' ', '');
+    if (text.isEmpty) return null;
+
+    final comma = text.lastIndexOf(',');
+    final dot = text.lastIndexOf('.');
+    if (comma >= 0 && dot >= 0) {
+      if (comma > dot) {
+        text = text.replaceAll('.', '').replaceAll(',', '.');
+      } else {
+        text = text.replaceAll(',', '');
+      }
+    } else if (comma >= 0) {
+      final decimals = text.length - comma - 1;
+      text = decimals == 1 || decimals == 2
+          ? text.replaceAll(',', '.')
+          : text.replaceAll(',', '');
+    } else if (dot >= 0) {
+      final decimals = text.length - dot - 1;
+      if (decimals == 3 && RegExp(r'^\d{1,3}(?:\.\d{3})+$').hasMatch(text)) {
+        text = text.replaceAll('.', '');
+      }
+    }
+    final parsed = double.tryParse(text);
+    return parsed != null && parsed.isFinite ? parsed : null;
+  }
+
+  /// Extracts conservative purchase-invoice suggestions from OCR text.
+  /// Rows are never persisted here; callers must show them for review.
+  static List<Map<String, Object?>> parseInvoiceRows(String rawText) {
+    final lines = rawText.split(RegExp(r'\r?\n'));
+    var headerIndex = -1;
+    for (var i = 0; i < lines.length; i++) {
+      final header = normalizeArabic(lines[i]).toLowerCase();
+      final hasQuantity = header.contains('qte') || header.contains('qté') ||
+          header.contains('quantite') || header.contains('quantité') ||
+          header.contains('الكمية') || header.contains('كمية');
+      final hasUnitPrice = header.contains('p.u') || header.contains('pu') ||
+          header.contains('prix unitaire') || header.contains('سعر الوحدة') ||
+          header.contains('ثمن الوحدة');
+      if (hasQuantity && hasUnitPrice) {
+        headerIndex = i;
+        break;
+      }
+    }
+
+    // Never interpret dates, invoice numbers, phone numbers or store details
+    // above the item-table header as product quantities or prices.
+    if (headerIndex < 0) return <Map<String, Object?>>[];
+
+    // OCR frequently inserts spaces between the quantity and the unit price.
+    // Tokenize decimal/integer values separately, then read the numeric columns
+    // from the right: line total, unit price, quantity.
+    final numberToken = RegExp(r'\d+(?:[.,]\d{1,2})?');
+    final parsed = <Map<String, Object?>>[];
+    for (final rawLine in lines.skip(headerIndex + 1)) {
+      final line = rawLine.trim();
+      if (line.length < 4) continue;
+      final lower = normalizeArabic(line).toLowerCase();
+      if (lower.contains('sous-total') || lower.contains('net a payer') ||
+          lower.contains('tva') || lower.contains('taxe') ||
+          lower.contains('المجموع') || lower.contains('الإجمالي') ||
+          lower.contains('الضريبة') || lower.contains('المبلغ المستحق')) {
+        continue;
+      }
+
+      final normalizedLine = normalizeDigits(line);
+      final matches = numberToken.allMatches(normalizedLine).toList();
+      if (matches.length < 2) continue;
+      final tokens = matches.map((m) => m.group(0)!).toList();
+      final starts = matches.map((m) => m.start).toList();
+      final values = tokens.map(parseLocalizedNumber).toList();
+      if (values.any((v) => v == null)) continue;
+
+      // Rejoin OCR-split thousands groups from the right, but only when a
+      // separate quantity and unit-price column remain to their left.
+      bool isThousandsPair(int left, int right) =>
+          left >= 0 &&
+          RegExp(r'^\d{1,3}$').hasMatch(tokens[left]) &&
+          RegExp(r'^\d{3}[.,]\d{1,2}$').hasMatch(tokens[right]);
+      if (tokens.length >= 4 && isThousandsPair(tokens.length - 2, tokens.length - 1)) {
+        final left = tokens.length - 2;
+        tokens[left] = tokens[left] + tokens[left + 1];
+        values[left] = parseLocalizedNumber(tokens[left]);
+        tokens.removeAt(left + 1);
+        values.removeAt(left + 1);
+        starts.removeAt(left + 1);
+      }
+      if (tokens.length >= 4 && isThousandsPair(tokens.length - 3, tokens.length - 2)) {
+        final left = tokens.length - 3;
+        tokens[left] = tokens[left] + tokens[left + 1];
+        values[left] = parseLocalizedNumber(tokens[left]);
+        tokens.removeAt(left + 1);
+        values.removeAt(left + 1);
+        starts.removeAt(left + 1);
+      }
+
+      if (tokens.length < 2 || values.any((v) => v == null)) continue;
+      final quantity = values[0]!;
+      final unitCost = values[1]!;
+      final lineTotal = tokens.length >= 3 ? values[2] : null;
+      if (quantity <= 0 || unitCost < 0) continue;
+
+      final name = normalizedLine.substring(0, starts[0])
+          .replaceAll(RegExp(r'[|:;•*]+'), ' ')
+          .replaceAll(RegExp(r'\s+'), ' ').trim();
+      if (name.length < 2 || RegExp(r'^[-./\s]+$').hasMatch(name)) continue;
+
+      final expectedTotal = quantity * unitCost;
+      final totalMatches = lineTotal == null
+          ? null
+          : (expectedTotal - lineTotal).abs() <=
+              (lineTotal.abs() * 0.01).clamp(0.05, 1.0);
+      parsed.add({
+        'product_name': name,
+        'quantity': quantity,
+        'unit_cost': unitCost,
+        'ocr_line_total': lineTotal,
+        'ocr_total_matches': totalMatches,
+        'has_detected_header': true,
+      });
+      if (parsed.length >= 30) break;
+    }
+    return parsed;
+  }
+}

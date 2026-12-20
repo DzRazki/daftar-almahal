@@ -1,0 +1,489 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>فاتورة - متجري</title>
+<!--
+  قالب فاتورة A4 لتطبيق "متجري"
+  ------------------------------------------------------------
+  الاستخدام في أندرويد (Kotlin):
+    1) ضع الملف في  app/src/main/assets/  وضع الخط في  assets/fonts/Cairo.ttf
+    2) webView.loadUrl("file:///android_asset/matjari-invoice-a4.html?app=1")
+       (الوسيط app=1 يمنع عرض البيانات التجريبية)
+    3) بعد انتهاء التحميل (onPageFinished):
+       webView.evaluateJavascript("renderInvoice($json)", null)
+    4) التصدير PDF: createPrintDocumentAdapter() ثم PrintManager.
+
+  شكل البيانات $json  (كل الحقول اختيارية عدا items):
+  {
+    store:   { name, tagline, activity, legalName, address, phone, email, website,
+               nif, rc, nis, ai, rib, bank, logo, stamp, signature, thanks },
+    invoice: { number, date, orderNo, paymentMethod, title },
+    client:  { name, address, phone, nif },
+    items:   [ { name, qty, price } ],
+    tvaRate: 19,
+    totals:  { ht, tva, ttc }       // اختياري: إن لم يُمرَّر تُحسب تلقائياً
+    amountWords: "..."              // اختياري: إن لم يُمرَّر يُفقَّط المبلغ تلقائياً
+  }
+  الصور (logo, stamp, signature) بصيغة data URI (base64).
+-->
+<style>
+  @font-face {
+    font-family: "MatjariFont";
+    src: local("Cairo"), local("Tajawal");
+    font-weight: 100 900;
+  }
+  :root {
+    --green: #0B4A2B;
+    --green-deep: #073A21;
+    --green-soft: #E4F1EA;
+    --gold: #C9A24B;
+    --gold-light: #E9CF84;
+    --ink: #1D2A22;
+    --paper: #FBF9F3;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { background: #D9D9D4; }
+  body {
+    font-family: "MatjariFont", "Cairo", "Tajawal", "Noto Sans Arabic", "Noto Naskh Arabic UI", "Noto Naskh Arabic", "Segoe UI", Arial, sans-serif;
+    color: var(--ink);
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  .page {
+    width: 210mm;
+    min-height: 297mm;
+    margin: 0 auto;
+    background: var(--paper);
+    display: flex;
+    flex-direction: column;
+    position: relative;
+    overflow: hidden;
+  }
+
+  /* ---------- الترويسة ---------- */
+  .hdr { position: relative; height: 40mm; flex: none; }
+  .hdr svg.wave { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .hdr .brand {
+    position: absolute; left: 10mm; top: 8mm; width: 88mm;
+    display: flex; align-items: center; gap: 4mm; direction: ltr;
+  }
+  .hdr .brand .cart { width: 30mm; height: 26mm; flex: none; }
+  .hdr .brand .logo-img { max-width: 30mm; max-height: 26mm; flex: none; }
+  .hdr .brand .txt { direction: rtl; text-align: center; flex: 1; min-width: 0; }
+  .hdr .brand .name {
+    font-size: 10mm; font-weight: 900; line-height: 1.15;
+    max-width: 54mm; overflow-wrap: anywhere;
+    background: linear-gradient(180deg, #F6E3A1, #C9A24B 70%, #A9812B);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+  }
+  .hdr .brand .sub { color: #fff; font-size: 3.4mm; font-weight: 600; margin-top: 1.5mm; line-height: 1.5; }
+  .hdr .brand .sub2 { color: var(--gold-light); font-size: 3.4mm; font-weight: 600; }
+  .hdr .title { position: absolute; right: 12mm; top: 7mm; min-width: 66mm; text-align: center; }
+  .hdr .title h1 { font-size: 12mm; font-weight: 900; color: var(--green); line-height: 1.12; transform: translateY(1.5mm); }
+  .hdr .title::after { content: ""; display: block; width: 68mm; height: 4mm; margin: 1mm auto 0; border-bottom: 1mm solid var(--gold); border-radius: 0 0 50% 50%; transform: rotate(-2deg); }
+
+  /* ---------- المحتوى ---------- */
+  .content { padding: 5mm 5mm 0; flex: 1; display: flex; flex-direction: column; }
+  .info { display: flex; gap: 6mm; align-items: stretch; }
+  .meta {
+    width: 64mm; flex: none; background: var(--green); color: #fff;
+    border: 0.5mm solid var(--gold); border-radius: 4mm; padding: 3.5mm 4.5mm;
+    font-size: 3.7mm; line-height: 1.85;
+  }
+  .meta b { font-weight: 700; }
+  .seller {
+    flex: 1; border-inline-start: 0.5mm solid var(--gold); padding-inline-start: 4mm;
+    font-size: 3.15mm; line-height: 1.55; display: flex; flex-direction: column; justify-content: center;
+  }
+  .seller::before { content: "معلومات المتجر"; display: block; align-self: center; color: var(--green); font-size: 4mm; font-weight: 900; line-height: 1.25; padding: 0 8mm 1.2mm; margin-bottom: 1.2mm; border-bottom: 0.6mm solid var(--gold); }
+  .seller .sep { color: var(--gold); margin: 0 1.5mm; }
+  .seller .ltr { direction: ltr; unicode-bidi: embed; display: inline-block; }
+
+  .client {
+    margin-top: 6mm; background: var(--green-soft); border: 0.5mm solid var(--gold);
+    border-radius: 4mm; padding: 4mm 5mm; font-size: 3.7mm; line-height: 1.9;
+  }
+  .client .lead { font-weight: 800; }
+  .client .cname { font-size: 5mm; font-weight: 800; }
+  .client.supplier-card { padding: 2.5mm 4mm; font-size: 3.15mm; line-height: 1.5; }
+  .client.supplier-card .lead { font-size: 2.9mm; color: var(--green); }
+  .client.supplier-card .cname { font-size: 3.8mm; margin-bottom: 1mm; }
+  .client.supplier-card .supplier-fields { display: grid; width: 100%; grid-template-columns: repeat(3, minmax(0, 1fr)); direction: rtl; column-gap: 4mm; row-gap: 0.7mm; text-align: right; }
+  .client.supplier-card .supplier-fields > div { min-width: 0; overflow-wrap: anywhere; }
+  .purchase-heading { display: none !important; height: 0; flex: none; }
+  .purchase-heading span { border-bottom: 0.6mm solid var(--gold); padding: 0 12mm 1.5mm; }
+
+  table.items { width: 100%; border-collapse: collapse; margin-top: 6mm; font-size: 3.7mm; }
+  table.items thead { display: table-header-group; }
+  table.items th {
+    background: var(--green); color: #fff; font-weight: 700; padding: 3mm 2mm;
+    border: 0.4mm solid var(--gold); text-align: center;
+  }
+  table.items td {
+    padding: 3.2mm 2.5mm; border: 0.35mm solid var(--gold); text-align: center; background: rgba(255,255,255,0.45);
+  }
+  table.items td.desc { text-align: right; }
+  table.items tr { break-inside: avoid; page-break-inside: avoid; }
+  table.items .num { font-variant-numeric: tabular-nums; direction: ltr; unicode-bidi: embed; }
+  col.c-no { width: 19mm; } col.c-q { width: 23mm; } col.c-p { width: 36mm; } col.c-t { width: 40mm; }
+
+  .totals-wrap { margin-top: 6mm; break-inside: avoid; page-break-inside: avoid; }
+  .totals {
+    width: 62%; border-radius: 4mm; overflow: hidden; border: 0.5mm solid var(--gold);
+    font-size: 3.9mm; font-weight: 700;
+  }
+  .totals .row { background: var(--green); color: #fff; padding: 3mm 4.5mm; border-bottom: 0.4mm solid var(--gold); }
+  .totals .row.ttc {
+    background: linear-gradient(180deg, #E9CF84, #C9A24B); color: var(--green-deep);
+    font-size: 4mm; font-weight: 800; border-bottom: 0; white-space: nowrap;
+  }
+  .words {
+    width: 100%; margin-top: 2mm; border: 0.5mm solid var(--gold); border-radius: 4mm;
+    padding: 3mm 4.5mm; font-size: 3.7mm; background: rgba(255,255,255,0.5);
+  }
+  .words b { font-weight: 800; }
+
+  .bottom { display: flex; justify-content: space-between; align-items: flex-end; margin-top: 8mm; break-inside: avoid; page-break-inside: avoid; }
+  .rib { text-align: right; font-size: 3.7mm; line-height: 1.9; }
+  .rib h4 { font-size: 4.8mm; font-weight: 800; }
+  .rib .v { direction: ltr; unicode-bidi: embed; display: inline-block; }
+  .sign { width: 62mm; text-align: center; }
+  .sign h4 { font-size: 4mm; font-weight: 800; text-align: right; margin-bottom: 1mm; }
+  .sign .art { height: 26mm; display: flex; align-items: center; justify-content: center; }
+  .sign .art img, .sign .art svg { max-height: 26mm; max-width: 100%; }
+
+  .thanks {
+    margin-top: 7mm; text-align: center; font-size: 3.6mm; color: #26382E; position: relative;
+    display: flex; align-items: center; gap: 3mm;
+  }
+  .thanks::before, .thanks::after { content: ""; flex: 1; height: 0.35mm; background: linear-gradient(90deg, transparent, var(--gold)); }
+  .thanks::after { background: linear-gradient(270deg, transparent, var(--gold)); }
+  .thanks i { width: 2mm; height: 2mm; background: var(--gold); transform: rotate(45deg); flex: none; }
+
+  .foot {
+    margin-top: 5mm; flex: none; background: var(--green); color: var(--gold-light);
+    border-top: 1.2mm solid var(--gold); padding: 4.5mm 12mm; text-align: center; font-size: 3.7mm; font-weight: 600;
+  }
+  .foot .sep { margin: 0 3mm; color: var(--gold); }
+  .foot .ltr { direction: ltr; unicode-bidi: embed; display: inline-block; }
+
+  .hide { display: none !important; }
+
+  @page { size: A4; margin: 0; }
+  @media print {
+    html, body { background: none; }
+    .page { margin: 0; }
+  }
+  @media screen and (max-width: 215mm) {
+    html { zoom: 0.45; }
+  }
+</style>
+</head>
+<body>
+<div class="page" id="page">
+
+  <!-- الترويسة -->
+  <div class="hdr">
+    <svg class="wave" viewBox="0 0 1660 400" preserveAspectRatio="none" aria-hidden="true">
+      <defs>
+        <linearGradient id="goldLine" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0" stop-color="#C9A24B"/><stop offset="0.6" stop-color="#F3DE9A"/><stop offset="1" stop-color="#C9A24B"/>
+        </linearGradient>
+      </defs>
+      <path d="M0 0 H1660 V82 H1040 C945 82 905 130 870 250 C835 350 780 395 740 395 H0 Z" fill="#0B4A2B"/>
+      <path d="M1660 86 H1040 C947 86 910 134 875 254 C840 354 782 400 740 400 H0" fill="none" stroke="url(#goldLine)" stroke-width="7"/>
+    </svg>
+    <div class="brand">
+      <div id="logoSlot">
+        <svg class="cart" viewBox="0 0 120 100" aria-hidden="true">
+          <defs>
+            <linearGradient id="gc" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="#F6E3A1"/><stop offset="1" stop-color="#B48A2E"/>
+            </linearGradient>
+          </defs>
+          <g fill="none" stroke="url(#gc)" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M4 8 L18 11 L36 62 H98"/>
+            <path d="M22 20 H112 L99 56 H37 Z" fill="rgba(233,207,132,0.18)"/>
+            <path d="M42 20 L46 56 M62 20 L63 56 M82 20 L80 56 M26 32 H107 M31 44 H103" stroke-width="2"/>
+          </g>
+          <circle cx="48" cy="76" r="7" fill="url(#gc)"/><circle cx="90" cy="76" r="7" fill="url(#gc)"/>
+        </svg>
+      </div>
+      <div class="txt">
+        <div class="name" id="storeName">متجري</div>
+        <div class="sub" id="storeTagline">متجري لإدارة المبيعات والتجارة</div>
+        <div class="sub2" id="storeActivity">سوبرماركت ومتجر التجزئة العام</div>
+      </div>
+    </div>
+    <div class="title">
+      <h1 id="docTitle">فاتورة بيع</h1>
+    </div>
+  </div>
+
+  <div class="purchase-heading" id="purchaseHeading"><span>فاتورة</span></div>
+
+  <div class="content">
+    <!-- معلومات الفاتورة والبائع -->
+    <div class="info">
+      <div class="meta" id="meta"></div>
+      <div class="seller" id="seller"></div>
+    </div>
+
+    <!-- العميل -->
+    <div class="client" id="client"></div>
+
+    <!-- الجدول -->
+    <table class="items">
+      <colgroup><col class="c-no"><col><col class="c-q"><col class="c-p"><col class="c-t"></colgroup>
+      <thead>
+        <tr><th>الرقم</th><th>تعيين المواد والخدمات / الوصف</th><th>الكمية</th><th>سعر الوحدة (د.ج)</th><th>الإجمالي (د.ج)</th></tr>
+      </thead>
+      <tbody id="rows"></tbody>
+    </table>
+
+    <!-- المجاميع -->
+    <div class="totals-wrap">
+      <div class="totals">
+        <div class="row" id="tHT"></div>
+        <div class="row" id="tTVA"></div>
+        <div class="row ttc" id="tTTC"></div>
+      </div>
+      <div class="words" id="words"></div>
+      <div class="words" id="payment" style="width:60%;margin-top:2mm"></div>
+    </div>
+
+    <!-- الحساب والختم -->
+    <div class="bottom">
+      <div class="rib" id="rib"></div>
+      <div class="sign">
+        <h4>الختم والتوقيع الإداري</h4>
+        <div class="art" id="signArt"></div>
+      </div>
+    </div>
+
+    <div class="thanks"><i></i><span id="thanks">شكراً لتعاملكم معنا - تم توليد الفاتورة عبر نظام متجري</span><i></i></div>
+  </div>
+
+  <div class="foot" id="foot"></div>
+</div>
+
+<script>
+/* ---------- أدوات ---------- */
+function esc(s) {
+  return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
+    return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+  });
+}
+function round2(x) { return Math.round((x + Number.EPSILON) * 100) / 100; }
+function fmt(n) {
+  return Number(n).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+function $(id) { return document.getElementById(id); }
+
+/* ---------- تفقيط المبلغ بالعربية (دينار جزائري وسنتيم) ---------- */
+var ONES = ["", "واحد", "اثنان", "ثلاثة", "أربعة", "خمسة", "ستة", "سبعة", "ثمانية", "تسعة", "عشرة",
+  "أحد عشر", "اثنا عشر", "ثلاثة عشر", "أربعة عشر", "خمسة عشر", "ستة عشر", "سبعة عشر", "ثمانية عشر", "تسعة عشر"];
+var TENS = ["", "", "عشرون", "ثلاثون", "أربعون", "خمسون", "ستون", "سبعون", "ثمانون", "تسعون"];
+var HUND = ["", "مائة", "مئتان", "ثلاثمائة", "أربعمائة", "خمسمائة", "ستمائة", "سبعمائة", "ثمانمائة", "تسعمائة"];
+
+function below1000(n) {
+  var parts = [], h = Math.floor(n / 100), r = n % 100;
+  if (h) parts.push(HUND[h]);
+  if (r) {
+    if (r < 20) parts.push(ONES[r]);
+    else {
+      var u = r % 10, t = Math.floor(r / 10);
+      parts.push(u ? ONES[u] + " و" + TENS[t] : TENS[t]);
+    }
+  }
+  return parts.join(" و");
+}
+function scaleWord(n, one, two, plural, acc) {
+  if (n === 1) return one;
+  if (n === 2) return two;
+  if (n === 200) return "مئتا " + one;
+  var w = below1000(n), r = n % 100;
+  if (r >= 3 && r <= 10) return w + " " + plural;
+  if (r === 0 && n >= 100) return w + " " + one;
+  return w + " " + acc;
+}
+function intWords(n) {
+  if (n === 0) return "صفر";
+  var parts = [];
+  var billions = Math.floor(n / 1e9), millions = Math.floor((n % 1e9) / 1e6),
+      thousands = Math.floor((n % 1e6) / 1e3), rest = n % 1e3;
+  if (billions) parts.push(scaleWord(billions, "مليار", "ملياران", "مليارات", "ملياراً"));
+  if (millions) parts.push(scaleWord(millions, "مليون", "مليونان", "ملايين", "مليوناً"));
+  if (thousands) parts.push(scaleWord(thousands, "ألف", "ألفان", "آلاف", "ألفاً"));
+  if (rest) parts.push(below1000(rest));
+  return parts.join(" و");
+}
+function unitWord(n, one, two, plural, acc) {
+  if (n === 1) return one + " واحد";
+  if (n === 2) return two;
+  var r = n % 100;
+  if (r >= 3 && r <= 10) return plural;
+  return acc;
+}
+function tafqeet(amount) {
+  var total = Math.round(amount * 100);
+  var d = Math.floor(total / 100), c = total % 100;
+  var out = "";
+  if (d === 1) out = "دينار جزائري واحد";
+  else if (d === 2) out = "ديناران جزائريان";
+  else {
+    var r = d % 100, cur = (r >= 3 && r <= 10) ? "دنانير جزائرية" : "ديناراً جزائرياً";
+    out = intWords(d) + " " + cur;
+  }
+  if (c) {
+    var cw = (c === 1) ? "سنتيم واحد" : (c === 2) ? "سنتيمان" : intWords(c) + " " + ((c >= 3 && c <= 10) ? "سنتيمات" : "سنتيماً");
+    out += " و" + cw;
+  }
+  return out + " لا غير.";
+}
+
+/* ---------- العرض ---------- */
+function renderInvoice(data) {
+  var s = data.store || {}, inv = data.invoice || {}, cl = data.client || {};
+  var items = data.items || [];
+
+  $("storeName").textContent = s.name || "متجري";
+  $("storeTagline").textContent = s.tagline || "";
+  $("storeActivity").textContent = s.activity || "";
+  $("docTitle").textContent = inv.title || "فاتورة";
+  var isPurchaseInvoice = inv.title === "فاتورة";
+  $("purchaseHeading").style.display = "none";
+  document.querySelector(".hdr .title").style.display = "";
+  document.title = (inv.title || "فاتورة") + " " + (inv.number || "");
+
+  if (s.logo) {
+    $("logoSlot").innerHTML = '<img class="logo-img" alt="" src="' + esc(s.logo) + '">';
+  }
+
+  $("meta").innerHTML =
+    "<div><b>رقم الفاتورة:</b> " + esc(inv.number) + "</div>" +
+    "<div><b>التاريخ:</b> " + esc(inv.date) + "</div>" +
+    (inv.orderNo ? "<div><b>رقم الطلب:</b> " + esc(inv.orderNo) + "</div>" : "") +
+    (inv.paymentMethod ? "<div><b>طريقة الدفع:</b> " + esc(inv.paymentMethod) + "</div>" : "");
+
+  var l1 = [], l2 = [], l3 = [];
+  if (s.legalName) l1.push("<b>" + esc(s.legalName) + "</b>");
+  if (s.address) l1.push("<b>العنوان:</b> " + esc(s.address));
+  if (s.phone) l2.push("<b>الهاتف:</b> <span class='ltr'>" + esc(s.phone) + "</span>");
+  if (s.email) l2.push("<b>البريد الإلكتروني:</b> <span class='ltr'>" + esc(s.email) + "</span>");
+  if (s.nif) l3.push("<b>الرقم الجبائي (NIF):</b> <span class='ltr'>" + esc(s.nif) + "</span>");
+  if (s.rc) l3.push("<b>السجل التجاري (RC):</b> <span class='ltr'>" + esc(s.rc) + "</span>");
+  if (s.nis) l3.push("<b>NIS:</b> <span class='ltr'>" + esc(s.nis) + "</span>");
+  if (s.ai) l3.push("<b>AI:</b> <span class='ltr'>" + esc(s.ai) + "</span>");
+  var sep = "<span class='sep'>|</span>";
+  $("seller").innerHTML = [l1, l2, l3].filter(function (l) { return l.length; })
+    .map(function (l) { return "<div>" + l.join(sep) + "</div>"; }).join("");
+
+  var supplierFields = [];
+  if (cl.address) supplierFields.push("<div><b>العنوان:</b> " + esc(cl.address) + "</div>");
+  if (cl.phone) supplierFields.push("<div><b>الهاتف:</b> <span class='num'>" + esc(cl.phone) + "</span></div>");
+  if (cl.email) supplierFields.push("<div><b>البريد الإلكتروني:</b> <span class='num'>" + esc(cl.email) + "</span></div>");
+  if (cl.nif) supplierFields.push("<div><b>NIF:</b> <span class='num'>" + esc(cl.nif) + "</span></div>");
+  if (cl.rc) supplierFields.push("<div><b>RC:</b> <span class='num'>" + esc(cl.rc) + "</span></div>");
+  if (cl.nis) supplierFields.push("<div><b>NIS:</b> <span class='num'>" + esc(cl.nis) + "</span></div>");
+  var c = "<div class='lead'>" + esc(cl.label || "الفاتورة موجهة إلى (العميل):") + "</div><div class='cname'>" + esc(cl.name || "زبون عادي") + "</div>";
+  if (cl.kind === "supplier") c += "<div class='supplier-fields'>" + supplierFields.join("") + "</div>";
+  else {
+    if (cl.address) c += "<div>العنوان: " + esc(cl.address) + "</div>";
+    if (cl.phone) c += "<div>رقم الهاتف: <span class='num'>" + esc(cl.phone) + "</span></div>";
+    if (cl.email) c += "<div>البريد الإلكتروني: <span class='num'>" + esc(cl.email) + "</span></div>";
+    if (cl.nif) c += "<div>الرقم الجبائي (NIF): <span class='num'>" + esc(cl.nif) + "</span></div>";
+    if (cl.rc) c += "<div>السجل التجاري (RC): <span class='num'>" + esc(cl.rc) + "</span></div>";
+    if (cl.nis) c += "<div>NIS: <span class='num'>" + esc(cl.nis) + "</span></div>";
+  }
+  $("client").classList.toggle("supplier-card", cl.kind === "supplier");
+  $("client").innerHTML = c;
+
+  var ht = 0;
+  $("rows").innerHTML = items.map(function (it, i) {
+    var line = round2(Number(it.qty) * Number(it.price));
+    ht += line;
+    return "<tr><td>" + String(i + 1).padStart(2, "0") + "</td>" +
+      "<td class='desc'>" + esc(it.name) + "</td>" +
+      "<td>" + String(it.qty).padStart(2, "0") + "</td>" +
+      "<td class='num'>" + fmt(it.price) + "</td>" +
+      "<td class='num'>" + fmt(line) + "</td></tr>";
+  }).join("");
+
+  var rate = data.tvaRate == null ? 0 : data.tvaRate;
+  var t = data.totals || {};
+  var HT = t.ht != null ? t.ht : round2(ht);
+  var TVA = t.tva != null ? t.tva : round2(HT * rate / 100);
+  var TTC = t.ttc != null ? t.ttc : round2(HT + TVA);
+
+  $("tHT").innerHTML = "المجموع خارج الرسم (HT): <span class='num'>" + fmt(HT) + "</span> د.ج";
+  $("tTVA").style.display = rate > 0 ? "" : "none";
+  $("tTVA").innerHTML = rate > 0 ? "الرسم على القيمة المضافة (TVA " + esc(rate) + "%): <span class='num'>" + fmt(TVA) + "</span> د.ج" : "";
+  $("tTTC").innerHTML = "المجموع الإجمالي المتضمن الرسم (TTC): <span class='num'>" + fmt(TTC) + "</span> د.ج";
+  $("words").innerHTML = "<b>المبلغ بالأحرف:</b> " + esc(data.amountWords || tafqeet(TTC));
+  $("payment").innerHTML = (data.paid != null ? "<div><b>المدفوع:</b> " + fmt(data.paid) + " د.ج</div>" : "") +
+    (data.returnOffsets ? "<div><b>خصومات المرتجعات:</b> " + fmt(data.returnOffsets) + " د.ج</div>" : "") +
+    (data.remaining != null ? "<div><b>المتبقي:</b> " + fmt(data.remaining) + " د.ج</div>" : "") +
+    (data.paymentStatus ? "<div><b>حالة التسديد:</b> " + esc(data.paymentStatus) + "</div>" : "");
+
+  var rib = "";
+  if (s.rib) {
+    rib = "<h4>الحساب البنكي (RIB):</h4>" +
+      (s.bank ? "<div>" + esc(s.bank) + "</div>" : "") +
+      "<div class='v'>" + esc(s.rib) + "</div>";
+  }
+  $("rib").innerHTML = rib;
+
+  var art = "";
+  if (s.stamp) art += '<img alt="" src="' + esc(s.stamp) + '">';
+  if (s.signature) art += '<img alt="" src="' + esc(s.signature) + '">';
+  if (!s.stamp && !s.signature && data.sample) art = SAMPLE_STAMP;
+  $("signArt").innerHTML = art;
+
+  if (s.thanks) $("thanks").textContent = s.thanks;
+
+  var f = [];
+  if (s.phone) f.push("الهاتف: <span class='ltr'>" + esc(s.phone) + "</span>");
+  if (s.website) f.push("<span class='ltr'>" + esc(s.website) + "</span>");
+  f.push("متجري - نظام إدارة المبيعات والمخازن");
+  $("foot").innerHTML = f.join("<span class='sep'>|</span>");
+}
+
+/* ---------- بيانات تجريبية للمعاينة في المتصفح ---------- */
+var SAMPLE_STAMP =
+  '<svg viewBox="0 0 240 110" width="240" height="110" xmlns="http://www.w3.org/2000/svg">' +
+  '<path d="M10 80 C 30 20, 60 10, 70 40 S 40 95, 80 60 S 110 30, 120 55" fill="none" stroke="#1A2A44" stroke-width="2.2" stroke-linecap="round"/>' +
+  '<circle cx="165" cy="55" r="44" fill="none" stroke="#2C7A5B" stroke-width="3"/>' +
+  '<circle cx="165" cy="55" r="36" fill="none" stroke="#2C7A5B" stroke-width="1.2"/>' +
+  '<text x="165" y="44" text-anchor="middle" font-size="14" font-weight="700" fill="#2C7A5B" font-family="Cairo,Tajawal,Arial">متجري</text>' +
+  '<text x="165" y="68" text-anchor="middle" font-size="6.5" fill="#2C7A5B" font-family="Cairo,Tajawal,Arial">قسم المبيعات والمحاسبة</text>' +
+  '</svg>';
+
+var SAMPLE = {
+  sample: true,
+  store: {
+    legalName: "متجري للتجارة والتوزيع العام",
+    tagline: "متجري لإدارة المبيعات والتجارة",
+    activity: "سوبرماركت ومتجر التجزئة العام",
+    address: "حي البساتين، الجزائر العاصمة",
+    phone: "+213 21 45 67 89", email: "contact@matjari.dz", website: "www.matjari.dz",
+    nif: "001916019028347", rc: "16/00-4829301B",
+    bank: "القرض الشعبي الجزائري -", rib: "CPA - 004 00123 4567890123 45"
+  },
+  invoice: { number: "FA-2026-0348", date: "12 ديسمبر 2026", orderNo: "PO-2026-772", paymentMethod: "نقداً / تحويل بنكي" },
+  client: { name: "مؤسسة الوفاء للتوزيع والخدمات", address: "شارع الشهداء، الجزائر العاصمة", phone: "+213 555 12 34 56", nif: "001634829104752" },
+  items: [
+    { name: "مواد غذائية أساسية - زيت وسكر ودقيق (حزمة تجارية)", qty: 10, price: 1200 },
+    { name: "حليب مجفف ومصبرات غذائية متنوعة (كرتون)", qty: 5, price: 3500 },
+    { name: "عصائر ومشروبات غازية ومياه معدنية (منصات)", qty: 8, price: 1800 },
+    { name: "بسكويت وحلويات ومواد استهلاك سريع (كرتون)", qty: 15, price: 850 }
+  ],
+  tvaRate: 19
+};
+
+if (location.search.indexOf("app=1") === -1) renderInvoice(SAMPLE);
+</script>
+</body>
+</html>

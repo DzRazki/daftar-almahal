@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>التقرير الشهري - متجري</title>
+<style>
+:root{--bg:#07140f;--card:#0f2219;--card2:#13291e;--line:#23412f;--gold:#d4af37;--gold2:#f0d77a;--text:#f3efe0;--muted:#9fb3a5;--red:#e5736b;--green:#4fc58a}
+*{box-sizing:border-box;margin:0;padding:0}html,body{background:var(--bg);color:var(--text);font-family:"Cairo","Tajawal","Noto Naskh Arabic","Segoe UI",Tahoma,sans-serif;line-height:1.55;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.wrap{width:210mm;margin:auto;padding:10mm}header{background:linear-gradient(135deg,#0c2a1c,#14402a);border:1px solid var(--gold);border-radius:16px;padding:16px;display:flex;justify-content:space-between;align-items:center;gap:10px}
+.brand{display:flex;align-items:center;gap:12px}.logo{width:48px;height:48px;border-radius:12px;border:2px solid var(--gold);display:grid;place-items:center;font-size:25px;font-weight:800;color:var(--gold);background:#0a1b13}h1{font-size:19px;color:var(--gold2)}.sub{font-size:11px;color:var(--muted)}.period{background:var(--gold);color:#1a1a0a;font-weight:700;padding:6px 13px;border-radius:30px;font-size:13px;white-space:nowrap}
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:9px;margin:12px 0}.kpi{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:11px;position:relative;overflow:hidden}.kpi:before{content:"";position:absolute;inset:0 0 auto;height:3px;background:linear-gradient(90deg,var(--gold),transparent)}.l{font-size:10px;color:var(--muted)}.v{font-size:16px;white-space:nowrap;font-weight:800;margin:4px 0;color:var(--gold2)}.v small{font-size:10px;color:var(--muted)}
+section{background:var(--card);border:1px solid var(--line);border-radius:13px;padding:13px;margin-bottom:11px;break-inside:avoid;page-break-inside:avoid}h2{font-size:14px;color:var(--gold);margin-bottom:9px;display:flex;align-items:center;gap:7px}h2:before{content:"";width:5px;height:16px;background:var(--gold);border-radius:3px}
+.bars{display:flex;align-items:flex-end;gap:3px;height:105px;direction:ltr;padding-bottom:3px;border-bottom:1px solid var(--line)}.bars i{flex:1;background:linear-gradient(180deg,var(--gold),#7a6317);border-radius:3px 3px 0 0;min-height:2px}.axis{display:flex;justify-content:space-between;font-size:9px;color:var(--muted);direction:ltr;margin-top:4px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:11px}.row{display:flex;justify-content:space-between;align-items:center;padding:6px 0;border-bottom:1px dashed var(--line);font-size:11px;gap:7px}.row:last-child{border:0}.row b{color:var(--gold2)}.rank{width:21px;height:21px;border-radius:50%;background:var(--card2);border:1px solid var(--gold);color:var(--gold);display:grid;place-items:center;font-size:10px;flex:none}.name{flex:1}.meter{height:6px;background:var(--card2);border-radius:99px;overflow:hidden;margin-top:3px}.meter span{display:block;height:100%;background:linear-gradient(90deg,var(--gold),var(--gold2));border-radius:99px}.tag{font-size:10px;padding:2px 7px;border-radius:20px;font-weight:700}.tag.w{background:#4a2a1a;color:#f0a070}.tag.e{background:#4a1f1f;color:var(--red)}
+table{width:100%;border-collapse:collapse;font-size:10px}th{color:var(--gold);text-align:right;padding:6px;border-bottom:1px solid var(--gold)}td{padding:6px;border-bottom:1px solid var(--line)}
+.net{background:linear-gradient(135deg,#14402a,#0c2a1c);border:1px solid var(--gold);border-radius:14px;padding:14px;text-align:center;margin-bottom:11px}.net .v{font-size:25px}footer{text-align:center;color:var(--muted);font-size:10px;padding:8px 0}
+@page{size:A4;margin:0}@media print{.wrap{width:210mm;padding:10mm}header,section,.kpi,.net{break-inside:avoid;page-break-inside:avoid}}
+</style></head><body><div class="wrap">
+<header><div class="brand"><div class="logo">M</div><div><h1 id="title">متجري – التقرير الشهري</h1><div class="sub" id="store"></div></div></div><div class="period" id="period"></div></header>
+<div class="kpis" id="kpis"></div>
+<section><h2>المبيعات اليومية</h2><div class="bars" id="bars"></div><div class="axis"><span>1</span><span>8</span><span>15</span><span>22</span><span id="lastday"></span></div></section>
+<div class="grid2">
+<section><h2>أفضل المنتجات مبيعًا</h2><div id="products"></div></section>
+<section><h2>المصاريف حسب النوع</h2><div id="expenses"></div></section>
+</div>
+<div class="grid2">
+<section><h2>المخزون</h2><div id="inventory"></div></section>
+<section><h2>الزبائن والديون والموردون</h2><div id="balances"></div></section>
+</div>
+<section><h2>أفضل الزبائن</h2><table><thead><tr><th>الزبون</th><th>الفواتير</th><th>الإجمالي</th></tr></thead><tbody id="customers"></tbody></table></section>
+<div class="net"><div class="sub">صافي الربح بعد تكلفة البضاعة والمصاريف التشغيلية</div><div class="v" id="net"></div></div>
+<footer id="footer"></footer></div>
+<script>
+function money(v){return (Number(v)||0).toLocaleString('en-US',{maximumFractionDigits:2})+' دج'}
+function esc(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function row(a,b){return '<div class="row"><span>'+a+'</span><b>'+b+'</b></div>'}
+function renderMonthlyReport(d){
+document.getElementById('title').textContent=(d.store.name||'متجري')+' – التقرير الشهري';
+document.getElementById('store').textContent=[d.store.address,d.store.phone,d.store.activity].filter(Boolean).join(' • ');
+document.getElementById('period').textContent=d.month;
+document.getElementById('lastday').textContent=d.days;
+const cards=[['إجمالي المبيعات',money(d.sales)],['صافي الربح',money(d.profit)],['عدد الفواتير',d.invoiceCount],['المصاريف التشغيلية',money(d.expenses)]];
+document.getElementById('kpis').innerHTML=cards.map(x=>'<div class="kpi"><div class="l">'+x[0]+'</div><div class="v">'+x[1]+'</div></div>').join('');
+const max=Math.max(1,...d.daily);document.getElementById('bars').innerHTML=d.daily.map(v=>'<i style="height:'+Math.max(2,Math.round(v/max*100))+'%"></i>').join('');
+const pmax=Math.max(1,...d.products.map(x=>x.quantity));document.getElementById('products').innerHTML=d.products.length?d.products.map((x,i)=>'<div class="row"><span class="rank">'+(i+1)+'</span><span class="name">'+esc(x.name)+'<div class="meter"><span style="width:'+(x.quantity/pmax*100)+'%"></span></div></span><b>'+x.quantity+' وحدة</b></div>').join(''):'<div class="row">لا توجد مبيعات منتجات</div>';
+document.getElementById('expenses').innerHTML=d.expenseTypes.length?d.expenseTypes.map(x=>row(esc(x.name),money(x.amount))).join(''):'<div class="row">لا توجد مصاريف مسجلة</div>';
+document.getElementById('inventory').innerHTML=row('قيمة المخزون',money(d.stockValue))+row('منتجات منخفضة الكمية','<span class="tag w">'+d.lowStock+' منتج</span>')+row('دفعات قاربت الانتهاء','<span class="tag w">'+d.nearExpiry+' دفعة</span>')+row('دفعات منتهية','<span class="tag e">'+d.expired+' دفعة</span>');
+document.getElementById('balances').innerHTML=row('زبائن جدد',d.newCustomers)+row('ديون الزبائن الحالية',money(d.customerDebt))+row('مستحقات الموردين',money(d.supplierDebt))+row('متوسط الفاتورة',money(d.averageInvoice));
+document.getElementById('customers').innerHTML=d.topCustomers.map(x=>'<tr><td>'+esc(x.name)+'</td><td>'+x.count+'</td><td>'+money(x.total)+'</td></tr>').join('')||'<tr><td colspan="3">لا توجد بيانات</td></tr>';
+document.getElementById('net').textContent=money(d.profit);
+document.getElementById('footer').textContent='تم إنشاؤه بواسطة تطبيق متجري • '+d.generated;
+}
+</script></body></html>

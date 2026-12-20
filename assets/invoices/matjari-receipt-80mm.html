@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>تذكرة صندوق - متجري</title>
+<!--
+  قالب التذكرة (فاتورة مبسطة) لتطبيق "متجري"
+  ------------------------------------------------------------
+  الوسائط في الرابط (كلها اختيارية):
+    ?app=1      : لا تعرض البيانات التجريبية (للاستخدام داخل التطبيق)
+    ?w=58|80    : عرض الورق بالمليمتر (الافتراضي 80)
+    ?px=576     : عرض ثابت بالبكسل (للتحويل إلى Bitmap وإرساله لطابعة ESC/POS)
+    ?mono=1     : نسخة أبيض وأسود للطابعات الحرارية (بدون ألوان أو تدرجات)
+
+  الاستخدام في أندرويد (Kotlin):
+    webView.loadUrl("file:///android_asset/matjari-receipt-80mm.html?app=1&px=576&mono=1")
+    onPageFinished -> webView.evaluateJavascript("renderReceipt($json)", null)
+    للطباعة الحرارية: ارسم الـ WebView على Bitmap ثم أرسله كصورة (ESC/POS).
+
+  شكل البيانات $json:
+  {
+    store:   { name, nameEn, legalName, address, phone, nif, rc, website, tagline, logo, thanks, returnPolicy },
+    invoice: { number, date, time, register, cashier, customer, barcode, qr },
+    items:   [ { name, qty, price } ],
+    tvaRate: 19,
+    paid: 11000,
+    totals: { ht, tva, ttc }   // اختياري
+  }
+  qr : صورة data URI يُولّدها التطبيق بمكتبة ZXing (في المعاينة يظهر رمز شكلي فقط).
+-->
+<style>
+  @font-face {
+    font-family: "MatjariFont";
+    src: local("Cairo"), local("Tajawal"), url("fonts/Cairo.ttf");
+    font-weight: 100 900;
+  }
+  :root {
+    --paper: 80mm;
+    --green: #0B4A2B;
+    --gold: #C9A24B;
+    --gold-light: #E9CF84;
+    --ink: #151515;
+    --bg: #FBF9F3;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { background: #D9D9D4; }
+  body {
+    font-family: "MatjariFont", "Cairo", "Tajawal", "Noto Naskh Arabic", "Segoe UI", Arial, sans-serif;
+    color: var(--ink);
+    -webkit-print-color-adjust: exact; print-color-adjust: exact;
+  }
+  .ticket {
+    width: var(--paper); margin: 0 auto; background: var(--bg);
+    padding: 1.6em 1.2em 1.4em; font-size: 13px; line-height: 1.55;
+  }
+  .num { direction: ltr; unicode-bidi: embed; display: inline-block; font-variant-numeric: tabular-nums; }
+
+  .logo { display: flex; align-items: center; justify-content: center; gap: .6em; direction: ltr; }
+  .logo svg { width: 4.4em; height: 3.8em; flex: none; }
+  .logo img { max-height: 3.8em; max-width: 5em; }
+  .logo .name {
+    font-size: 3.1em; font-weight: 900; line-height: 1; direction: rtl;
+    background: linear-gradient(180deg, #E9CF84, #C9A24B 60%, #A9812B);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+  }
+
+  .center { text-align: center; }
+  .h1 { font-size: 1.2em; font-weight: 800; margin-top: .8em; line-height: 1.5; }
+  .small { font-size: .95em; line-height: 1.65; }
+  .dash { border: 0; border-top: 0.12em dashed #8E8E88; margin: .8em 0; }
+
+  .meta div { font-size: 1em; line-height: 1.75; }
+  .meta b { font-weight: 800; }
+  .meta .sp { margin: 0 .8em; }
+
+  table.items { width: 100%; border-collapse: collapse; font-size: .98em; }
+  table.items th { font-weight: 800; padding: .25em 0; text-align: start; }
+  table.items td { padding: .22em 0; vertical-align: top; }
+  table.items .c-p { width: 34%; text-align: start; }
+  table.items .c-t { width: 22%; text-align: start; }
+  table.items td:nth-child(2), table.items td:nth-child(3) { white-space: nowrap; }
+  table.items tr { break-inside: avoid; }
+
+  .sum div { line-height: 1.9; }
+  .band {
+    margin: .6em -.92em; padding: .55em .92em; background: var(--green); color: var(--gold-light);
+    font-size: 1.3em; font-weight: 800; line-height: 1.4;
+  }
+  .codes { display: flex; align-items: center; justify-content: space-between; gap: 1em; margin-top: .4em; direction: ltr; }
+  .codes .bar { flex: 1; text-align: center; }
+  .codes .bar svg { width: 100%; height: 4.6em; display: block; }
+  .codes .bar .t { letter-spacing: .08em; font-size: 1em; margin-top: .15em; direction: ltr; }
+  .codes .qr { width: 6.6em; height: 6.6em; flex: none; }
+  .codes .qr svg, .codes .qr img { width: 100%; height: 100%; display: block; image-rendering: pixelated; }
+
+  .thanks { font-weight: 800; font-size: 1.05em; margin-top: .9em; }
+  .foot { font-size: .88em; margin-top: .5em; color: #333; }
+
+  /* نسخة الطابعة الحرارية: أبيض وأسود فقط */
+  body.mono, body.mono .ticket { background: #fff; color: #000; }
+  body.mono .logo .name { background: none; color: #000; -webkit-text-fill-color: #000; }
+  body.mono .logo svg { filter: grayscale(1) brightness(0); }
+  body.mono .band { background: #fff; color: #000; margin: .6em 0; padding: .45em .5em; border: 0.2em solid #000; }
+  body.mono .dash { border-top-color: #000; }
+  body.mono .foot { color: #000; }
+
+  @page { margin: 0; }
+  @media print { html, body { background: none; } }
+</style>
+</head>
+<body>
+<div class="ticket" id="ticket">
+
+  <div class="logo">
+    <div id="logoSlot">
+      <svg viewBox="0 0 120 100" aria-hidden="true">
+        <defs>
+          <linearGradient id="gc" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#F0D98F"/><stop offset="1" stop-color="#A9812B"/>
+          </linearGradient>
+        </defs>
+        <g fill="none" stroke="url(#gc)" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M4 8 L18 11 L36 62 H98"/>
+          <path d="M22 20 H112 L99 56 H37 Z" fill="rgba(201,162,75,0.2)"/>
+          <path d="M42 20 L46 56 M62 20 L63 56 M82 20 L80 56 M26 32 H107 M31 44 H103" stroke-width="2"/>
+        </g>
+        <circle cx="48" cy="76" r="7" fill="url(#gc)"/><circle cx="90" cy="76" r="7" fill="url(#gc)"/>
+      </svg>
+    </div>
+    <div class="name" id="storeName">متجري</div>
+  </div>
+
+  <div class="center h1" id="title"></div>
+  <div class="center small" id="storeInfo"></div>
+
+  <hr class="dash">
+  <div class="meta" id="meta"></div>
+  <hr class="dash">
+
+  <table class="items">
+    <thead><tr><th>المنتج</th><th class="c-p">الكمية × السعر</th><th class="c-t">المجموع (د.ج)</th></tr></thead>
+    <tbody id="rows"></tbody>
+  </table>
+
+  <hr class="dash">
+  <div class="sum" id="sum"></div>
+  <div class="band" id="ttc"></div>
+  <div class="sum" id="pay"></div>
+
+  <hr class="dash">
+  <div class="codes">
+    <div class="bar"><div id="barcode"></div><div class="t" id="barcodeText"></div></div>
+    <div class="qr" id="qr"></div>
+  </div>
+
+  <div class="center thanks" id="thanks">شكراً لزيارتكم! متجري يرحب بكم دائماً</div>
+  <div class="center foot" id="returnPolicy">يرجى الاحتفاظ بالفاتورة للاستبدال أو الاسترجاع خلال 48 ساعة</div>
+  <div class="center foot" id="foot" style="margin-top:.9em"></div>
+</div>
+
+<script>
+/* ---------- أدوات ---------- */
+function esc(s) {
+  return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
+    return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+  });
+}
+function round2(x) { return Math.round((x + Number.EPSILON) * 100) / 100; }
+function fmt(n) { return Number(n).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+function $(id) { return document.getElementById(id); }
+
+/* ---------- Code 128 (باركود رقم الفاتورة) ---------- */
+var C128 = ["212222","222122","222221","121223","121322","131222","122213","122312","132212","221213","221312","231212","112232","122132","122231","113222","123122","123221","223211","221132","221231","213212","223112","312131","311222","321122","321221","312212","322112","322211","212123","212321","232121","111323","131123","131321","112313","132113","132311","211313","231113","231311","112133","112331","132131","113123","113321","133121","313121","211331","231131","213113","213311","213131","311123","311321","331121","312113","312311","332111","314111","221411","431111","111224","111422","121124","121421","141122","141221","112214","112412","122114","122411","142112","142211","241211","221114","413111","241112","134111","111242","121142","121241","114212","124112","124211","411212","421112","421211","212141","214121","412121","111143","111341","131141","114113","114311","411113","411311","113141","114131","311141","411131","211412","211214","211232","2331112"];
+function code128Svg(text) {
+  var codes = [], i;
+  var numeric = /^\d+$/.test(text) && text.length % 2 === 0;
+  if (numeric) {
+    codes.push(105);
+    for (i = 0; i < text.length; i += 2) codes.push(parseInt(text.substr(i, 2), 10));
+  } else {
+    codes.push(104);
+    for (i = 0; i < text.length; i++) {
+      var v = text.charCodeAt(i) - 32;
+      codes.push(v >= 0 && v < 95 ? v : 0);
+    }
+  }
+  var sum = codes[0];
+  for (i = 1; i < codes.length; i++) sum += codes[i] * i;
+  codes.push(sum % 103);
+  codes.push(106);
+  var x = 10, bars = "";
+  codes.forEach(function (c) {
+    var p = C128[c];
+    for (var k = 0; k < p.length; k++) {
+      var w = parseInt(p[k], 10);
+      if (k % 2 === 0) bars += '<rect x="' + x + '" y="0" width="' + w + '" height="60"/>';
+      x += w;
+    }
+  });
+  x += 10;
+  return '<svg viewBox="0 0 ' + x + ' 60" preserveAspectRatio="none" fill="#000" shape-rendering="crispEdges">' + bars + "</svg>";
+}
+
+/* ---------- رمز QR شكلي للمعاينة فقط (التطبيق يمرّر صورة ZXing الحقيقية) ---------- */
+function fakeQrSvg(seedText) {
+  var N = 25, h = 2166136261, i;
+  for (i = 0; i < seedText.length; i++) { h ^= seedText.charCodeAt(i); h = Math.imul(h, 16777619); }
+  function rnd() { h ^= h << 13; h ^= h >>> 17; h ^= h << 5; return (h >>> 0) / 4294967296; }
+  var g = [], r, c;
+  for (r = 0; r < N; r++) { g.push([]); for (c = 0; c < N; c++) g[r].push(rnd() > 0.52); }
+  function finder(r0, c0) {
+    for (var a = -1; a <= 7; a++) for (var b = -1; b <= 7; b++) {
+      var rr = r0 + a, cc = c0 + b;
+      if (rr < 0 || cc < 0 || rr >= N || cc >= N) continue;
+      var edge = a === 0 || a === 6 || b === 0 || b === 6;
+      var core = a >= 2 && a <= 4 && b >= 2 && b <= 4;
+      g[rr][cc] = (a >= 0 && a <= 6 && b >= 0 && b <= 6) && (edge || core);
+    }
+  }
+  finder(0, 0); finder(0, N - 7); finder(N - 7, 0);
+  var rects = "";
+  for (r = 0; r < N; r++) for (c = 0; c < N; c++) if (g[r][c]) rects += '<rect x="' + c + '" y="' + r + '" width="1.02" height="1.02"/>';
+  return '<svg viewBox="0 0 ' + N + " " + N + '" fill="#000" shape-rendering="crispEdges">' + rects + "</svg>";
+}
+
+/* ---------- العرض ---------- */
+function renderReceipt(data) {
+  var s = data.store || {}, inv = data.invoice || {}, items = data.items || [];
+
+  $("storeName").textContent = s.name || "متجري";
+  if (s.logo) $("logoSlot").innerHTML = '<img alt="" src="' + esc(s.logo) + '">';
+
+  $("title").innerHTML = esc((s.legalName || s.name || "") + (s.nameEn ? " - " + s.nameEn : "")) +
+    "<br>فاتورة مبيعات مبسطة | تذكرة صندوق";
+
+  var info = [];
+  if (s.tagline) info.push(esc(s.tagline));
+  var l2 = [];
+  if (s.address) l2.push(esc(s.address));
+  if (s.phone) l2.push("هاتف: <span class='num'>" + esc(s.phone) + "</span>");
+  if (l2.length) info.push(l2.join(" | "));
+  var l3 = [];
+  if (s.nif) l3.push("الرقم الجبائي (NIF): <span class='num'>" + esc(s.nif) + "</span>");
+  if (s.rc) l3.push("السجل التجاري: <span class='num'>" + esc(s.rc) + "</span>");
+  if (l3.length) info.push(l3.join(" | "));
+  $("storeInfo").innerHTML = info.map(function (x) { return "<div>" + x + "</div>"; }).join("");
+
+  var m = "<div><b>رقم الفاتورة:</b> <span class='num'>" + esc(inv.number) + "</span></div>" +
+    "<div><b>التاريخ:</b> <span class='num'>" + esc(inv.date) + "</span><span class='sp'>|</span><b>الوقت:</b> <span class='num'>" + esc(inv.time) + "</span></div>";
+  if (inv.register || inv.cashier) {
+    m += "<div>" + (inv.register ? "<b>الصندوق:</b> " + esc(inv.register) : "") +
+      (inv.register && inv.cashier ? "<span class='sp'>|</span>" : "") +
+      (inv.cashier ? "<b>الكاشير:</b> " + esc(inv.cashier) : "") + "</div>";
+  }
+  m += "<div><b>الزبون:</b> " + esc(inv.customer || "زبون عادي") + "</div>";
+  $("meta").innerHTML = m;
+
+  var ht = 0, pieces = 0;
+  $("rows").innerHTML = items.map(function (it) {
+    var line = round2(Number(it.qty) * Number(it.price));
+    ht += line; pieces += Number(it.qty);
+    return "<tr><td>" + esc(it.name) + "</td>" +
+      "<td><span class='num'>" + esc(it.qty) + " × " + fmt(it.price) + "</span> د.ج</td>" +
+      "<td><span class='num'>" + fmt(line) + "</span></td></tr>";
+  }).join("");
+
+  var rate = data.tvaRate == null ? 0 : data.tvaRate;
+  var t = data.totals || {};
+  var HT = t.ht != null ? t.ht : round2(ht);
+  var TVA = t.tva != null ? t.tva : round2(HT * rate / 100);
+  var TTC = t.ttc != null ? t.ttc : round2(HT + TVA);
+
+  $("sum").innerHTML =
+    "<div>عدد المواد: " + items.length + " مواد (إجمالي " + pieces + " قطعة)</div>" +
+    "<div>المجموع خارج الرسم (HT): <span class='num'>" + fmt(HT) + "</span> د.ج</div>" +
+    (rate > 0 ? "<div>الرسم على القيمة المضافة (TVA " + esc(rate) + "%): <span class='num'>" + fmt(TVA) + "</span> د.ج</div>" : "");
+  $("ttc").innerHTML = "المبلغ الإجمالي المستحق (TTC): <span class='num'>" + fmt(TTC) + "</span> د.ج";
+
+  var paid = data.paid != null ? Number(data.paid) : TTC;
+  var rest = round2(TTC - paid);
+  $("pay").innerHTML =
+    "<div>المبلغ المدفوع: <span class='num'>" + fmt(paid) + "</span> د.ج</div>" +
+    "<div>المبلغ المتبقي (الباقي): <span class='num'>" + fmt(Math.max(rest, 0)) + "</span> د.ج</div>" +
+    (rest > 0 ? "<div>حالة الدفع: دين / غير مكتملة</div>" : "<div>حالة الدفع: مخلصة</div>");
+
+  var code = String(inv.barcode || String(inv.number || "").replace(/\D/g, ""));
+  $("barcode").innerHTML = code ? code128Svg(code) : "";
+  $("barcodeText").textContent = code;
+  $("qr").innerHTML = inv.qr ? '<img alt="" src="' + esc(inv.qr) + '">' : "";
+
+  if (s.thanks) $("thanks").textContent = s.thanks;
+  if (s.returnPolicy != null) $("returnPolicy").textContent = s.returnPolicy;
+  var f = [];
+  if (s.website) f.push("<span class='num'>" + esc(s.website) + "</span>");
+  f.push("متجري - تطبيق إدارة المبيعات ونقاط البيع");
+  $("foot").innerHTML = f.join(" | ");
+
+  fitFont();
+}
+
+/* ضبط حجم الخط ليتناسب مع عرض الورق */
+function fitFont() {
+  var tk = $("ticket");
+  tk.style.fontSize = "13px";
+  var w = tk.getBoundingClientRect().width;
+  tk.style.fontSize = Math.max(9, w / 29) + "px";
+}
+
+/* ---------- وسائط الرابط ---------- */
+(function () {
+  var q = new URLSearchParams(location.search);
+  if (q.get("w")) document.documentElement.style.setProperty("--paper", q.get("w") + "mm");
+  if (q.get("px")) document.documentElement.style.setProperty("--paper", q.get("px") + "px");
+  if (q.get("mono") === "1") document.body.classList.add("mono");
+})();
+
+var SAMPLE = {
+  store: {
+    name: "متجري", nameEn: "MATJARI SUPERMARKET", legalName: "سوبرماركت متجري",
+    tagline: "سوبرماركت متجري للتجارة والتوزيع",
+    address: "حي البساتين، الجزائر العاصمة", phone: "021 45 67 89",
+    nif: "001916019028347", rc: "16/00-482930B", website: "www.matjari.dz"
+  },
+  invoice: { number: "FZ-004812", date: "12/12/2026", time: "14:35:22", register: "02", cashier: "أحمد ب.", customer: "زبون عادي", barcode: "202612004812" },
+  items: [
+    { name: "زيت نباتي عافية (5 لتر)", qty: 1, price: 1250 },
+    { name: "دقيق ممتاز (10 كغ)", qty: 2, price: 850 },
+    { name: "حليب مجفف كانديا (900 غ)", qty: 1, price: 1100 },
+    { name: "قهوة مطحونة فاكتو (250 غ)", qty: 3, price: 320 },
+    { name: "سكر أبيض (1 كغ)", qty: 4, price: 100 },
+    { name: "أرز بسمتي فاخر (1 كغ)", qty: 2, price: 380 },
+    { name: "علب تونة بالزيت (160 غ)", qty: 4, price: 180 },
+    { name: "ماء معدني إفريقيا (6×1.5 لتر)", qty: 2, price: 220 },
+    { name: "معكرونة سفينة (500 غ)", qty: 5, price: 75 },
+    { name: "مسحوق غسيل أومو (2.5 كغ)", qty: 1, price: 1150 }
+  ],
+  tvaRate: 19, paid: 11000
+};
+if (location.search.indexOf("app=1") === -1) renderReceipt(SAMPLE);
+</script>
+</body>
+</html>

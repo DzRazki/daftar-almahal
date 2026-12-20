@@ -1,0 +1,35 @@
+{
+  "format": "daftar-almahal-backup",
+  "version": 13,
+  "created_at": "2026-12-16T00:00:00.000Z",
+  "customers": [
+    {
+      "id": 1,
+      "name": "عميل اختبار",
+      "phone": "0550000000",
+      "note": "",
+      "created_at": "2026-12-16T00:00:00.000Z",
+      "unexpected_field": "يجب رفض هذا الحقل"
+    }
+  ],
+  "entries": [],
+  "products": [],
+  "stock_movements": [],
+  "expenses": [],
+  "sales": [],
+  "sale_items": [],
+  "suppliers": [],
+  "supplier_entries": [],
+  "purchase_invoices": [],
+  "purchase_items": [],
+  "stock_batches": [],
+  "purchase_payments": [],
+  "supplier_returns": [],
+  "supplier_return_items": [],
+  "inventory_adjustments": [],
+  "expiry_settings": [],
+  "supplier_return_settlements": [],
+  "sale_item_batch_allocations": [],
+  "supplier_return_cash_refunds": [],
+  "store_profile": []
+}
