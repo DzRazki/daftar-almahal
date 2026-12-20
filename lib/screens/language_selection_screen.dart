@@ -113,7 +113,7 @@ class _LanguageSelectionScreenState extends State<LanguageSelectionScreen> {
                               child: CircularProgressIndicator(strokeWidth: 2.5, color: green),
                             )
                           : const Text(
-                              'متابعة  •  Continue',
+                              'متابعة',
                               style: TextStyle(fontSize: 17, fontWeight: FontWeight.w900),
                             ),
                     ),
