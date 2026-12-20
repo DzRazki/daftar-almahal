@@ -93,7 +93,7 @@ jobs:
           kotlin_dsl = gradle.suffix == ".kts"
 
           def block_bounds(source, name, start=0):
-              match = re.search(r"\\b" + re.escape(name) + r"\\s*\\{", source[start:])
+              match = re.search(r"\b" + re.escape(name) + r"\s*\{", source[start:])
               if not match:
                   return None
               opening = start + match.end() - 1
@@ -113,17 +113,15 @@ jobs:
           a_open, a_close = android
           compile_opts = block_bounds(text, "compileOptions", a_open + 1)
           if compile_opts is None or compile_opts[1] > a_close:
-              indent = "    "
               line = "isCoreLibraryDesugaringEnabled = true" if kotlin_dsl else "coreLibraryDesugaringEnabled true"
-              text = text[:a_close] + f"\\n{indent}compileOptions {{\\n{indent}    {line}\\n{indent}}}\\n" + text[a_close:]
+              text = text[:a_close] + f"\n    compileOptions {{\n        {line}\n    }}\n" + text[a_close:]
           else:
               c_open, c_close = compile_opts
               body = text[c_open + 1:c_close]
               setting = "isCoreLibraryDesugaringEnabled" if kotlin_dsl else "coreLibraryDesugaringEnabled"
-              if not re.search(r"\\b" + setting + r"\\b", body):
-                  indent = "        "
+              if not re.search(r"\b" + setting + r"\b", body):
                   line = "isCoreLibraryDesugaringEnabled = true" if kotlin_dsl else "coreLibraryDesugaringEnabled true"
-                  text = text[:c_close] + f"\\n{indent}{line}\\n    " + text[c_close:]
+                  text = text[:c_close] + f"\n        {line}\n    " + text[c_close:]
 
           dependencies = block_bounds(text, "dependencies")
           if dependencies is None:
@@ -132,7 +130,7 @@ jobs:
           body = text[d_open + 1:d_close]
           if "desugar_jdk_libs" not in body:
               declaration = 'coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")' if kotlin_dsl else "coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.1.4'"
-              text = text[:d_close] + f"\\n    {declaration}\\n" + text[d_close:]
+              text = text[:d_close] + f"\n    {declaration}\n" + text[d_close:]
 
           gradle.write_text(text)
           print(f"Enabled core library desugaring in {gradle}")
