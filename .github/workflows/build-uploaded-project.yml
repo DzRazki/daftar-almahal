@@ -124,13 +124,14 @@ jobs:
                   text = text[:c_close] + f"\n        {line}\n    " + text[c_close:]
 
           dependencies = block_bounds(text, "dependencies")
+          declaration = 'coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")' if kotlin_dsl else "coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.1.4'"
           if dependencies is None:
-              raise SystemExit("No dependencies { } block found in app Gradle file")
-          d_open, d_close = dependencies
-          body = text[d_open + 1:d_close]
-          if "desugar_jdk_libs" not in body:
-              declaration = 'coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")' if kotlin_dsl else "coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.1.4'"
-              text = text[:d_close] + f"\n    {declaration}\n" + text[d_close:]
+              text = text.rstrip() + f"\n\ndependencies {{\n    {declaration}\n}}\n"
+          else:
+              d_open, d_close = dependencies
+              body = text[d_open + 1:d_close]
+              if "desugar_jdk_libs" not in body:
+                  text = text[:d_close] + f"\n    {declaration}\n" + text[d_close:]
 
           gradle.write_text(text)
           print(f"Enabled core library desugaring in {gradle}")
