@@ -43,11 +43,13 @@ class _PurchaseInvoiceFormPageState extends State<PurchaseInvoiceFormPage> {
   final List<_PurchaseInvoiceLine> _lines = [];
   late Future<List<Map<String, Object?>>> _products;
   bool _saving = false;
+  double _tvaRate = 0;
 
   @override
   void initState() {
     super.initState();
     _products = AppDatabase.instance.getProducts();
+    _loadTvaRate();
     _invoiceNumber.text = widget.initialInvoiceNumber ?? '';
     if (widget.initialItems.isEmpty) {
       _lines.add(_PurchaseInvoiceLine());
@@ -60,12 +62,43 @@ class _PurchaseInvoiceFormPageState extends State<PurchaseInvoiceFormPage> {
         _lines.add(line);
       }
     }
+    for (final line in _lines) { _attachLineListeners(line); }
   }
+
+  Future<void> _loadTvaRate() async {
+    try {
+      final profile = await AppDatabase.instance.getStoreProfile();
+      final raw = (profile['tvaRate'] ?? '0').toString().trim().replaceAll('%', '').replaceAll(',', '.');
+      final rate = (double.tryParse(raw) ?? 0).clamp(0.0, 100.0).toDouble();
+      if (mounted) setState(() => _tvaRate = rate);
+    } catch (_) {
+      if (mounted) setState(() => _tvaRate = 0);
+    }
+  }
+
+  void _attachLineListeners(_PurchaseInvoiceLine line) {
+    line.quantity.addListener(_refreshTotals);
+    line.unitCost.addListener(_refreshTotals);
+  }
+
+  void _detachLineListeners(_PurchaseInvoiceLine line) {
+    line.quantity.removeListener(_refreshTotals);
+    line.unitCost.removeListener(_refreshTotals);
+  }
+
+  void _refreshTotals() {
+    if (mounted) setState(() {});
+  }
+
+  double _subtotal() => _lines.fold<double>(0, (sum, line) =>
+      sum + (_number(line.quantity) * _number(line.unitCost)));
+
+  double _tvaAmount() => ((_subtotal() * _tvaRate / 100) * 100).roundToDouble() / 100;
 
   @override
   void dispose() {
     _invoiceNumber.dispose();
-    for (final line in _lines) { line.dispose(); }
+    for (final line in _lines) { _detachLineListeners(line); line.dispose(); }
     super.dispose();
   }
 
@@ -185,6 +218,14 @@ class _PurchaseInvoiceFormPageState extends State<PurchaseInvoiceFormPage> {
     );
   }
 
+  Widget _totalRow(String label, double amount, {bool bold = false}) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 3),
+    child: Row(children: [
+      Expanded(child: Text(label, style: TextStyle(fontWeight: bold ? FontWeight.bold : FontWeight.normal))),
+      Text('${amount.toStringAsFixed(2)} ${currencyLabel()}', style: TextStyle(fontWeight: bold ? FontWeight.bold : FontWeight.normal)),
+    ]),
+  );
+
   Widget _lineCard(int index, _PurchaseInvoiceLine line, List<Map<String, Object?>> products) {
     final isNew = line.productId == null;
     return Card(
@@ -194,7 +235,7 @@ class _PurchaseInvoiceFormPageState extends State<PurchaseInvoiceFormPage> {
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Row(children: [
             Expanded(child: Text('الصنف ${index + 1}', style: TextStyle(fontWeight: FontWeight.bold))),
-            if (_lines.length > 1) IconButton(onPressed: () => setState(() { _lines.removeAt(index).dispose(); }), icon: Icon(Icons.delete_outline, color: Colors.red)),
+            if (_lines.length > 1) IconButton(onPressed: () => setState(() { final removed = _lines.removeAt(index); _detachLineListeners(removed); removed.dispose(); }), icon: Icon(Icons.delete_outline, color: Colors.red)),
           ]),
           DropdownButtonFormField<int>(
             initialValue: line.productId ?? -1,
@@ -268,10 +309,25 @@ class _PurchaseInvoiceFormPageState extends State<PurchaseInvoiceFormPage> {
                     child: Text(AppStrings.current('تم إدراج البيانات المقروءة من الصورة كاقتراحات. راجع أسماء الأصناف والكميات وأسعار الشراء قبل الحفظ.')),
                   ),
                 ),
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(14),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                    Text(AppStrings.current('ملخص فاتورة الشراء'), style: TextStyle(fontWeight: FontWeight.bold)),
+                    SizedBox(height: 8),
+                    _totalRow(AppStrings.current('المجموع قبل الضريبة'), _subtotal()),
+                    _totalRow('${AppStrings.current('TVA')} (${_tvaRate.toStringAsFixed(_tvaRate == _tvaRate.truncateToDouble() ? 0 : 2)}%)', _tvaAmount()),
+                    Divider(),
+                    _totalRow(AppStrings.current('الإجمالي بعد الضريبة'), _subtotal() + _tvaAmount(), bold: true),
+                    if (_tvaRate <= 0)
+                      Text(AppStrings.current('نسبة TVA غير مضبوطة في معلومات المتجر؛ لن تُضاف ضريبة حتى تحفظ النسبة.'), style: TextStyle(color: Colors.deepOrange, fontSize: 12)),
+                  ]),
+                ),
+              ),
               SizedBox(height: 12),
               ...List.generate(_lines.length, (i) => _lineCard(i, _lines[i], products)),
               OutlinedButton.icon(
-                onPressed: () => setState(() => _lines.add(_PurchaseInvoiceLine())),
+                onPressed: () => setState(() { final line = _PurchaseInvoiceLine(); _attachLineListeners(line); _lines.add(line); }),
                 icon: Icon(Icons.add),
                 label: Text(AppStrings.current('إضافة صنف آخر')),
               ),
