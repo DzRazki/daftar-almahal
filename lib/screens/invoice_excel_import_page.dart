@@ -184,11 +184,16 @@ class _InvoiceExcelImportPageState extends State<InvoiceExcelImportPage> {
           }
         });
       }
-    } catch (e) {
+    } catch (e, stackTrace) {
+      debugPrint('Invoice XLSX import failed: $e');
+      debugPrintStack(stackTrace: stackTrace);
       if (mounted) {
         setState(() {
           _invoices.clear();
           _error = e.toString().replaceFirst('Exception: ', '');
+          if (_error!.contains('Null check operator used on a null value')) {
+            _error = 'تعذر تحليل بنية ملف Excel. جرّب حفظ نسخة جديدة بصيغة XLSX من Excel أو LibreOffice ثم أعد الاستيراد.';
+          }
         });
       }
     } finally {
