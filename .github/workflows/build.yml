@@ -82,21 +82,22 @@ jobs:
               token = "dependencies {"
               start = source.find(token)
               if start < 0:
-                  raise SystemExit("dependencies block not found")
-              opening = source.find("{", start)
-              depth = 0
-              closing = -1
-              for index in range(opening, len(source)):
-                  if source[index] == "{":
-                      depth += 1
-                  elif source[index] == "}":
-                      depth -= 1
-                      if depth == 0:
-                          closing = index
-                          break
-              if closing < 0:
-                  raise SystemExit("Could not locate end of dependencies block")
-              source = source[:closing] + "    " + dependency + "\n" + source[closing:]
+                  source = source.rstrip() + "\n\ndependencies {\n    " + dependency + "\n}\n"
+              else:
+                  opening = source.find("{", start)
+                  depth = 0
+                  closing = -1
+                  for index in range(opening, len(source)):
+                      if source[index] == "{":
+                          depth += 1
+                      elif source[index] == "}":
+                          depth -= 1
+                          if depth == 0:
+                              closing = index
+                              break
+                  if closing < 0:
+                      raise SystemExit("Could not locate end of dependencies block")
+                  source = source[:closing] + "    " + dependency + "\n" + source[closing:]
 
           gradle.write_text(source, encoding="utf-8")
           print(f"Enabled core library desugaring in {gradle}")
