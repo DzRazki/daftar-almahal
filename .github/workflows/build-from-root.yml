@@ -34,9 +34,7 @@ jobs:
           set -euo pipefail
           mkdir -p assets/tessdata
           for lang in ara fra eng; do
-            curl --fail --location --retry 3 --retry-all-errors \\
-              "https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/main/${lang}.traineddata" \\
-              --output "assets/tessdata/${lang}.traineddata"
+            curl --fail --location --retry 3 --retry-all-errors "https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/main/${lang}.traineddata" --output "assets/tessdata/${lang}.traineddata"
             test -s "assets/tessdata/${lang}.traineddata"
           done
           python3 - <<'PY'
