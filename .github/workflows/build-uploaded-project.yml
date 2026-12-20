@@ -1,0 +1,91 @@
+name: Build APK from uploaded full project
+
+on:
+  push:
+    branches: [final-update-integration]
+    paths:
+      - 'medjss.zip'
+      - '.github/workflows/build-uploaded-project.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout uploaded archive
+        uses: actions/checkout@v4
+        with:
+          ref: final-update-integration
+
+      - name: Extract complete Flutter project
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          from zipfile import ZipFile
+          import shutil
+
+          archive = Path("medjss.zip")
+          if not archive.is_file():
+              raise SystemExit("medjss.zip not found")
+          extract_dir = Path("_uploaded_project")
+          extract_dir.mkdir()
+          with ZipFile(archive) as z:
+              bad = z.testzip()
+              if bad:
+                  raise SystemExit(f"Corrupt ZIP member: {bad}")
+              z.extractall(extract_dir)
+
+          candidates = list(extract_dir.rglob("pubspec.yaml"))
+          if len(candidates) != 1:
+              raise SystemExit(
+                  f"Expected exactly one Flutter pubspec.yaml, found {len(candidates)}: {candidates}"
+              )
+          project_root = candidates[0].parent
+          required = ["lib", "android"]
+          missing = [name for name in required if not (project_root / name).exists()]
+          if missing:
+              raise SystemExit(f"Flutter project is incomplete; missing: {missing}")
+
+          for item in project_root.iterdir():
+              destination = Path.cwd() / item.name
+              if destination.exists():
+                  if destination.is_dir():
+                      shutil.rmtree(destination)
+                  else:
+                      destination.unlink()
+              if item.is_dir():
+                  shutil.copytree(item, destination)
+              else:
+                  shutil.copy2(item, destination)
+
+          print(f"PROJECT_ROOT={project_root}")
+          print("Extracted full Flutter project into workspace root.")
+          PY
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Analyze
+        run: flutter analyze
+
+      - name: Run tests
+        run: flutter test
+
+      - name: Build release APK
+        run: flutter build apk --release
+
+      - name: Upload release APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: metjari-release-apk
+          path: build/app/outputs/flutter-apk/app-release.apk
+          if-no-files-found: error
