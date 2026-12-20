@@ -614,6 +614,14 @@ class AppStrings {
     'من فاتورة': ['من فاتورة', 'sur la facture', 'from invoice'],
     'مرتجع المورد رقم': ['مرتجع المورد رقم', 'Retour fournisseur n°', 'Supplier return no.'],
     'غير محدد': ['غير محدد', 'Non défini', 'Not specified'],
+
+    'ملخص فاتورة الشراء': ['ملخص فاتورة الشراء', 'Résumé de la facture d’achat', 'Purchase invoice summary'],
+    'المجموع قبل الضريبة': ['المجموع قبل الضريبة', 'Total hors taxe', 'Subtotal before tax'],
+    'TVA': ['TVA', 'TVA', 'VAT'],
+    'الإجمالي بعد الضريبة': ['الإجمالي بعد الضريبة', 'Total TTC', 'Total including tax'],
+    'نسبة TVA غير مضبوطة في معلومات المتجر؛ لن تُضاف ضريبة حتى تحفظ النسبة.': ['نسبة TVA غير مضبوطة في معلومات المتجر؛ لن تُضاف ضريبة حتى تحفظ النسبة.', 'Le taux de TVA n’est pas configuré dans les informations du magasin ; aucune taxe ne sera ajoutée avant son enregistrement.', 'The VAT rate is not configured in store information; no tax will be added until the rate is saved.'],
+    'تُضاف إلى فاتورة شراء المورد فقط، ولا تُطبق على فواتير البيع. أدخل 0 إذا لم تطبق الضريبة.': ['تُضاف إلى فاتورة شراء المورد فقط، ولا تُطبق على فواتير البيع. أدخل 0 إذا لم تطبق الضريبة.', 'La TVA est ajoutée uniquement aux factures d’achat fournisseur, et non aux factures de vente. Saisissez 0 si la taxe ne s’applique pas.', 'VAT is added only to supplier purchase invoices, not sales invoices. Enter 0 if tax does not apply.'],
+
   };
 
   /// Pieces of dynamic strings ("label: $value"), months, and service/database
