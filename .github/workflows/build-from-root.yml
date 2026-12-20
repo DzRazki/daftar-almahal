@@ -28,6 +28,28 @@ jobs:
           test -d assets
           echo "Building project directly from repository root."
 
+      - name: Install Tesseract language data required by OCR
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p assets/tessdata
+          for lang in ara fra eng; do
+            curl --fail --location --retry 3 --retry-all-errors \\
+              "https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/main/${lang}.traineddata" \\
+              --output "assets/tessdata/${lang}.traineddata"
+            test -s "assets/tessdata/${lang}.traineddata"
+          done
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          config = json.loads(Path("assets/tessdata_config.json").read_text())
+          for name in config["files"]:
+              path = Path("assets/tessdata") / name
+              if not path.is_file() or path.stat().st_size == 0:
+                  raise SystemExit(f"Missing Tesseract language asset: {path}")
+          print("All configured Tesseract language assets are present.")
+          PY
+
       - name: Apply approved launcher icon and language button fixes
         shell: bash
         run: |
