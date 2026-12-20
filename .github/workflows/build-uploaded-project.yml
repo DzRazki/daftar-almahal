@@ -74,6 +74,7 @@ jobs:
           # Use the replacement icon uploaded by the repository owner.
           cp build-support/matjari_app_icon.svg.png assets/logo/matjari_app_icon.png
           file assets/logo/matjari_app_icon.png
+          echo "Using owner-uploaded PNG launcher artwork."
           python3 - <<'PY'
           from pathlib import Path
           pubspec = Path("pubspec.yaml")
