@@ -163,9 +163,9 @@ class OcrTextUtils {
     // In unseparated OCR text, parse the first standalone number as
     // quantity, then parse grouped amounts from the remainder. This avoids
     // merging "2 150,00" into 2150 while still reading "1 250,00" as 1250.
-    final firstNumber = RegExp(r'\\d+(?:[,.]\\d{1,2})?(?=\\s|$)');
+    final firstNumber = RegExp(r'\d+(?:[,.]\d{1,2})?(?=\s|$)');
     final amountPattern = RegExp(
-      r'\\d{1,3}(?:[ \\u00A0\\u202F]\\d{3})+(?:[,.]\\d{1,2})?|\\d+(?:[,.]\\d{1,2})?',
+      r'\d{1,3}(?:[ \u00A0\u202F]\d{3})+(?:[,.]\d{1,2})?|\d+(?:[,.]\d{1,2})?',
     );
     final parsed = <Map<String, Object?>>[];
     for (final rawLine in lines.skip(headerIndex + 1)) {
