@@ -163,7 +163,7 @@ class OcrTextUtils {
     // Keep thousands groups together (e.g. "1 250,00") so they are
     // not mistaken for separate quantity and unit-price columns.
     final numberToken = RegExp(
-      r'\\d{1,3}(?:[ \\u00A0\\u202F]\\d{3})+(?:[,.]\\d{1,2})?|\\d+(?:[,.]\\d{1,2})?',
+      r'\d{1,3}(?:[ \u00A0\u202F]\d{3})+(?:[,.]\d{1,2})?|\d+(?:[,.]\d{1,2})?',
     );
     final parsed = <Map<String, Object?>>[];
     for (final rawLine in lines.skip(headerIndex + 1)) {
