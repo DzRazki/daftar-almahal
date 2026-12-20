@@ -61,13 +61,19 @@ class OcrTextUtils {
       final header = normalizeArabic(lines[i]).toLowerCase();
       // OCR often drops accents and punctuation (Qté -> Qte, P.U -> PU).
       final compactHeader = header
+          .replaceAll('é', 'e')
+          .replaceAll('è', 'e')
+          .replaceAll('ê', 'e')
+          .replaceAll('à', 'a')
+          .replaceAll('ù', 'u')
           .replaceAll(RegExp(r"[’']"), '')
-          .replaceAll(RegExp(r'[^a-z0-9\\u0600-\\u06FF]+'), ' ');
+          .replaceAll(RegExp(r'[^a-z0-9\u0600-\u06FF]+'), ' ');
+      final compactWithoutSpaces = compactHeader.replaceAll(' ', ' ');
       final hasQuantity = compactHeader.contains('qte') ||
           compactHeader.contains('quantite') ||
           compactHeader.contains('الكمية') || compactHeader.contains('كمية');
       final hasUnitPrice = compactHeader.contains('prix') ||
-          compactHeader.contains('pu') ||
+          compactWithoutSpaces.contains('pu') ||
           compactHeader.contains('unit price') ||
           compactHeader.contains('purchase price') ||
           compactHeader.contains('سعر الشراء') ||
