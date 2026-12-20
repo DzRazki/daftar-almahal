@@ -63,7 +63,7 @@ class OcrTextUtils {
         r'\b(qte|qté|quantite|quantité)\b|الكمية|كمية',
       ).hasMatch(header);
       final hasUnitPrice = RegExp(
-        r'\b(p\.?\s*u\.?|prix\s*(?:d[’'']?achat|achat|unitaire)|purchase\s*price|unit\s*price)\b|سعر\s*(?:الشراء|الوحدة)|ثمن\s*(?:الشراء|الوحدة)',
+        r"\b(p\.?\s*u\.?|prix\s*(?:d[’\x27]?achat|achat|unitaire)|purchase\s*price|unit\s*price)\b|سعر\s*(?:الشراء|الوحدة)|ثمن\s*(?:الشراء|الوحدة)",
       ).hasMatch(header);
       if (hasQuantity && hasUnitPrice) {
         headerIndex = i;
