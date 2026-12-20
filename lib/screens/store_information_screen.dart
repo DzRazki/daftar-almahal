@@ -245,7 +245,7 @@ class _StoreInformationScreenState extends State<StoreInformationScreen> {
                   keyboardType: const TextInputType.numberWithOptions(decimal: true),
                   decoration: InputDecoration(
                     labelText: AppStrings.current('نسبة TVA (%)'),
-                    helperText: AppStrings.current('تُضاف إلى مجموع أسعار البيع في نهاية الفاتورة. أدخل 0 إذا لم تطبق الضريبة.'),
+                    helperText: AppStrings.current('تُضاف إلى فاتورة شراء المورد فقط، ولا تُطبق على فواتير البيع. أدخل 0 إذا لم تطبق الضريبة.'),
                     border: OutlineInputBorder(),
                   ),
                   validator: (value) {
