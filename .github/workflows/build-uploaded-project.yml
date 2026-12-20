@@ -90,12 +90,12 @@ jobs:
           try:
               start = next(i for i, line in enumerate(lines) if line.strip() == "flutter_launcher_icons:")
               end = start + 1
-              while end < len(lines) and (not lines[end].strip() or lines[end].startswith((" ", "\\t"))):
+              while end < len(lines) and (not lines[end].strip() or lines[end].startswith((" ", "\t"))):
                   end += 1
               lines[start:end] = replacement
           except StopIteration:
               lines.extend([""] + replacement)
-          pubspec.write_text("\\n".join(lines) + "\\n")
+          pubspec.write_text("\n".join(lines) + "\n")
 
           screen = Path("lib/screens/language_selection_screen.dart")
           source = screen.read_text()
