@@ -160,10 +160,12 @@ class OcrTextUtils {
     // Fallback for OCR output where column separators were lost. This format
     // cannot safely identify numeric values embedded in product names, so it
     // is deliberately conservative and expects the description before values.
-    // Keep thousands groups together (e.g. "1 250,00") so they are
-    // not mistaken for separate quantity and unit-price columns.
-    final numberToken = RegExp(
-      r'\d{1,3}(?:[ \u00A0\u202F]\d{3})+(?:[,.]\d{1,2})?|\d+(?:[,.]\d{1,2})?',
+    // In unseparated OCR text, parse the first standalone number as
+    // quantity, then parse grouped amounts from the remainder. This avoids
+    // merging "2 150,00" into 2150 while still reading "1 250,00" as 1250.
+    final firstNumber = RegExp(r'\\d+(?:[,.]\\d{1,2})?(?=\\s|$)');
+    final amountPattern = RegExp(
+      r'\\d{1,3}(?:[ \\u00A0\\u202F]\\d{3})+(?:[,.]\\d{1,2})?|\\d+(?:[,.]\\d{1,2})?',
     );
     final parsed = <Map<String, Object?>>[];
     for (final rawLine in lines.skip(headerIndex + 1)) {
@@ -177,10 +179,19 @@ class OcrTextUtils {
         continue;
       }
       final normalizedLine = normalizeDigits(line);
-      final matches = numberToken.allMatches(normalizedLine).toList();
-      if (matches.length < 2) continue;
-      final tokens = matches.map((m) => m.group(0)!).toList();
-      final starts = matches.map((m) => m.start).toList();
+      final quantityMatch = firstNumber.firstMatch(normalizedLine);
+      if (quantityMatch == null) continue;
+      final tail = normalizedLine.substring(quantityMatch.end);
+      final amountMatches = amountPattern.allMatches(tail).toList();
+      if (amountMatches.isEmpty) continue;
+      final tokens = <String>[
+        quantityMatch.group(0)!,
+        ...amountMatches.map((match) => match.group(0)!),
+      ];
+      final starts = <int>[
+        quantityMatch.start,
+        ...amountMatches.map((match) => quantityMatch.end + match.start),
+      ];
       final values = tokens.map(parseLocalizedNumber).toList();
       if (tokens.length < 2 || values.any((v) => v == null)) continue;
       final quantity = values[0]!;
