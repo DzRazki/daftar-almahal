@@ -2,7 +2,7 @@
 
 import 'package:flutter/material.dart' hide Text;
 import '../widgets/auto_text.dart';
-import 'package:excel/excel.dart';
+import 'package:excel_community/excel_community.dart';
 import 'package:file_picker/file_picker.dart';
 import '../db/app_database.dart';
 import '../utils/format.dart';
