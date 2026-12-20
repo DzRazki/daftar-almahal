@@ -3,8 +3,6 @@ name: Build APK from materialized project
 on:
   push:
     branches: [final-update-integration]
-    paths:
-      - '.github/workflows/build-from-root.yml'
 
 permissions:
   contents: read
@@ -47,6 +45,16 @@ jobs:
                   raise SystemExit(f"Missing Tesseract language asset: {path}")
           print("All configured Tesseract language assets are present.")
           PY
+
+      - name: Install embedded Arabic font required by PDF invoices and reports
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p assets/fonts
+          curl --fail --location --retry 3 --retry-all-errors "https://raw.githubusercontent.com/google/fonts/main/ofl/notonaskharabic/NotoNaskhArabic%5Bwght%5D.ttf" --output assets/fonts/NotoNaskhArabic.ttf
+          test -s assets/fonts/NotoNaskhArabic.ttf
+          test "$(stat -c%s assets/fonts/NotoNaskhArabic.ttf)" -gt 100000
+          echo "Embedded Arabic PDF font is present."
 
       - name: Apply approved launcher icon and language button fixes
         shell: bash
