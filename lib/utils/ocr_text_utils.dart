@@ -59,24 +59,21 @@ class OcrTextUtils {
     var headerIndex = -1;
     for (var i = 0; i < lines.length; i++) {
       final header = normalizeArabic(lines[i]).toLowerCase();
-      final hasQuantity = header.contains('qte') ||
-          header.contains('qté') ||
-          header.contains('quantite') ||
-          header.contains('quantité') ||
-          header.contains('الكمية') ||
-          header.contains('كمية');
-      // OCR frequently drops punctuation/accents around French labels.
-      // Detect the price-family word here; the column mapper below still
-      // requires a recognized price column before any row is accepted.
-      final hasUnitPrice = header.contains('prix') ||
-          header.contains('p.u') ||
-          header.contains('pu ') ||
-          header.contains('purchase price') ||
-          header.contains('unit price') ||
-          header.contains('سعر الشراء') ||
-          header.contains('سعر الوحدة') ||
-          header.contains('ثمن الشراء') ||
-          header.contains('ثمن الوحدة');
+      // OCR often drops accents and punctuation (Qté -> Qte, P.U -> PU).
+      final compactHeader = header
+          .replaceAll(RegExp(r"[’']"), '')
+          .replaceAll(RegExp(r'[^a-z0-9\\u0600-\\u06FF]+'), ' ');
+      final hasQuantity = compactHeader.contains('qte') ||
+          compactHeader.contains('quantite') ||
+          compactHeader.contains('الكمية') || compactHeader.contains('كمية');
+      final hasUnitPrice = compactHeader.contains('prix') ||
+          compactHeader.contains('pu') ||
+          compactHeader.contains('unit price') ||
+          compactHeader.contains('purchase price') ||
+          compactHeader.contains('سعر الشراء') ||
+          compactHeader.contains('سعر الوحدة') ||
+          compactHeader.contains('ثمن الشراء') ||
+          compactHeader.contains('ثمن الوحدة');
       if (hasQuantity && hasUnitPrice) {
         headerIndex = i;
         break;
