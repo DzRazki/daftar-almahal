@@ -1,6 +1,6 @@
 // ignore_for_file: deprecated_member_use, curly_braces_in_flow_control_structures, use_build_context_synchronously
 import 'dart:io';
-import 'package:excel/excel.dart';
+import 'package:excel_community/excel_community.dart';
 import 'package:flutter/material.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
