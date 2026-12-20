@@ -59,12 +59,24 @@ class OcrTextUtils {
     var headerIndex = -1;
     for (var i = 0; i < lines.length; i++) {
       final header = normalizeArabic(lines[i]).toLowerCase();
-      final hasQuantity = RegExp(
-        r'\b(qte|qté|quantite|quantité)\b|الكمية|كمية',
-      ).hasMatch(header);
-      final hasUnitPrice = RegExp(
-        r"\b(p\.?\s*u\.?|prix\s*(?:d[’\x27]?achat|achat|unitaire)|purchase\s*price|unit\s*price)\b|سعر\s*(?:الشراء|الوحدة)|ثمن\s*(?:الشراء|الوحدة)",
-      ).hasMatch(header);
+      final hasQuantity = header.contains('qte') ||
+          header.contains('qté') ||
+          header.contains('quantite') ||
+          header.contains('quantité') ||
+          header.contains('الكمية') ||
+          header.contains('كمية');
+      // OCR frequently drops punctuation/accents around French labels.
+      // Detect the price-family word here; the column mapper below still
+      // requires a recognized price column before any row is accepted.
+      final hasUnitPrice = header.contains('prix') ||
+          header.contains('p.u') ||
+          header.contains('pu ') ||
+          header.contains('purchase price') ||
+          header.contains('unit price') ||
+          header.contains('سعر الشراء') ||
+          header.contains('سعر الوحدة') ||
+          header.contains('ثمن الشراء') ||
+          header.contains('ثمن الوحدة');
       if (hasQuantity && hasUnitPrice) {
         headerIndex = i;
         break;
