@@ -138,7 +138,7 @@ class OcrTextUtils {
           });
           if (parsed.length >= 30) break;
         }
-        return parsed;
+        if (parsed.isNotEmpty) return parsed;
       }
     }
 
