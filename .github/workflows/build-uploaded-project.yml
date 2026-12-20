@@ -77,23 +77,25 @@ jobs:
           convert -background none assets/logo/matjari_app_icon.svg -resize 1024x1024 assets/logo/matjari_app_icon.png
           python3 - <<'PY'
           from pathlib import Path
-          import re
-
           pubspec = Path("pubspec.yaml")
-          text = pubspec.read_text()
-          block = """flutter_launcher_icons:
-            android: true
-            ios: false
-            image_path: "assets/logo/matjari_app_icon.png"
-            adaptive_icon_background: "#003D2B"
-            adaptive_icon_foreground: "assets/logo/matjari_app_icon.png"
-          """
-          pattern = r"(?ms)^flutter_launcher_icons:\\s*\\n(?:^[ \\t].*\\n?)*"
-          if re.search(pattern, text):
-              text = re.sub(pattern, block, text, count=1)
-          else:
-              text = text.rstrip() + "\\n\\n" + block
-          pubspec.write_text(text)
+          lines = pubspec.read_text().splitlines()
+          replacement = [
+              "flutter_launcher_icons:",
+              "  android: true",
+              "  ios: false",
+              '  image_path: "assets/logo/matjari_app_icon.png"',
+              '  adaptive_icon_background: "#003D2B"',
+              '  adaptive_icon_foreground: "assets/logo/matjari_app_icon.png"',
+          ]
+          try:
+              start = next(i for i, line in enumerate(lines) if line.strip() == "flutter_launcher_icons:")
+              end = start + 1
+              while end < len(lines) and (not lines[end].strip() or lines[end].startswith((" ", "\\t"))):
+                  end += 1
+              lines[start:end] = replacement
+          except StopIteration:
+              lines.extend([""] + replacement)
+          pubspec.write_text("\\n".join(lines) + "\\n")
 
           screen = Path("lib/screens/language_selection_screen.dart")
           source = screen.read_text()
@@ -188,6 +190,9 @@ jobs:
 
       - name: Install dependencies
         run: flutter pub get
+
+      - name: Generate Android launcher icons
+        run: dart run flutter_launcher_icons
 
       - name: Analyze
         run: flutter analyze --no-fatal-infos --no-fatal-warnings
