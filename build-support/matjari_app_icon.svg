@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+<defs>
+ <linearGradient id="bg" x2="0" y2="1"><stop stop-color="#006044"/><stop offset="1" stop-color="#002d22"/></linearGradient>
+ <linearGradient id="gold" x2="0" y2="1"><stop stop-color="#fff0a0"/><stop offset=".45" stop-color="#e9b83d"/><stop offset="1" stop-color="#a86b12"/></linearGradient>
+ <linearGradient id="green" x2="0" y2="1"><stop stop-color="#16a66c"/><stop offset="1" stop-color="#00442f"/></linearGradient>
+ <filter id="shadow" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="20"/></filter>
+</defs>
+<rect width="1024" height="1024" rx="190" fill="url(#bg)"/>
+<ellipse cx="512" cy="830" rx="370" ry="48" fill="#000" opacity=".38" filter="url(#shadow)"/>
+<rect x="170" y="350" width="684" height="425" rx="42" fill="#003c2d" stroke="url(#gold)" stroke-width="18"/>
+<rect x="205" y="395" width="614" height="340" rx="18" fill="#e6b94e" opacity=".22"/>
+<path d="M150 375 L205 210 Q512 130 819 210 L874 375Z" fill="url(#green)" stroke="url(#gold)" stroke-width="18"/>
+<path d="M205 210 Q512 130 819 210 L850 298 L174 298Z" fill="url(#gold)"/>
+<path d="M205 210 L307 184 L337 298 L174 298Z M410 158 L512 150 L512 298 L337 298Z M614 158 L716 184 L687 298 L512 298Z" fill="#006044"/>
+<path d="M174 298 H850 V352 Q850 400 800 400 Q750 400 750 352 Q750 400 700 400 Q650 400 650 352 Q650 400 600 400 Q550 400 550 352 Q550 400 500 400 Q450 400 450 352 Q450 400 400 400 Q350 400 350 352 Q350 400 300 400 Q250 400 250 352 Q250 400 200 400 Q174 400 174 352Z" fill="url(#gold)" stroke="#ffe99a" stroke-width="10"/>
+<rect x="230" y="430" width="564" height="280" rx="18" fill="#073c2d" stroke="#dcae3e" stroke-width="12"/>
+<path d="M365 500 H659 L630 665 H400Z" fill="url(#green)" stroke="url(#gold)" stroke-width="16" stroke-linejoin="round"/>
+<path d="M345 470 H397 L424 535 H665" fill="none" stroke="url(#gold)" stroke-width="25" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M423 555 H650 M435 600 H642" stroke="#f7d66b" stroke-width="13" stroke-linecap="round"/>
+<circle cx="454" cy="700" r="27" fill="url(#gold)"/><circle cx="610" cy="700" r="27" fill="url(#gold)"/>
+<path d="M160 790 H864" stroke="url(#gold)" stroke-width="24" stroke-linecap="round"/>
+</svg>
