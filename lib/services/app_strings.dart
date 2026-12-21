@@ -14,6 +14,15 @@ class AppStrings {
   }
 
   static const Map<String, List<String>> _catalog = {
+    'اضغط على كلمة أو رقم داخل الصورة لتحديده وربطه بحقل الفاتورة.': ['اضغط على كلمة أو رقم داخل الصورة لتحديده وربطه بحقل الفاتورة.', 'Appuyez sur un mot ou un chiffre dans l’image pour le lier à un champ de facture.', 'Tap a word or number on the image to link it to an invoice field.'],
+    'تم استخراج النص لكن تعذر تحديد مواقع الكلمات؛ يمكنك مراجعة النص وإدخال القيم يدوياً.': ['تم استخراج النص لكن تعذر تحديد مواقع الكلمات؛ يمكنك مراجعة النص وإدخال القيم يدوياً.', 'Le texte a été extrait, mais les positions des mots sont indisponibles. Vous pouvez vérifier le texte et saisir les valeurs manuellement.', 'Text was extracted, but word positions could not be determined. You can review the text and enter values manually.'],
+    'النص المحدد': ['النص المحدد', 'Texte sélectionné', 'Selected text'],
+    'ربط النص بالحقل': ['ربط النص بالحقل', 'Associer le texte au champ', 'Link text to field'],
+    'رقم الفاتورة': ['رقم الفاتورة', 'Numéro de facture', 'Invoice number'],
+    'اسم المورد': ['اسم المورد', 'Nom du fournisseur', 'Supplier name'],
+    'رقم الهاتف': ['رقم الهاتف', 'Numéro de téléphone', 'Phone number'],
+    'اسم صنف جديد': ['اسم صنف جديد', 'Nom du nouvel article', 'New product name'],
+    'تطبيق الربط': ['تطبيق الربط', 'Appliquer le lien', 'Apply mapping'],
     'الرئيسية': ['الرئيسية', 'Accueil', 'Home'],
     'التقارير': ['التقارير', 'Rapports', 'Reports'],
     'الفواتير': ['الفواتير', 'Factures', 'Invoices'],
