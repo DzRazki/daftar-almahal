@@ -53,8 +53,8 @@ class _InvoiceExcelImportPageState extends State<InvoiceExcelImportPage> {
     var nameCol = -1;
     var quantityCol = -1;
     var costCol = -1;
-    var saleCol = -1;
-    var totalCol = -1;
+    int? saleCol;
+    int? totalCol;
     for (var r = 0; r < rows.length && r < 15; r++) {
       final headers = rows[r].map((cell) => cell?.value?.toString() ?? '').toList();
       final n = _findColumn(headers, ['اسم الصنف', 'المنتج', 'الصنف', 'product', 'designation', 'article', 'libelle']);
