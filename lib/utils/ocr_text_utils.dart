@@ -98,7 +98,7 @@ class OcrTextUtils {
         while (from < h.length) {
           final at = h.indexOf(needle, from);
           if (at < 0) break;
-          hits.add(_HeaderHit(at, at + needle.length, entry.key));
+          hits.add(_HeaderHit(at + 1, at + needle.length - 1, entry.key));
           from = at + 1;
         }
       }
