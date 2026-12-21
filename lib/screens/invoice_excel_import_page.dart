@@ -28,6 +28,11 @@ class _InvoiceExcelImportPageState extends State<InvoiceExcelImportPage> {
   final List<Map<String, Object?>> _invoices = [];
 
   String _norm(String value) => value.toLowerCase().trim()
+      .replaceAll('à', 'a').replaceAll('â', 'a').replaceAll('ä', 'a')
+      .replaceAll('ç', 'c').replaceAll('é', 'e').replaceAll('è', 'e')
+      .replaceAll('ê', 'e').replaceAll('ë', 'e').replaceAll('î', 'i')
+      .replaceAll('ï', 'i').replaceAll('ô', 'o').replaceAll('ù', 'u')
+      .replaceAll('û', 'u').replaceAll('ü', 'u')
       .replaceAll('أ', 'ا').replaceAll('إ', 'ا').replaceAll('آ', 'ا')
       .replaceAll('ة', 'ه').replaceAll(RegExp(r'[\s_\-./]+'), '');
 
