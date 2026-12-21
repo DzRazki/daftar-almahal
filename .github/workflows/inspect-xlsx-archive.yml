@@ -1,0 +1,31 @@
+name: Inspect uploaded XLSX merge archive
+on:
+  push:
+    branches:
+      - fix-invoice-xlsx-import
+    paths:
+      - 'xlsx-ocr-safe-merge.zip'
+      - '.github/workflows/inspect-xlsx-archive.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: write
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify and extract archive
+        run: |
+          test -s xlsx-ocr-safe-merge.zip
+          unzip -t xlsx-ocr-safe-merge.zip
+          mkdir -p extracted
+          unzip -q xlsx-ocr-safe-merge.zip -d extracted
+          echo "Archive contents:"
+          find extracted -type f -printf '%P (%s bytes)\n' | sort
+      - uses: actions/upload-artifact@v4
+        with:
+          name: xlsx-ocr-safe-merge-extracted
+          path: extracted/
+          if-no-files-found: error
+          retention-days: 7
