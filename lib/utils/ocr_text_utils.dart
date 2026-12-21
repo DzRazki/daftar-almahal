@@ -1,227 +1,255 @@
-/// Shared normalization helpers for Arabic/French invoice and profile OCR.
+/// Conservative OCR parsing for supplier purchase invoices.
+/// OCR suggestions are never persisted without the user's review.
+class OcrInvoiceParseResult {
+  final List<Map<String, Object?>> rows;
+  final String? rejectCode;
+  const OcrInvoiceParseResult(this.rows, this.rejectCode);
+}
+
+enum _InvoiceCol { quantity, purchase, unit, sale, total, tax }
+
+class _HeaderHit {
+  final int start;
+  final int end;
+  final _InvoiceCol kind;
+  const _HeaderHit(this.start, this.end, this.kind);
+}
+
+class _OcrNumber {
+  final String text;
+  final int start;
+  final int end;
+  const _OcrNumber(this.text, this.start, this.end);
+}
+
 class OcrTextUtils {
   static String normalizeDigits(String value) {
-    const arabic = '٠١٢٣٤٥٦٧٨٩';
-    const persian = '۰۱۲۳۴۵۶۷۸۹';
-    var result = value;
+    const a = '٠١٢٣٤٥٦٧٨٩', p = '۰۱۲۳۴۵۶۷۸۹';
+    var out = value;
     for (var i = 0; i < 10; i++) {
-      result = result.replaceAll(arabic[i], '$i').replaceAll(persian[i], '$i');
+      out = out.replaceAll(a[i], '$i').replaceAll(p[i], '$i');
+    }
+    return out;
+  }
+
+  static String normalizeArabic(String value) => normalizeDigits(value)
+      .replaceAll('أ', 'ا').replaceAll('إ', 'ا').replaceAll('آ', 'ا')
+      .replaceAll('ى', 'ي');
+
+  static String _normalizeHeader(String value) => normalizeArabic(value.toLowerCase())
+      .replaceAll('à', 'a').replaceAll('â', 'a').replaceAll('ä', 'a')
+      .replaceAll('ç', 'c').replaceAll('é', 'e').replaceAll('è', 'e')
+      .replaceAll('ê', 'e').replaceAll('ë', 'e').replaceAll('î', 'i')
+      .replaceAll('ï', 'i').replaceAll('ô', 'o').replaceAll('ù', 'u')
+      .replaceAll('û', 'u').replaceAll('ü', 'u')
+      .replaceAll(RegExp(r'[^a-z0-9\u0600-\u06FF]+'), ' ')
+      .replaceAll(RegExp(r'\s+'), ' ').trim();
+
+  static double? parseLocalizedNumber(String value) {
+    var s = normalizeDigits(value).toLowerCase()
+        .replaceAll('٫', ',').replaceAll('٬', '')
+        .replaceAll(RegExp(r'(dzd|da|دج)'), '')
+        .replaceAll(RegExp(r'[\s\u00A0\u202F]'), '')
+        .replaceAll(RegExp(r'[^0-9,.+\-]'), '');
+    if (s.isEmpty) return null;
+    final comma = s.lastIndexOf(','), dot = s.lastIndexOf('.');
+    if (comma >= 0 && dot >= 0) {
+      s = comma > dot ? s.replaceAll('.', '').replaceAll(',', '.') : s.replaceAll(',', '');
+    } else if (comma >= 0) {
+      final decimals = s.length - comma - 1;
+      final integer = s.substring(0, comma).replaceAll(RegExp(r'^[+\-]'), '');
+      final single = ','.allMatches(s).length == 1;
+      final decimal = single && (decimals == 1 || decimals == 2 || decimals > 3 ||
+          (decimals == 3 && integer == '0'));
+      s = decimal ? s.replaceAll(',', '.') : s.replaceAll(',', '');
+    } else if (dot >= 0) {
+      final decimals = s.length - dot - 1;
+      final unsigned = s.replaceAll(RegExp(r'^[+\-]'), '');
+      if (decimals == 3 && !unsigned.startsWith('0.') &&
+          RegExp(r'^\d{1,3}(?:\.\d{3})+$').hasMatch(unsigned)) {
+        s = s.replaceAll('.', '');
+      }
+    }
+    final n = double.tryParse(s);
+    return n != null && n.isFinite ? n : null;
+  }
+
+  static const Map<_InvoiceCol, List<String>> _aliases = {
+    _InvoiceCol.quantity: ['quantite', 'quantity', 'qte', 'qty', 'الكمية', 'كمية', 'العدد'],
+    _InvoiceCol.purchase: ['prix d achat', 'prix achat', 'purchase price', 'purchase cost',
+      'buying price', 'cost price', 'unit cost', 'cout unitaire', 'prix de revient',
+      'سعر الشراء', 'ثمن الشراء', 'سعر التكلفة', 'تكلفة الوحدة'],
+    _InvoiceCol.sale: ['prix de vente', 'prix vente', 'prix public', 'selling price',
+      'sales price', 'sale price', 'retail price', 'سعر البيع', 'ثمن البيع', 'سعر المستهلك'],
+    _InvoiceCol.unit: ['prix unitaire', 'unit price', 'prix unit', 'pu', 'price',
+      'prix', 'سعر الوحدة', 'ثمن الوحدة', 'سعر الواحدة', 'سعر القطعة', 'الثمن', 'السعر'],
+    _InvoiceCol.total: ['total ht', 'total ttc', 'line total', 'subtotal', 'total',
+      'montant', 'amount', 'المجموع', 'الاجمالي', 'الإجمالي', 'المبلغ'],
+    _InvoiceCol.tax: ['tva', 'taxe', 'vat', 'tax', 'الضريبة'],
+  };
+
+  static List<_InvoiceCol> _headerColumns(String line) {
+    final h = ' ${_normalizeHeader(line)} ';
+    final hits = <_HeaderHit>[];
+    for (final entry in _aliases.entries) {
+      for (final alias in entry.value) {
+        final needle = ' ${_normalizeHeader(alias)} ';
+        var from = 0;
+        while (from < h.length) {
+          final at = h.indexOf(needle, from);
+          if (at < 0) break;
+          hits.add(_HeaderHit(at, at + needle.length, entry.key));
+          from = at + 1;
+        }
+      }
+    }
+    hits.sort((a, b) {
+      final byStart = a.start.compareTo(b.start);
+      return byStart != 0 ? byStart : b.end.compareTo(a.end);
+    });
+    final selected = <_HeaderHit>[];
+    for (final hit in hits) {
+      if (selected.any((x) => hit.start < x.end && hit.end > x.start)) continue;
+      selected.add(hit);
+    }
+    selected.sort((a, b) => a.start.compareTo(b.start));
+    final result = <_InvoiceCol>[];
+    for (final hit in selected) {
+      if (!result.contains(hit.kind)) result.add(hit.kind);
     }
     return result;
   }
 
-  static String normalizeArabic(String value) => normalizeDigits(value)
-      .replaceAll('أ', 'ا')
-      .replaceAll('إ', 'ا')
-      .replaceAll('آ', 'ا')
-      .replaceAll('ى', 'ي');
-
-  /// Parses common Algerian/French formats such as 1250,50, 1 250,00,
-  /// 1.250,00 and 1,250.00 without treating a thousands separator as decimal.
-  static double? parseLocalizedNumber(String value) {
-    var text = normalizeDigits(value).toLowerCase()
-        .replaceAll('٫', ',')
-        .replaceAll('٬', '')
-        .replaceAll('\u00A0', '')
-        .replaceAll(RegExp(r'[\s\u202F]'), '')
-        .replaceAll(RegExp(r'(dzd|da|دج)'), '')
-        .replaceAll(RegExp(r'[^0-9, .+\-]'), '');
-    text = text.replaceAll(' ', '');
-    if (text.isEmpty) return null;
-
-    final comma = text.lastIndexOf(',');
-    final dot = text.lastIndexOf('.');
-    if (comma >= 0 && dot >= 0) {
-      if (comma > dot) {
-        text = text.replaceAll('.', '').replaceAll(',', '.');
-      } else {
-        text = text.replaceAll(',', '');
-      }
-    } else if (comma >= 0) {
-      final decimals = text.length - comma - 1;
-      text = decimals == 1 || decimals == 2
-          ? text.replaceAll(',', '.')
-          : text.replaceAll(',', '');
-    } else if (dot >= 0) {
-      final decimals = text.length - dot - 1;
-      if (decimals == 3 && RegExp(r'^\d{1,3}(?:\.\d{3})+$').hasMatch(text)) {
-        text = text.replaceAll('.', '');
-      }
-    }
-    final parsed = double.tryParse(text);
-    return parsed != null && parsed.isFinite ? parsed : null;
+  static bool _isSummary(String line) {
+    final s = _normalizeHeader(line);
+    return s.startsWith('sous total') || s.startsWith('total') ||
+        s.startsWith('net a payer') || s.startsWith('tva') ||
+        s.startsWith('taxe') || s.startsWith('المجموع') ||
+        s.startsWith('الاجمالي') || s.startsWith('الإجمالي') ||
+        s.startsWith('الضريبة') || s.startsWith('المبلغ المستحق');
   }
 
-  /// Extracts conservative purchase-invoice suggestions from OCR text.
-  /// Rows are never persisted here; callers must show them for review.
-  static List<Map<String, Object?>> parseInvoiceRows(String rawText) {
+  static List<Map<String, Object?>> parseInvoiceRows(String rawText) =>
+      parseInvoice(rawText).rows;
+
+  static OcrInvoiceParseResult parseInvoice(String rawText) {
     final lines = rawText.split(RegExp(r'\r?\n'));
     var headerIndex = -1;
-    for (var i = 0; i < lines.length; i++) {
-      final header = normalizeArabic(lines[i]).toLowerCase();
-      // OCR often drops accents and punctuation (Qté -> Qte, P.U -> PU).
-      final compactHeader = header
-          .replaceAll('é', 'e')
-          .replaceAll('è', 'e')
-          .replaceAll('ê', 'e')
-          .replaceAll('à', 'a')
-          .replaceAll('ù', 'u')
-          .replaceAll(RegExp(r"[’']"), '')
-          .replaceAll(RegExp(r'[^a-z0-9\u0600-\u06FF]+'), ' ');
-      final compactWithoutSpaces = compactHeader.replaceAll(RegExp(r'\s+'), '');
-      final hasQuantity = compactHeader.contains('qte') ||
-          compactHeader.contains('quantite') ||
-          compactHeader.contains('الكمية') || compactHeader.contains('كمية');
-      final hasUnitPrice = compactHeader.contains('prix') ||
-          compactWithoutSpaces.contains('pu') ||
-          compactHeader.contains('unit price') ||
-          compactHeader.contains('purchase price') ||
-          compactHeader.contains('سعر الشراء') ||
-          compactHeader.contains('سعر الوحدة') ||
-          compactHeader.contains('ثمن الشراء') ||
-          compactHeader.contains('ثمن الوحدة');
-      if (hasQuantity && hasUnitPrice) {
-        headerIndex = i;
-        break;
-      }
-    }
-
-    // Never interpret dates, invoice numbers, phone numbers or store details
-    // above the item-table header as product quantities or prices.
-    if (headerIndex < 0) return <Map<String, Object?>>[];
-
-    final headerLine = lines[headerIndex];
-    final hasColumnSeparators = RegExp(r'[|;\t]').hasMatch(headerLine);
-    if (hasColumnSeparators) {
-      final headers = headerLine.split(RegExp(r'\s*[|;\t]\s*'));
-      String normalizedHeader(String value) =>
-          normalizeArabic(value).toLowerCase().replaceAll(RegExp(r'\s+'), ' ').trim();
-      final normalizedHeaders = headers.map(normalizedHeader).toList();
-      bool matchesAny(String value, List<String> aliases) =>
-          aliases.any((alias) => value.contains(normalizedHeader(alias)));
-
-      final quantityColumn = normalizedizedIndex(normalizedHeaders, (h) =>
-          matchesAny(h, ['qte', 'qté', 'quantité', 'الكمية', 'كمية']));
-      final priceColumn = normalizedizedIndex(normalizedHeaders, (h) =>
-          matchesAny(h, ["p.u", 'prix achat', "prix d'achat", 'prix unitaire',
-            'purchase price', 'unit price', 'سعر الشراء', 'سعر الوحدة', 'ثمن الشراء', 'ثمن الوحدة']));
-      final nameColumn = normalizedizedIndex(normalizedHeaders, (h) =>
-          matchesAny(h, ['désignation', 'designation', 'article', 'produit',
-            'product', 'اسم الصنف', 'الصنف', 'المنتج']));
-      final totalColumn = normalizedizedIndex(normalizedHeaders, (h) =>
-          matchesAny(h, ['total', 'montant', 'المجموع', 'الإجمالي']));
-
-      if (quantityColumn >= 0 && priceColumn >= 0 && nameColumn >= 0) {
-        final parsed = <Map<String, Object?>>[];
-        for (final rawLine in lines.skip(headerIndex + 1)) {
-          final line = rawLine.trim();
-          if (line.length < 2) continue;
-          final lower = normalizeArabic(line).toLowerCase();
-          if (lower.contains('sous-total') || lower.contains('net a payer') ||
-              lower.contains('tva') || lower.contains('taxe') ||
-              lower.contains('المجموع') || lower.contains('الإجمالي') ||
-              lower.contains('الضريبة') || lower.contains('المبلغ المستحق')) {
-            continue;
-          }
-          final cells = line.split(RegExp(r'\s*[|;\t]\s*'));
-          if (cells.length <= [quantityColumn, priceColumn, nameColumn,
-              if (totalColumn >= 0) totalColumn].reduce((a, b) => a > b ? a : b)) {
-            continue;
-          }
-          final name = cells[nameColumn].trim()
-              .replaceAll(RegExp(r'\s+'), ' ');
-          final quantity = parseLocalizedNumber(cells[quantityColumn]);
-          final unitCost = parseLocalizedNumber(cells[priceColumn]);
-          final lineTotal = totalColumn >= 0
-              ? parseLocalizedNumber(cells[totalColumn])
-              : null;
-          if (name.length < 2 || quantity == null || quantity <= 0 ||
-              unitCost == null || unitCost < 0) {
-            continue;
-          }
-          final totalMatches = lineTotal == null
-              ? null
-              : ((quantity * unitCost) - lineTotal).abs() <=
-                  (lineTotal.abs() * 0.01).clamp(0.05, 1.0);
-          parsed.add({
-            'product_name': name,
-            'quantity': quantity,
-            'unit_cost': unitCost,
-            'ocr_line_total': lineTotal,
-            'ocr_total_matches': totalMatches,
-            'has_detected_header': true,
-          });
-          if (parsed.length >= 30) break;
-        }
-        if (parsed.isNotEmpty) return parsed;
-      }
-    }
-
-    // Fallback for OCR output where column separators were lost. This format
-    // cannot safely identify numeric values embedded in product names, so it
-    // is deliberately conservative and expects the description before values.
-    // In unseparated OCR text, parse the first standalone number as
-    // quantity, then parse grouped amounts from the remainder. This avoids
-    // merging "2 150,00" into 2150 while still reading "1 250,00" as 1250.
-    final firstNumber = RegExp(r'\d+(?:[,.]\d{1,2})?(?=\s|$)');
-    final amountPattern = RegExp(
-      r'\d{1,3}(?:[ \u00A0\u202F]\d{3})+(?:[,.]\d{1,2})?|\d+(?:[,.]\d{1,2})?',
-    );
-    final parsed = <Map<String, Object?>>[];
-    for (final rawLine in lines.skip(headerIndex + 1)) {
-      final line = rawLine.trim();
-      if (line.length < 4) continue;
-      final lower = normalizeArabic(line).toLowerCase();
-      if (lower.contains('sous-total') || lower.contains('net a payer') ||
-          lower.contains('tva') || lower.contains('taxe') ||
-          lower.contains('المجموع') || lower.contains('الإجمالي') ||
-          lower.contains('الضريبة') || lower.contains('المبلغ المستحق')) {
+    List<_InvoiceCol> columns = [];
+    var saleOnly = false;
+    var quantityTotalOnly = false;
+    for (var i = 0; i < lines.length && i < 80; i++) {
+      final found = _headerColumns(lines[i]);
+      final hasQty = found.contains(_InvoiceCol.quantity);
+      final hasPurchase = found.contains(_InvoiceCol.purchase) || found.contains(_InvoiceCol.unit);
+      if (!hasQty) continue;
+      if (!hasPurchase) {
+        if (found.contains(_InvoiceCol.sale)) saleOnly = true;
+        if (found.contains(_InvoiceCol.total)) quantityTotalOnly = true;
         continue;
       }
-      final normalizedLine = normalizeDigits(line);
-      final quantityMatch = firstNumber.firstMatch(normalizedLine);
-      if (quantityMatch == null) continue;
-      final tail = normalizedLine.substring(quantityMatch.end);
-      final amountMatches = amountPattern.allMatches(tail).toList();
-      if (amountMatches.isEmpty) continue;
-      final tokens = <String>[
-        quantityMatch.group(0)!,
-        ...amountMatches.map((match) => match.group(0)!),
-      ];
-      final starts = <int>[
-        quantityMatch.start,
-        ...amountMatches.map((match) => quantityMatch.end + match.start),
-      ];
-      final values = tokens.map(parseLocalizedNumber).toList();
-      if (tokens.length < 2 || values.any((v) => v == null)) continue;
-      final quantity = values[0]!;
-      final unitCost = values[1]!;
-      final lineTotal = tokens.length >= 3 ? values[2] : null;
-      if (quantity <= 0 || unitCost < 0) continue;
-      final name = normalizedLine.substring(0, starts[0])
-          .replaceAll(RegExp(r'[|:;•*]+'), ' ')
-          .replaceAll(RegExp(r'\s+'), ' ').trim();
-      if (name.length < 2 || RegExp(r'^[-./\s]+$').hasMatch(name)) continue;
-      final totalMatches = lineTotal == null
-          ? null
-          : ((quantity * unitCost) - lineTotal).abs() <=
-              (lineTotal.abs() * 0.01).clamp(0.05, 1.0);
-      parsed.add({
-        'product_name': name,
-        'quantity': quantity,
-        'unit_cost': unitCost,
-        'ocr_line_total': lineTotal,
-        'ocr_total_matches': totalMatches,
-        'has_detected_header': true,
-      });
-      if (parsed.length >= 30) break;
+      headerIndex = i;
+      columns = found;
+      break;
     }
-    return parsed;
+    if (headerIndex < 0) {
+      return OcrInvoiceParseResult([], saleOnly ? 'only_sale_price' :
+          quantityTotalOnly ? 'no_purchase_price' : 'no_header');
+    }
+
+    final rows = <Map<String, Object?>>[];
+    for (final raw in lines.skip(headerIndex + 1)) {
+      final line = raw.trim();
+      if (line.length < 3 || _isSummary(line)) continue;
+      final parsed = _parseRow(line, columns);
+      if (parsed != null) rows.add(parsed);
+      if (rows.length >= 100) break;
+    }
+    return OcrInvoiceParseResult(rows, null);
   }
 
-  static int normalizedizedIndex(
-    List<String> headers,
-    bool Function(String header) predicate,
-  ) => headers.indexWhere(predicate);
+  static Map<String, Object?>? _parseRow(String line, List<_InvoiceCol> columns) {
+    final letters = RegExp(r'[A-Za-z\u00C0-\u024F\u0600-\u06FF]').allMatches(line).toList();
+    if (letters.isEmpty) return null;
+    final firstLetter = letters.first.start, lastLetter = letters.last.end;
+    final numberPattern = RegExp(
+      r'\d{1,3}(?:[ \u00A0\u202F]\d{3})+(?:[,.]\d{1,3})?|\d+(?:[,.]\d+)?');
+    final all = numberPattern.allMatches(line)
+        .map((m) => _OcrNumber(m.group(0)!, m.start, m.end)).toList();
+    final before = all.where((n) => n.end <= firstLetter).toList();
+    final after = all.where((n) => n.start >= lastLetter).toList();
+    final rtl = before.length >= 2 && (after.length < 2 || before.length >= after.length);
+    final region = rtl ? before : after;
+    if (region.length < 2) return null;
 
+    // Try every valid alignment of the optional columns. This avoids shifting
+    // a line total into the selling-price slot when that cell is blank.
+    final candidates = <List<_InvoiceCol>>[];
+    final count = columns.length;
+    for (var mask = 1; mask < (1 << count); mask++) {
+      final candidate = <_InvoiceCol>[];
+      for (var i = 0; i < count; i++) {
+        if ((mask & (1 << i)) != 0) candidate.add(columns[i]);
+      }
+      if (candidate.length != region.length) continue;
+      if (!candidate.contains(_InvoiceCol.quantity)) continue;
+      if (!candidate.contains(_InvoiceCol.purchase) && !candidate.contains(_InvoiceCol.unit)) continue;
+      candidates.add(candidate);
+    }
+    if (candidates.isEmpty) return null;
+
+    Map<String, Object?>? best;
+    var bestScore = -999999.0;
+    for (final candidate in candidates) {
+      final values = <_InvoiceCol, double>{};
+      var valid = true;
+      for (var i = 0; i < candidate.length; i++) {
+        final value = parseLocalizedNumber(region[i].text);
+        if (value == null) { valid = false; break; }
+        values[candidate[i]] = value;
+      }
+      if (!valid) continue;
+      final qty = values[_InvoiceCol.quantity]!;
+      final cost = values[_InvoiceCol.purchase] ?? values[_InvoiceCol.unit]!;
+      if (qty <= 0 || cost < 0) continue;
+      final sale = values[_InvoiceCol.sale];
+      final total = values[_InvoiceCol.total];
+      final tol = total == null ? 0.05 : (total.abs() * 0.01).clamp(0.05, 1.0);
+      final matchesCost = total != null && (qty * cost - total).abs() <= tol;
+      final matchesSale = total != null && sale != null && (qty * sale - total).abs() <= tol;
+      var score = candidate.length.toDouble() * 2;
+      if (candidate.contains(_InvoiceCol.purchase)) score += 8;
+      if (matchesCost) score += 100;
+      if (matchesSale && !matchesCost) score += 30;
+      if (total != null && !matchesCost && !matchesSale) score -= 5;
+      if (score <= bestScore) continue;
+
+      final selected = rtl ? region.take(candidate.length).toList()
+          : region.skip(region.length - candidate.length).toList();
+      final name = (rtl ? line.substring(selected.last.end) : line.substring(0, selected.first.start))
+          .replaceAll(RegExp(r'^[\s|:;•*\d.)\-]+'), '')
+          .replaceAll(RegExp(r'[|:;•*]+'), ' ')
+          .replaceAll(RegExp(r'\s+'), ' ').trim();
+      if (name.length < 2) continue;
+      final totalMatches = total == null ? null : matchesCost;
+      bestScore = score;
+      best = {
+        'product_name': name,
+        'quantity': qty,
+        'unit_cost': cost,
+        'purchase_price': cost,
+        'sale_price': sale,
+        'price_source': values.containsKey(_InvoiceCol.purchase) ? 'purchase' : 'unit',
+        'ocr_line_total': total,
+        'ocr_total_matches': totalMatches,
+        'total_matches_sale_price': matchesSale && !matchesCost,
+        'warnings': <String>[
+          if (totalMatches == false) 'total_mismatch',
+          if (matchesSale && !matchesCost) 'total_matches_sale_price',
+        ],
+        'has_detected_header': true,
+      };
+    }
+    return best;
+  }
 }
