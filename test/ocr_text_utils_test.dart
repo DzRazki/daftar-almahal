@@ -161,6 +161,58 @@ Merci de votre confiance
     });
   });
 
+  group('OcrTextUtils labeled invoice rows', () {
+    test('reads the supplied Arabic labeled-line invoice without a table header', () {
+      const text = '''
+مركز التسوق العائلي الخير
+فاتورة شراء
+رقم الفاتورة: 2025/047
+التاريخ: 20/12/2025
+الأصناف:
+- حليب بودرة | الكمية: 10 | سعر الشراء: 820.00 | المجموع: 8,200.00
+- زيت نباتي | الكمية: 5 | سعر الشراء: 950.00 | المجموع: 4,750.00
+- سكر | الكمية: 20 | سعر الشراء: 280.00 | المجموع: 5,600.00
+المجموع الفرعي: 18,550.00
+الضريبة (19%): 3,514.50
+المجموع الكلي: 22,064.50 دج
+''';
+      final rows = OcrTextUtils.parseInvoice(text).rows;
+      expect(rows, hasLength(3));
+      expect(rows.map((row) => row['product_name']), ['حليب بودرة', 'زيت نباتي', 'سكر']);
+      expect(rows.map((row) => row['quantity']), [10, 5, 20]);
+      expect(rows.map((row) => row['unit_cost']), [820, 950, 280]);
+      expect(rows.map((row) => row['ocr_line_total']), [8200, 4750, 5600]);
+      expect(rows.every((row) => row['ocr_total_matches'] == true), isTrue);
+    });
+
+    test('field order and supported language labels can vary between suppliers', () {
+      const text = '''
+Produit: Lait | Prix d'achat: 1250,50 | Qté: 2 | Montant: 2 501,00
+Item: Green tea | Amount: 30.00 | Unit cost: 2.50 | Qty: 12
+''';
+      final rows = OcrTextUtils.parseInvoice(text).rows;
+      expect(rows, hasLength(2));
+      expect(rows[0]['product_name'], 'Lait');
+      expect(rows[0]['quantity'], 2);
+      expect(rows[0]['unit_cost'], 1250.5);
+      expect(rows[1]['product_name'], 'Green tea');
+      expect(rows[1]['quantity'], 12);
+      expect(rows[1]['unit_cost'], 2.5);
+    });
+
+    test('does not use a selling price or line total as purchase cost', () {
+      const saleOnly = 'Biscuit | Quantité: 10 | Prix de vente: 90 | Total: 900';
+      final result = OcrTextUtils.parseInvoice(saleOnly);
+      expect(result.rows, isEmpty);
+      expect(result.rejectCode, 'only_sale_price');
+
+      const totalOnly = 'Lait | Quantité: 10 | Total: 900';
+      final noCost = OcrTextUtils.parseInvoice(totalOnly);
+      expect(noCost.rows, isEmpty);
+      expect(noCost.rejectCode, 'no_purchase_price');
+    });
+  });
+
   group('OcrTextUtils.parseInvoice (refusal rules and fields)', () {
     test('a table with quantity and total but no purchase price is refused, even with totals', () {
       const text = '''
