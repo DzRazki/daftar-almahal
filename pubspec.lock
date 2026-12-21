@@ -1021,10 +1021,11 @@ packages:
   tesseract_ocr:
     dependency: "direct main"
     description:
-      name: tesseract_ocr
-      sha256: f466239da6d742075fa67a917a8e66a3d41098fb4a98fa3b4036bd53a5f5146b
-      url: "https://pub.dev"
-    source: hosted
+      path: "."
+      ref: "275a7f8b26ddef455a9e65df8f63cbfa7a44bbff"
+      resolved-ref: "275a7f8b26ddef455a9e65df8f63cbfa7a44bbff"
+      url: "https://github.com/arrrrny/tesseract_ocr.git"
+    source: git
     version: "0.6.0"
   test_api:
     dependency: transitive
