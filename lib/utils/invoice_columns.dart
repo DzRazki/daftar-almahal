@@ -1,0 +1,174 @@
+/// Column kinds found in supplier purchase invoices.
+///
+/// [purchasePrice] and [sellPrice] are deliberately separate kinds: a purchase
+/// invoice import must never read the selling price as the cost. [unitPrice]
+/// is the generic "P.U / prix unitaire / سعر الوحدة" column, which on a
+/// supplier invoice is the purchase price unless an explicit purchase column
+/// exists.
+enum InvoiceColumn { name, quantity, purchasePrice, unitPrice, sellPrice, total, tax }
+
+class ColumnHit {
+  final InvoiceColumn kind;
+  final int tokenIndex;
+  final int length;
+  const ColumnHit(this.kind, this.tokenIndex, this.length);
+}
+
+class InvoiceColumns {
+  InvoiceColumns._();
+
+  static final RegExp _marks = RegExp(r'[\u064B-\u065F\u0670\u0640]');
+  static final RegExp _separators = RegExp(r'[^a-z0-9\u0600-\u06FF]+');
+
+  static const _latinAccents = <String, String>{
+    'à': 'a', 'â': 'a', 'ä': 'a', 'á': 'a', 'ã': 'a', 'å': 'a', 'ç': 'c',
+    'é': 'e', 'è': 'e', 'ê': 'e', 'ë': 'e', 'í': 'i', 'ì': 'i', 'î': 'i',
+    'ï': 'i', 'ñ': 'n', 'ó': 'o', 'ò': 'o', 'ô': 'o', 'ö': 'o', 'õ': 'o',
+    'ú': 'u', 'ù': 'u', 'û': 'u', 'ü': 'u', 'ý': 'y', 'ÿ': 'y', 'œ': 'oe', 'æ': 'ae',
+  };
+
+  /// Lower-cases, removes French accents and Arabic marks, unifies Arabic
+  /// letter variants and converts Arabic-Indic / Persian digits.
+  static String normalize(String value) {
+    const arabicDigits = '٠١٢٣٤٥٦٧٨٩';
+    const persianDigits = '۰۱۲۳۴۵۶۷۸۹';
+    final buffer = StringBuffer();
+    for (final rune in value.toLowerCase().runes) {
+      final char = String.fromCharCode(rune);
+      final arabic = arabicDigits.indexOf(char);
+      final persian = persianDigits.indexOf(char);
+      if (arabic >= 0) {
+        buffer.write(arabic);
+      } else if (persian >= 0) {
+        buffer.write(persian);
+      } else {
+        buffer.write(_latinAccents[char] ?? char);
+      }
+    }
+    return buffer
+        .toString()
+        .replaceAll(_marks, '')
+        .replaceAll('أ', 'ا')
+        .replaceAll('إ', 'ا')
+        .replaceAll('آ', 'ا')
+        .replaceAll('ى', 'ي')
+        .replaceAll('ة', 'ه');
+  }
+
+  static List<String> tokens(String value) =>
+      normalize(value).split(_separators).where((token) => token.isNotEmpty).toList();
+
+  // Natural-language aliases. They are normalized and tokenized once below.
+  static const _aliasSource = <InvoiceColumn, List<String>>{
+    InvoiceColumn.name: [
+      'designation', 'désignation', 'libellé', 'libelle', 'article', 'articles',
+      'produit', 'produits', 'product', 'products', 'description', 'item', 'items',
+      'nom article', 'nom produit', 'product name', 'item name',
+      'اسم الصنف', 'الصنف', 'صنف', 'المنتج', 'اسم المنتج', 'البيان', 'الوصف',
+      'السلعة', 'اسم السلعة', 'التعيين', 'تعيين',
+    ],
+    InvoiceColumn.quantity: [
+      'qte', 'qté', 'quantite', 'quantité', 'quantity', 'qty', 'qte commandee',
+      'الكمية', 'كمية', 'العدد',
+    ],
+    InvoiceColumn.purchasePrice: [
+      'prix achat', "prix d'achat", 'prix dachat', 'prix achat ht', 'pa', 'p a', 'pa ht',
+      'purchase price', 'purchase cost', 'buying price', 'cost price', 'cost', 'unit cost',
+      'cout', 'coût', 'cout unitaire', 'prix de revient',
+      'سعر الشراء', 'ثمن الشراء', 'سعر التكلفة', 'التكلفة', 'تكلفة الوحدة',
+    ],
+    InvoiceColumn.sellPrice: [
+      'prix vente', 'prix de vente', 'prix public', 'pv', 'p v', 'pvp',
+      'selling price', 'sale price', 'sales price', 'retail price', 'sell price',
+      'سعر البيع', 'ثمن البيع', 'سعر المستهلك', 'سعر التجزئة',
+    ],
+    InvoiceColumn.unitPrice: [
+      'prix unitaire', 'prix unit', 'pu', 'p u', 'pu ht', 'prix ht', 'prix', 'unit price', 'price',
+      'سعر الوحدة', 'ثمن الوحدة', 'سعر الواحدة', 'سعر القطعة', 'سعر', 'الثمن', 'السعر',
+    ],
+    InvoiceColumn.total: [
+      'total', 'total ht', 'total ttc', 'totaux', 'montant', 'montant ht', 'montant ttc',
+      'sous total', 'amount', 'line total', 'subtotal',
+      'الاجمالي', 'اجمالي', 'المجموع', 'مجموع', 'المبلغ', 'اجمالي السطر',
+    ],
+    InvoiceColumn.tax: [
+      'tva', 'taxe', 'tax', 'vat', 'الضريبه', 'ضريبه',
+    ],
+  };
+
+  static final List<({InvoiceColumn kind, List<String> tokens})> _aliases = [
+    for (final entry in _aliasSource.entries)
+      for (final alias in entry.value) (kind: entry.key, tokens: tokens(alias)),
+  ];
+
+  /// When one header cell mentions several kinds ("Total TVA"), the more
+  /// specific / harmful-to-confuse kind wins.
+  static const _priority = <InvoiceColumn>[
+    InvoiceColumn.tax,
+    InvoiceColumn.sellPrice,
+    InvoiceColumn.purchasePrice,
+    InvoiceColumn.total,
+    InvoiceColumn.unitPrice,
+    InvoiceColumn.quantity,
+    InvoiceColumn.name,
+  ];
+
+  /// Finds every known column label in [tokens], longest alias first.
+  static List<ColumnHit> scan(List<String> tokens) {
+    final hits = <ColumnHit>[];
+    var i = 0;
+    while (i < tokens.length) {
+      ColumnHit? best;
+      for (final alias in _aliases) {
+        final length = alias.tokens.length;
+        if (length == 0 || i + length > tokens.length) continue;
+        var matches = true;
+        for (var k = 0; k < length; k++) {
+          if (tokens[i + k] != alias.tokens[k]) {
+            matches = false;
+            break;
+          }
+        }
+        if (matches && (best == null || length > best.length)) {
+          best = ColumnHit(alias.kind, i, length);
+        }
+      }
+      if (best == null) {
+        i++;
+      } else {
+        hits.add(best);
+        i += best.length;
+      }
+    }
+    return hits;
+  }
+
+  /// Classifies one spreadsheet header cell, or null when it is not a known label.
+  static InvoiceColumn? classifyCell(String text) {
+    final hits = scan(tokens(text));
+    if (hits.isEmpty) return null;
+    final kinds = hits.map((hit) => hit.kind).toSet();
+    for (final kind in _priority) {
+      if (kinds.contains(kind)) return kind;
+    }
+    return null;
+  }
+
+  /// Text that marks a totals / tax / discount line rather than a product row.
+  static bool isSummaryLabel(String text) {
+    final normalized = normalize(text).trim();
+    if (normalized.isEmpty) return false;
+    final first = tokens(text).isEmpty ? '' : tokens(text).first;
+    const starters = {
+      'total', 'totaux', 'tva', 'taxe', 'timbre', 'remise', 'montant', 'net', 'sous',
+      'subtotal', 'grand', 'discount', 'vat', 'tax', 'shipping',
+      'الاجمالي', 'اجمالي', 'المجموع', 'مجموع', 'الضريبه', 'المبلغ', 'خصم', 'الخصم', 'طابع',
+    };
+    if (starters.contains(first)) return true;
+    return normalized.contains('net a payer') ||
+        normalized.contains('sous total') ||
+        normalized.contains('المبلغ المستحق') ||
+        normalized.contains('total ttc') ||
+        normalized.contains('total ht');
+  }
+}

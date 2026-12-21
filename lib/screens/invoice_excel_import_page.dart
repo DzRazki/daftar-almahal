@@ -1,13 +1,13 @@
 // ignore_for_file: deprecated_member_use
 import 'dart:typed_data';
 
-import 'package:excel_community/excel_community.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart' hide Text;
 import '../widgets/auto_text.dart';
 import '../services/app_strings.dart';
 import '../utils/format.dart';
-import '../utils/ocr_text_utils.dart';
+import '../utils/invoice_sheet_parser.dart';
+import '../utils/xlsx_reader.dart';
 
 class InvoiceExcelImportPage extends StatefulWidget {
   final String supplierName;
@@ -17,137 +17,41 @@ class InvoiceExcelImportPage extends StatefulWidget {
   State<InvoiceExcelImportPage> createState() => _InvoiceExcelImportPageState();
 }
 
-double _number(String value) => OcrTextUtils.parseLocalizedNumber(value) ?? 0;
-double? _numberOrNull(String value) => OcrTextUtils.parseLocalizedNumber(value);
+/// User-facing reason (Arabic source text, translated by AppStrings) for a
+/// worksheet that could not be turned into an invoice.
+String _rejectMessage(String? code) => switch (code) {
+      'empty_sheet' => 'الورقة فارغة.',
+      'no_price' => 'لم أجد عمود سعر الشراء؛ فاتورة بلا سعر شراء لا تُستورد حتى لو احتوت على إجمالي.',
+      'only_sale_price' => 'الورقة تحتوي سعر البيع فقط دون سعر الشراء، فلن يُستورد منها شيء.',
+      'unresolved_formulas' =>
+        'الكميات أو الأسعار صيغ بلا قيم محسوبة. افتح الملف في Excel واحفظه ثم أعد الاستيراد.',
+      'no_valid_rows' => 'لا توجد صفوف صالحة (كمية أكبر من صفر وسعر صحيح).',
+      _ => 'لم أجد صف عناوين يحتوي على اسم الصنف والكمية وسعر الشراء.',
+    };
 
+String _warningMessage(String code, int count) {
+  switch (code) {
+    case 'skipped_rows':
+      return AppStrings.format('تم تجاهل {n} صف ناقص أو غير صالح', {'n': count});
+    case 'unresolved_formulas':
+      return AppStrings.format(
+          'يوجد {n} صيغة بلا قيمة محسوبة؛ افتح الملف في Excel واحفظه ثم أعد الاستيراد', {'n': count});
+    case 'total_mismatch':
+      return AppStrings.format('{n} سطر إجماليه لا يطابق الكمية × السعر', {'n': count});
+    case 'total_matches_sale_price':
+      return AppStrings.format(
+          '{n} سطر إجماليه يطابق الكمية × سعر البيع؛ تأكد أن عمودي الشراء والبيع غير مقلوبين', {'n': count});
+    case 'derived_cost':
+      return AppStrings.format('سعر الشراء في {n} سطر محسوب من الإجمالي ÷ الكمية', {'n': count});
+  }
+  return '$code: $count';
+}
 
 class _InvoiceExcelImportPageState extends State<InvoiceExcelImportPage> {
   String? _fileName;
   String? _error;
   bool _reading = false;
-  final List<Map<String, Object?>> _invoices = [];
-
-  String _norm(String value) => value.toLowerCase().trim()
-      .replaceAll('à', 'a').replaceAll('â', 'a').replaceAll('ä', 'a')
-      .replaceAll('ç', 'c').replaceAll('é', 'e').replaceAll('è', 'e')
-      .replaceAll('ê', 'e').replaceAll('ë', 'e').replaceAll('î', 'i')
-      .replaceAll('ï', 'i').replaceAll('ô', 'o').replaceAll('ù', 'u')
-      .replaceAll('û', 'u').replaceAll('ü', 'u')
-      .replaceAll('أ', 'ا').replaceAll('إ', 'ا').replaceAll('آ', 'ا')
-      .replaceAll('ة', 'ه').replaceAll(RegExp(r'[\s_\-./]+'), '');
-
-  bool _hasAny(String value, List<String> terms) =>
-      terms.any((term) => value.contains(_norm(term)));
-
-  int? _findColumn(List<String> headers, List<String> aliases) {
-    for (var i = 0; i < headers.length; i++) {
-      if (_hasAny(_norm(headers[i]), aliases)) return i;
-    }
-    return null;
-  }
-
-  String _cellText(List<Data?> row, int? index) {
-    if (index == null || index < 0 || index >= row.length) return '';
-    return row[index]?.value?.toString().trim() ?? '';
-  }
-
-  Map<String, Object?>? _parseSheet(String sheetName, Sheet sheet) {
-    final rows = sheet.rows;
-    if (rows.isEmpty) return null;
-    var headerIndex = -1;
-    var nameCol = -1;
-    var quantityCol = -1;
-    var costCol = -1;
-    int? saleCol;
-    int? totalCol;
-    for (var r = 0; r < rows.length && r < 15; r++) {
-      final headers = rows[r].map((cell) => cell?.value?.toString() ?? '').toList();
-      final n = _findColumn(headers, ['اسم الصنف', 'المنتج', 'الصنف', 'product', 'designation', 'article', 'libelle']);
-      final q = _findColumn(headers, ['الكمية', 'quantite', 'quantity', 'qte', 'qty']);
-      final p = _findColumn(headers, ['سعر الشراء', 'ثمن الشراء', 'سعر التكلفة', 'سعر الوحدة', 'prix achat', "prix d'achat", 'prix unitaire', 'p.u', 'p u', 'pu', 'unit price', 'purchase price', 'unit cost', 'cout unitaire']);
-      if (n != null && q != null && p != null) {
-        headerIndex = r;
-        nameCol = n;
-        quantityCol = q;
-        costCol = p;
-        saleCol = _findColumn(headers, ['سعر البيع', 'ثمن البيع', 'prix vente', 'prix de vente', 'selling price', 'sale price', 'retail price']);
-        totalCol = _findColumn(headers, ['الإجمالي', 'المجموع', 'total', 'montant', 'amount', 'line total']);
-        break;
-      }
-    }
-    if (headerIndex < 0) return null;
-
-    var supplierName = '';
-    var invoiceNumber = '';
-    for (var r = 0; r < headerIndex; r++) {
-      final rowText = rows[r].map((cell) => cell?.value?.toString() ?? '').join(' ').trim();
-      final supplierMatch = RegExp(
-        r'(?:fournisseur|supplier|المورد|اسم المورد)\s*[:：\-]\s*(.+)',
-        caseSensitive: false,
-      ).firstMatch(rowText);
-      if (supplierMatch != null && supplierName.isEmpty) {
-        supplierName = supplierMatch.group(1)!.trim();
-      }
-      final invoiceMatch = RegExp(
-        r'(?:facture|invoice|فاتورة)\s*(?:n[°ºo]?\s*)?[:#\-]?\s*([A-Z0-9./\-]{2,})',
-        caseSensitive: false,
-      ).firstMatch(rowText);
-      if (invoiceMatch != null && invoiceNumber.isEmpty) {
-        invoiceNumber = invoiceMatch.group(1) ?? '';
-      }
-    }
-    if (supplierName.isEmpty) {
-      final generic = RegExp(r'^(?:sheet|ورقة|feuil)\s*\d*$', caseSensitive: false);
-      supplierName = generic.hasMatch(sheetName.trim()) ? widget.supplierName : sheetName.trim();
-    }
-
-    final items = <Map<String, Object?>>[];
-    var totalMismatches = 0;
-    var totalsMatchingSalePrice = 0;
-    for (var r = headerIndex + 1; r < rows.length; r++) {
-      final row = rows[r];
-      final name = _cellText(row, nameCol);
-      if (name.isEmpty || _norm(name).startsWith('total') ||
-          _norm(name).startsWith('المجموع') || _norm(name).startsWith('الاجمالي')) continue;
-      final quantity = _numberOrNull(_cellText(row, quantityCol));
-      final cost = _numberOrNull(_cellText(row, costCol));
-      if (quantity == null || cost == null || !quantity.isFinite ||
-          !cost.isFinite || quantity <= 0 || cost < 0) continue;
-      final salePrice = saleCol == null ? null : _numberOrNull(_cellText(row, saleCol));
-      final lineTotal = totalCol == null ? null : _numberOrNull(_cellText(row, totalCol));
-      var matchesCost = false;
-      var matchesSale = false;
-      if (lineTotal != null) {
-        final tolerance = (lineTotal.abs() * 0.01).clamp(0.05, 1.0);
-        matchesCost = (quantity * cost - lineTotal).abs() <= tolerance;
-        matchesSale = !matchesCost && salePrice != null &&
-            (quantity * salePrice - lineTotal).abs() <= tolerance;
-        if (!matchesCost) totalMismatches++;
-        if (matchesSale) totalsMatchingSalePrice++;
-      }
-      items.add({
-        'product_name': name,
-        'quantity': quantity,
-        'unit_cost': cost,
-        if (salePrice != null) 'sale_price': salePrice,
-        if (lineTotal != null) 'line_total': lineTotal,
-      });
-      if (items.length >= 300) break;
-    }
-    if (items.isEmpty) return null;
-    return {
-      'supplierName': supplierName,
-      'invoiceNumber': invoiceNumber,
-      'items': items,
-      'sheetName': sheetName,
-      'total': items.fold<double>(0, (sum, item) =>
-          sum + (item['quantity'] as double) * (item['unit_cost'] as double)),
-      'warnings': {
-        if (totalMismatches > 0) 'total_mismatch': totalMismatches,
-        if (totalsMatchingSalePrice > 0) 'total_matches_sale_price': totalsMatchingSalePrice,
-      },
-    };
-  }
+  final List<ImportedInvoice> _invoices = [];
 
   Future<void> _pickExcel() async {
     final result = await FilePicker.platform.pickFiles(
@@ -168,39 +72,47 @@ class _InvoiceExcelImportPageState extends State<InvoiceExcelImportPage> {
       _invoices.clear();
     });
     try {
-      final workbook = Excel.decodeBytes(Uint8List.fromList(bytes));
-      if (workbook.tables.isEmpty) throw Exception('ملف Excel لا يحتوي على أوراق بيانات.');
-      final parsed = <Map<String, Object?>>[];
-      final skipped = <String>[];
-      for (final entry in workbook.tables.entries) {
-        final invoice = _parseSheet(entry.key, entry.value);
+      // Own reader: tolerates formulas without cached values, which crash the
+      // third-party package with "Null check operator used on a null value".
+      final workbook = XlsxReader.read(Uint8List.fromList(bytes));
+      final parsed = <ImportedInvoice>[];
+      final problems = <String>[];
+      for (final sheet in workbook.sheets) {
+        final outcome = InvoiceSheetParser.parse(sheet, fallbackSupplier: widget.supplierName);
+        final invoice = outcome.invoice;
         if (invoice == null) {
-          skipped.add(entry.key);
+          problems.add('${sheet.name}: ${AppStrings.current(_rejectMessage(outcome.rejectCode))}');
         } else {
           parsed.add(invoice);
         }
       }
       if (parsed.isEmpty) {
-        throw Exception('لم أجد أي ورقة تحتوي جدولاً صالحاً. تحقق من أعمدة اسم الصنف والكمية وسعر الشراء.');
+        if (!mounted) return;
+        setState(() {
+          _error = '${AppStrings.current('لم أجد أي ورقة تحتوي جدولاً صالحاً. تحقق من أعمدة اسم الصنف والكمية وسعر الشراء.')}\n${problems.join('\n')}';
+        });
+        return;
       }
       if (mounted) {
         setState(() {
           _invoices.addAll(parsed);
-          if (skipped.isNotEmpty) {
-            _error = 'تم تجاهل الأوراق التي لا تحتوي جدول فاتورة صالحاً: ${skipped.join('، ')}';
+          if (problems.isNotEmpty) {
+            _error = '${AppStrings.current('تم تجاهل الأوراق التي لا تحتوي جدول فاتورة صالحاً: ')}${problems.join('، ')}';
           }
         });
       }
-    } catch (e, stackTrace) {
-      debugPrint('Invoice XLSX import failed: $e');
-      debugPrintStack(stackTrace: stackTrace);
+    } on XlsxFormatException catch (e) {
       if (mounted) {
         setState(() {
           _invoices.clear();
-          _error = e.toString().replaceFirst('Exception: ', '');
-          if (_error!.contains('Null check operator used on a null value')) {
-            _error = 'تعذر تحليل بنية ملف Excel. جرّب حفظ نسخة جديدة بصيغة XLSX من Excel أو LibreOffice ثم أعد الاستيراد.';
-          }
+          _error = AppStrings.current(e.message);
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _invoices.clear();
+          _error = AppStrings.format('تعذر قراءة الملف: {e}', {'e': e});
         });
       }
     } finally {
@@ -212,7 +124,7 @@ class _InvoiceExcelImportPageState extends State<InvoiceExcelImportPage> {
     if (_invoices.isEmpty) return;
     Navigator.pop(context, <String, Object?>{
       'source': 'excel_multi_sheet',
-      'invoices': _invoices,
+      'invoices': _invoices.map((invoice) => invoice.toMap()).toList(),
     });
   }
 
@@ -249,20 +161,15 @@ class _InvoiceExcelImportPageState extends State<InvoiceExcelImportPage> {
           Text('الفواتير المكتشفة: ${_invoices.length}', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 17)),
           SizedBox(height: 8),
           ..._invoices.map((invoice) {
-            final items = invoice['items'] is List ? invoice['items'] as List : const <Object?>[];
-            final warnings = Map<String, Object?>.from(invoice['warnings'] as Map? ?? const {});
-            final warningLines = <String>[
-              if ((warnings['total_matches_sale_price'] as num? ?? 0) > 0)
-                '${AppStrings.current('تنبيه: إجمالي بعض الأسطر يطابق الكمية × سعر البيع، وليس سعر الشراء. راجع أعمدة الفاتورة قبل المتابعة.')} (${warnings['total_matches_sale_price']})',
-              if ((warnings['total_mismatch'] as num? ?? 0) > 0)
-                '${AppStrings.current('بعض إجماليات الأسطر لا تطابق الكمية × سعر الشراء. راجع القيم قبل المتابعة.')} (${warnings['total_mismatch']})',
-            ];
+            final warnings = invoice.warnings.entries
+                .map((entry) => '⚠ ${_warningMessage(entry.key, entry.value)}')
+                .join('\n');
             return Card(
               child: ListTile(
                 leading: Icon(Icons.receipt_long_outlined),
-                title: Text(invoice['supplierName'].toString()),
+                title: Text(invoice.supplierName),
                 subtitle: Text(
-                  'الورقة: ${invoice['sheetName']}\nرقم الفاتورة: ${(invoice['invoiceNumber'] ?? '').toString().isEmpty ? 'غير محدد' : invoice['invoiceNumber']}\nالأصناف: ${items.length} — الإجمالي: ${_number((invoice['total'] ?? 0).toString()).toStringAsFixed(2)} ${currencyLabel()}${warningLines.isEmpty ? '' : '\n${warningLines.join('\n')}'}',
+                  'الورقة: ${invoice.sheetName}\nرقم الفاتورة: ${invoice.invoiceNumber.isEmpty ? 'غير محدد' : invoice.invoiceNumber}\nالأصناف: ${invoice.items.length} — الإجمالي: ${invoice.total.toStringAsFixed(2)} ${currencyLabel()}${warnings.isEmpty ? '' : '\n$warnings'}',
                 ),
                 isThreeLine: true,
               ),

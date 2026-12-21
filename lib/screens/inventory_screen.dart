@@ -2,7 +2,8 @@
 
 import 'package:flutter/material.dart' hide Text;
 import '../widgets/auto_text.dart';
-import 'package:excel_community/excel_community.dart';
+import '../utils/ocr_text_utils.dart';
+import '../utils/xlsx_reader.dart';
 import 'package:file_picker/file_picker.dart';
 import '../db/app_database.dart';
 import '../utils/format.dart';
@@ -27,14 +28,15 @@ class _InventoryScreenState extends State<InventoryScreen>{
    if(picked==null)return;
    final bytes=picked.files.single.bytes;
    if(bytes==null)throw Exception('تعذر قراءة الملف');
-   final workbook=Excel.decodeBytes(bytes);
-   if(workbook.tables.isEmpty)throw Exception('ملف Excel لا يحتوي على ورقة بيانات');
-   final sheet=workbook.tables.values.first;
+   final workbook=XlsxReader.read(bytes);
+   if(workbook.sheets.isEmpty)throw Exception('ملف Excel لا يحتوي على أوراق بيانات');
+   final sheet=workbook.sheets.first;
    if(sheet.rows.length<2)throw Exception('لا توجد منتجات في الملف');
-   String cellText(List<Data?> row,int index)=>index<row.length?(row[index]?.value?.toString().trim()??''):'';
-   double number(List<Data?> row,int index,[double fallback=0]){
-    final value=double.tryParse(cellText(row,index).replaceAll(',','.'));
-    return value??fallback;
+   String cellText(List<XlsxCell> row,int index)=>index<row.length?row[index].text.trim():'';
+   double number(List<XlsxCell> row,int index,[double fallback=0]){
+    if(index>=row.length)return fallback;
+    final cell=row[index];
+    return cell.number??OcrTextUtils.parseLocalizedNumber(cell.text)??fallback;
    }
    var imported=0;
    var skipped=0;
