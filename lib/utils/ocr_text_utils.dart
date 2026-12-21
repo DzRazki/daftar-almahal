@@ -229,6 +229,10 @@ class OcrTextUtils {
         // Prefer the unmerged interpretation unless joining number groups
         // produces a stronger arithmetic match with the invoice line total.
         score -= initialRegion.length - region.length;
+        if (initialRegion.length <= columns.length &&
+            region.length < initialRegion.length && !matchesCost && !matchesSale) {
+          score -= 1000;
+        }
         if (score <= bestScore) continue;
 
         final selected = rtl ? region.take(candidate.length).toList()
