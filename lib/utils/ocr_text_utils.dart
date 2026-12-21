@@ -103,7 +103,12 @@ class OcrTextUtils {
     // Never interpret dates, invoice numbers, phone numbers or store details
     // above the item-table header as product quantities or prices.
     if (header == null) {
-      return OcrInvoiceParseResult(<Map<String, Object?>>[], scan.rejectCode);
+      final labeled = _parseLabeledRows(lines);
+      if (labeled.rows.isNotEmpty) return labeled;
+      return OcrInvoiceParseResult(
+        <Map<String, Object?>>[],
+        _labeledRejectCode(lines) ?? scan.rejectCode,
+      );
     }
 
     final parsed = <Map<String, Object?>>[];
@@ -116,7 +121,123 @@ class OcrTextUtils {
       parsed.add(row);
       if (parsed.length >= 100) break;
     }
-    return OcrInvoiceParseResult(parsed, null);
+    if (parsed.isNotEmpty) return OcrInvoiceParseResult(parsed, null);
+
+    // Some OCR engines preserve labeled fields per item instead of a table header.
+    final labeled = _parseLabeledRows(lines);
+    return labeled.rows.isNotEmpty
+        ? labeled
+        : OcrInvoiceParseResult(<Map<String, Object?>>[], _labeledRejectCode(lines) ?? scan.rejectCode);
+  }
+
+  /// Reads invoices whose OCR text puts the field label beside every value,
+  /// for example: "- Milk | Qty: 10 | Purchase price: 820 | Total: 8,200".
+  /// Field order is irrelevant; a purchase price is mandatory and is never
+  /// inferred from a line total or a selling price.
+  static OcrInvoiceParseResult _parseLabeledRows(List<String> lines) {
+    final rows = <Map<String, Object?>>[];
+    for (final rawLine in lines) {
+      var line = normalizeDigits(rawLine).trim();
+      if (line.length < 4 || InvoiceColumns.isSummaryLabel(line)) continue;
+      line = line.replaceFirst(RegExp(r'^[-•*]+\\s*'), '');
+      final parts = line.split(RegExp(r'\\s*[|;]\\s*'));
+      if (parts.length < 3) continue;
+
+      String? name;
+      double? quantity;
+      double? purchasePrice;
+      double? unitPrice;
+      double? salePrice;
+      double? total;
+      for (var i = 0; i < parts.length; i++) {
+        final part = parts[i].trim();
+        if (part.isEmpty) continue;
+        final separator = part.indexOf(RegExp(r'[:：]'));
+        if (separator < 0) {
+          if (i == 0 && name == null) name = part;
+          continue;
+        }
+        final label = part.substring(0, separator).trim();
+        final value = part.substring(separator + 1).trim();
+        final kind = InvoiceColumns.classifyCell(label);
+        if (kind == InvoiceColumn.name) {
+          name = value;
+          continue;
+        }
+        final number = parseLocalizedNumber(value);
+        if (number == null) continue;
+        switch (kind) {
+          case InvoiceColumn.quantity:
+            quantity ??= number;
+            break;
+          case InvoiceColumn.purchasePrice:
+            purchasePrice ??= number;
+            break;
+          case InvoiceColumn.unitPrice:
+            unitPrice ??= number;
+            break;
+          case InvoiceColumn.sellPrice:
+            salePrice ??= number;
+            break;
+          case InvoiceColumn.total:
+            total ??= number;
+            break;
+          case InvoiceColumn.name:
+          case InvoiceColumn.tax:
+            break;
+        }
+      }
+
+      final cost = purchasePrice ?? unitPrice;
+      final cleanName = (name ?? '').replaceFirst(RegExp(r'^\\d+\\s*[.):]\\s*'), '').trim();
+      if (cleanName.length < 2 || !_letter.hasMatch(cleanName) ||
+          quantity == null || quantity <= 0 || cost == null || cost < 0) {
+        continue;
+      }
+      final matches = total == null
+          ? null
+          : (quantity * cost - total).abs() <= (total.abs() * 0.01).clamp(0.05, 1.0);
+      final matchesSale = total != null && salePrice != null && matches == false &&
+          (quantity * salePrice - total).abs() <= (total.abs() * 0.01).clamp(0.05, 1.0);
+      rows.add({
+        'product_name': cleanName,
+        'quantity': quantity,
+        'unit_cost': cost,
+        'purchase_price': cost,
+        'sale_price': salePrice,
+        'price_source': purchasePrice != null ? 'purchase' : 'unit',
+        'ocr_line_total': total,
+        'ocr_total_matches': matches,
+        'total_matches_sale_price': matchesSale,
+        'warnings': <String>[
+          if (matches == false) 'total_mismatch',
+          if (matchesSale) 'total_matches_sale_price',
+        ],
+        'has_detected_header': false,
+      });
+      if (rows.length >= 100) break;
+    }
+    return OcrInvoiceParseResult(rows, null);
+  }
+
+  static String? _labeledRejectCode(List<String> lines) {
+    var hasQuantity = false;
+    var hasSalePrice = false;
+    var hasTotal = false;
+    for (final rawLine in lines) {
+      final parts = rawLine.split(RegExp(r'\\s*[|;]\\s*'));
+      for (final part in parts) {
+        final separator = part.indexOf(RegExp(r'[:：]'));
+        if (separator < 0) continue;
+        final kind = InvoiceColumns.classifyCell(part.substring(0, separator).trim());
+        hasQuantity |= kind == InvoiceColumn.quantity;
+        hasSalePrice |= kind == InvoiceColumn.sellPrice;
+        hasTotal |= kind == InvoiceColumn.total;
+      }
+    }
+    if (hasQuantity && hasSalePrice) return 'only_sale_price';
+    if (hasQuantity && hasTotal) return 'no_purchase_price';
+    return null;
   }
 
   /// Finds the item-table header. A header is accepted only when it has a
