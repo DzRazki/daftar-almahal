@@ -321,14 +321,6 @@ class _InvoicePhotoImportPageState extends State<InvoicePhotoImportPage> {
         ),
         if (_recognizedText.text.isNotEmpty) ...[
           SizedBox(height: 14),
-          Card(
-            child: ListTile(
-              leading: Icon(Icons.store_outlined),
-              title: Text(AppStrings.current('المورد المحدد')),
-              subtitle: Text(widget.supplierName),
-              dense: true,
-            ),
-          ),
           TextField(
             controller: _invoiceNumber,
             decoration: InputDecoration(labelText: AppStrings.current('رقم الفاتورة المستخرج (قابل للتعديل)'), border: OutlineInputBorder()),
