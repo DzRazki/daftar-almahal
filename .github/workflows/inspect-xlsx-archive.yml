@@ -124,7 +124,7 @@ jobs:
           build = root / ".github/workflows/build.yml"
           build_text = build.read_text(encoding="utf-8")
           step = """      - name: Verify OCR models match tessdata_config.json
-        run: bash tool/verify_tessdata.sh
+                  run: bash tool/verify_tessdata.sh
           """
           if "bash tool/verify_tessdata.sh" not in build_text:
               anchor = "      - name: Analyze"
