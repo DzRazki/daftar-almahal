@@ -59,7 +59,7 @@ class _InvoiceExcelImportPageState extends State<InvoiceExcelImportPage> {
       final headers = rows[r].map((cell) => cell?.value?.toString() ?? '').toList();
       final n = _findColumn(headers, ['اسم الصنف', 'المنتج', 'الصنف', 'product', 'designation', 'article', 'libelle']);
       final q = _findColumn(headers, ['الكمية', 'quantite', 'quantity', 'qte', 'qty']);
-      final p = _findColumn(headers, ['سعر الشراء', 'ثمن الشراء', 'سعر التكلفة', 'سعر الوحدة', 'prix achat', "prix d'achat", 'prix unitaire', 'unit price', 'purchase price', 'unit cost', 'cout unitaire']);
+      final p = _findColumn(headers, ['سعر الشراء', 'ثمن الشراء', 'سعر التكلفة', 'سعر الوحدة', 'prix achat', "prix d'achat", 'prix unitaire', 'p.u', 'p u', 'pu', 'unit price', 'purchase price', 'unit cost', 'cout unitaire']);
       if (n != null && q != null && p != null) {
         headerIndex = r;
         nameCol = n;
