@@ -1,5 +1,6 @@
 // ignore_for_file: use_build_context_synchronously, deprecated_member_use, prefer_const_constructors
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart' hide Text;
 import '../widgets/auto_text.dart';
@@ -16,6 +17,13 @@ class InvoicePhotoImportPage extends StatefulWidget {
 
   @override
   State<InvoicePhotoImportPage> createState() => _InvoicePhotoImportPageState();
+}
+
+class _OcrWord {
+  final String text;
+  final Rect bounds;
+  final double confidence;
+  const _OcrWord(this.text, this.bounds, this.confidence);
 }
 
 class _InvoiceDraftLine {
@@ -51,6 +59,61 @@ class _InvoicePhotoImportPageState extends State<InvoicePhotoImportPage> {
   XFile? _image;
   bool _reading = false;
   String? _error;
+  final List<_OcrWord> _ocrWords = [];
+  Size? _ocrPageSize;
+  int? _selectedWordIndex;
+  String _mappingTarget = 'invoiceNumber';
+
+  String _htmlText(String html) => html
+      .replaceAll(RegExp(r'<br\\s*/?>', caseSensitive: false), '\\n')
+      .replaceAll(RegExp(r'</(p|div|li|h[1-6])>', caseSensitive: false), '\\n')
+      .replaceAll(RegExp(r'<[^>]+>'), ' ')
+      .replaceAll('&nbsp;', ' ').replaceAll('&amp;', '&')
+      .replaceAll('&lt;', '<').replaceAll('&gt;', '>')
+      .replaceAll('&quot;', '"').replaceAll('&#39;', "'")
+      .replaceAll(RegExp(r'[ \\t]+'), ' ')
+      .replaceAll(RegExp(r' *\\n *'), '\\n').trim();
+
+  void _parseHocr(String hocr) {
+    _ocrWords.clear();
+    _ocrPageSize = null;
+    final pageMatch = RegExp(r"class=['\"][^'\"]*ocr_page[^'\"]*['\"][^>]*title=['\"]([^'\"]+)['\"]", caseSensitive: false).firstMatch(hocr);
+    if (pageMatch != null) {
+      final b = RegExp(r'bbox\\s+(\\d+)\\s+(\\d+)\\s+(\\d+)\\s+(\\d+)').firstMatch(pageMatch.group(1)!);
+      if (b != null) _ocrPageSize = Size((int.parse(b.group(3)!) - int.parse(b.group(1)!)).toDouble(), (int.parse(b.group(4)!) - int.parse(b.group(2)!)).toDouble());
+    }
+    for (final m in RegExp(r'<span\\b([^>]*)>(.*?)</span>', caseSensitive: false, dotAll: true).allMatches(hocr)) {
+      final attrs = m.group(1)!;
+      if (!RegExp(r"class=['\"][^'\"]*ocrx_word", caseSensitive: false).hasMatch(attrs)) continue;
+      final title = RegExp(r"title=['\"]([^'\"]+)['\"]", caseSensitive: false).firstMatch(attrs)?.group(1);
+      if (title == null) continue;
+      final b = RegExp(r'bbox\\s+(\\d+)\\s+(\\d+)\\s+(\\d+)\\s+(\\d+)', caseSensitive: false).firstMatch(title);
+      if (b == null) continue;
+      final x1 = double.parse(b.group(1)!); final y1 = double.parse(b.group(2)!);
+      final x2 = double.parse(b.group(3)!); final y2 = double.parse(b.group(4)!);
+      final word = _htmlText(m.group(2)!);
+      if (word.isEmpty || x2 <= x1 || y2 <= y1) continue;
+      final confidence = double.tryParse(RegExp(r'x_wconf\\s+(\\d+(?:\\.\\d+)?)').firstMatch(title)?.group(1) ?? '') ?? 0;
+      _ocrWords.add(_OcrWord(word, Rect.fromLTRB(x1, y1, x2, y2), confidence));
+    }
+    if (_ocrPageSize == null && _ocrWords.isNotEmpty) {
+      _ocrPageSize = Size(_ocrWords.map((w) => w.bounds.right).reduce(math.max), _ocrWords.map((w) => w.bounds.bottom).reduce(math.max));
+    }
+  }
+
+  void _applySelectedWord() {
+    final index = _selectedWordIndex;
+    if (index == null || index >= _ocrWords.length) return;
+    final value = _ocrWords[index].text.trim();
+    switch (_mappingTarget) {
+      case 'invoiceNumber': _invoiceNumber.text = value; break;
+      case 'supplierName': _supplierFields['name']!.text = value; break;
+      case 'supplierPhone': _supplierFields['phone']!.text = value; break;
+      case 'supplierNif': _supplierFields['nif']!.text = value; break;
+      case 'newProduct': final line = _InvoiceDraftLine(); line.name.text = value; setState(() => _lines.add(line)); break;
+    }
+    setState(() => _selectedWordIndex = null);
+  }
 
   String _normalizeDigits(String value) => OcrTextUtils.normalizeDigits(value);
 
@@ -148,7 +211,7 @@ class _InvoicePhotoImportPageState extends State<InvoicePhotoImportPage> {
     if (picked == null || !mounted) return;
     setState(() { _image = picked; _reading = true; _error = null; });
     try {
-      final text = await TesseractOcr.extractText(
+      final hocr = await TesseractOcr.extractHocr(
         picked.path,
         config: OCRConfig(
           language: 'ara+fra+eng',
@@ -157,9 +220,12 @@ class _InvoicePhotoImportPageState extends State<InvoicePhotoImportPage> {
         ),
       );
       if (!mounted) return;
+      _parseHocr(hocr);
+      final text = _htmlText(hocr);
       _recognizedText.text = text;
       _parseRecognizedText(text);
-      if (text.trim().isEmpty) _error = 'لم نتمكن من قراءة النص. جرّب صورة أوضح وبإضاءة جيدة.';
+      if (text.trim().isEmpty) _error = AppStrings.current('لم نتمكن من قراءة النص. جرّب صورة أوضح وبإضاءة جيدة.');
+      else if (_ocrWords.isEmpty) _error = AppStrings.current('تم استخراج النص لكن تعذر تحديد مواقع الكلمات؛ يمكنك مراجعة النص وإدخال القيم يدوياً.');
     } catch (e) {
       if (!mounted) return;
       _error = 'تعذرت قراءة الصورة: $e';
@@ -220,7 +286,39 @@ class _InvoicePhotoImportPageState extends State<InvoicePhotoImportPage> {
         )),
         if (_image != null) ...[
           SizedBox(height: 12),
-          ClipRRect(borderRadius: BorderRadius.circular(14), child: Image.file(File(_image!.path), height: 190, fit: BoxFit.contain)),
+          if (_ocrPageSize != null && _ocrPageSize!.width > 0 && _ocrPageSize!.height > 0)
+            ClipRRect(borderRadius: BorderRadius.circular(14), child: AspectRatio(
+              aspectRatio: _ocrPageSize!.width / _ocrPageSize!.height,
+              child: LayoutBuilder(builder: (context, constraints) {
+                final sx = constraints.maxWidth / _ocrPageSize!.width;
+                final sy = constraints.maxHeight / _ocrPageSize!.height;
+                return Stack(fit: StackFit.expand, children: [
+                  Image.file(File(_image!.path), fit: BoxFit.fill),
+                  for (var i = 0; i < _ocrWords.length; i++)
+                    Positioned(left: _ocrWords[i].bounds.left * sx, top: _ocrWords[i].bounds.top * sy, width: math.max(4, _ocrWords[i].bounds.width * sx), height: math.max(8, _ocrWords[i].bounds.height * sy),
+                      child: GestureDetector(onTap: () => setState(() => _selectedWordIndex = i), child: Container(decoration: BoxDecoration(color: _selectedWordIndex == i ? Colors.orange.withOpacity(.45) : Colors.lightBlue.withOpacity(.16), border: Border.all(color: _selectedWordIndex == i ? Colors.deepOrange : Colors.blue, width: _selectedWordIndex == i ? 2 : 1)))),
+                ]);
+              }),
+            ))
+          else
+            ClipRRect(borderRadius: BorderRadius.circular(14), child: Image.file(File(_image!.path), height: 190, fit: BoxFit.contain)),
+          if (_ocrWords.isNotEmpty) ...[
+            SizedBox(height: 8),
+            Text(AppStrings.current('اضغط على كلمة أو رقم داخل الصورة لتحديده وربطه بحقل الفاتورة.')),
+            if (_selectedWordIndex != null) Card(child: Padding(padding: const EdgeInsets.all(10), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Text(AppStrings.current('النص المحدد') + ': ' + _ocrWords[_selectedWordIndex!].text),
+              DropdownButtonFormField<String>(value: _mappingTarget, isExpanded: true, decoration: InputDecoration(labelText: AppStrings.current('ربط النص بالحقل'), border: OutlineInputBorder()),
+                items: [
+                  DropdownMenuItem(value: 'invoiceNumber', child: Text(AppStrings.current('رقم الفاتورة'))),
+                  DropdownMenuItem(value: 'supplierName', child: Text(AppStrings.current('اسم المورد'))),
+                  DropdownMenuItem(value: 'supplierPhone', child: Text(AppStrings.current('رقم الهاتف'))),
+                  DropdownMenuItem(value: 'supplierNif', child: Text(AppStrings.current('الرقم الجبائي NIF'))),
+                  DropdownMenuItem(value: 'newProduct', child: Text(AppStrings.current('اسم صنف جديد'))),
+                ], onChanged: (v) { if (v != null) setState(() => _mappingTarget = v); }),
+              SizedBox(height: 8),
+              FilledButton.icon(onPressed: _applySelectedWord, icon: Icon(Icons.link), label: Text(AppStrings.current('تطبيق الربط'))),
+            ]))),
+          ],
         ],
         if (_reading) Padding(
           padding: EdgeInsets.all(24),
