@@ -173,7 +173,7 @@ class OcrTextUtils {
     if (letters.isEmpty) return null;
     final firstLetter = letters.first.start, lastLetter = letters.last.end;
     final numberPattern = RegExp(
-      r'\d{1,3}(?:[ \u00A0\u202F]\d{3})+(?:[,.]\d{1,3})?|\d+(?:[,.]\d+)?');
+      r'\d{1,3}(?:[ \u00A0\u202F]\d{3})+(?:[,.٫]\d{1,3})?|\d+(?:[,.٫]\d+)?');
     final all = numberPattern.allMatches(line)
         .map((m) => _OcrNumber(m.group(0)!, m.start, m.end)).toList();
     final before = all.where((n) => n.end <= firstLetter).toList();
