@@ -86,4 +86,71 @@ Café 250g | 2 | 300 | 600
     });
 
   });
+
+  group('OCR purchase/selling price safety', () {
+    test('keeps purchase and selling prices separate', () {
+      const text = '''
+Désignation Qté Prix achat Prix vente Total HT
+Sucre 25 80 100 2000
+''';
+      final row = OcrTextUtils.parseInvoiceRows(text).single;
+      expect(row['unit_cost'], 80);
+      expect(row['purchase_price'], 80);
+      expect(row['sale_price'], 100);
+      expect(row['ocr_total_matches'], isTrue);
+    });
+
+    test('refuses a selling-price-only invoice', () {
+      const text = '''
+Désignation Qté Prix vente Total
+Biscuit 10 90 900
+''';
+      expect(OcrTextUtils.parseInvoiceRows(text), isEmpty);
+      expect(OcrTextUtils.parseInvoice(text).rejectCode, 'only_sale_price');
+    });
+
+    test('does not shift total into the missing selling-price column', () {
+      const text = '''
+Désignation Qté Prix achat Prix vente Total
+Lait 10 90 900
+''';
+      final row = OcrTextUtils.parseInvoiceRows(text).single;
+      expect(row['unit_cost'], 90);
+      expect(row['sale_price'], isNull);
+      expect(row['ocr_line_total'], 900);
+      expect(row['ocr_total_matches'], isTrue);
+    });
+
+    test('warns when the line total matches quantity times selling price', () {
+      const text = '''
+Désignation Qté Prix achat Prix vente Total
+Jus 6 120 180 1080
+''';
+      final row = OcrTextUtils.parseInvoiceRows(text).single;
+      expect(row['unit_cost'], 120);
+      expect(row['sale_price'], 180);
+      expect(row['ocr_total_matches'], isFalse);
+      expect(row['total_matches_sale_price'], isTrue);
+    });
+
+    test('parses Arabic RTL rows and Arabic-Indic digits', () {
+      const text = '''
+المجموع الكمية سعر الشراء سعر البيع اسم الصنف
+600 ١٠ ٦٠ ٩٠ بسكويت
+''';
+      final row = OcrTextUtils.parseInvoiceRows(text).single;
+      expect(row['quantity'], 10);
+      expect(row['unit_cost'], 60);
+      expect(row['sale_price'], 90);
+      expect(row['ocr_line_total'], 600);
+    });
+
+    test('parses localized decimal and grouped amounts', () {
+      expect(OcrTextUtils.parseLocalizedNumber('1,250.50'), 1250.5);
+      expect(OcrTextUtils.parseLocalizedNumber('1.250,00'), 1250);
+      expect(OcrTextUtils.parseLocalizedNumber('0,125'), 0.125);
+      expect(OcrTextUtils.parseLocalizedNumber('١٢٣٫٥'), 123.5);
+    });
+  });
+
 }
