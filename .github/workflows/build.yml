@@ -150,6 +150,8 @@ jobs:
           test -s assets/tessdata/ara.traineddata
           test -s assets/tessdata/fra.traineddata
           test -s assets/tessdata/eng.traineddata
+      - name: Verify OCR models match tessdata_config.json
+        run: bash tool/verify_tessdata.sh
       - name: Analyze
         # Keep warnings and errors fatal; existing informational lints should not block CI.
         run: flutter analyze --no-fatal-infos
