@@ -701,6 +701,7 @@ class AppDatabase {
         } else {
           final name = (line['product_name'] ?? line['name'] ?? '').toString().trim();
           final barcode = (line['barcode'] ?? '').toString().trim();
+          final category = (line['category'] ?? '').toString().trim();
           final sellPrice = (line['sell_price'] as num?)?.toDouble() ?? 0.0;
           if (name.isEmpty) throw ArgumentError('اسم الصنف الجديد مطلوب');
 
