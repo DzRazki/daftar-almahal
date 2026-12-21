@@ -66,12 +66,12 @@ class _InvoicePhotoImportPageState extends State<InvoicePhotoImportPage> {
 
   DateTime? _extractInvoiceDate(String text) {
     final normalized = _normalizeDigits(text);
-    final match = RegExp(r'(?:date\\s*(?:de\\s*)?facture|invoice\\s*date|تاريخ\\s*الفاتورة|تاريخ)\\s*[:：-]?\\s*(\\d{4}[-/.]\\d{1,2}[-/.]\\d{1,2}|\\d{1,2}[-/.]\\d{1,2}[-/.]\\d{4})', caseSensitive: false).firstMatch(normalized);
+    final match = RegExp(r'(?:date\s*(?:de\s*)?facture|invoice\s*date|تاريخ\s*الفاتورة|تاريخ)\s*[:：-]?\s*(\d{4}[-/.]\d{1,2}[-/.]\d{1,2}|\d{1,2}[-/.]\d{1,2}[-/.]\d{4})', caseSensitive: false).firstMatch(normalized);
     if (match == null) return null;
     final raw = match.group(1)!;
     final parts = raw.split(RegExp(r'[-/.]')).map(int.tryParse).toList();
     if (parts.length != 3 || parts.any((part) => part == null)) return null;
-    final iso = RegExp(r'^\\d{4}').hasMatch(raw);
+    final iso = RegExp(r'^\d{4}').hasMatch(raw);
     final year = iso ? parts[0]! : parts[2]!;
     final month = parts[1]!;
     final day = iso ? parts[2]! : parts[0]!;
