@@ -11,12 +11,14 @@ class PurchaseInvoiceFormPage extends StatefulWidget {
   final int supplierId;
   final String supplierName;
   final String? initialInvoiceNumber;
+  final DateTime? initialInvoiceDate;
   final List<Map<String, Object?>> initialItems;
   PurchaseInvoiceFormPage({
     super.key,
     required this.supplierId,
     required this.supplierName,
     this.initialInvoiceNumber,
+    this.initialInvoiceDate,
     this.initialItems = const [],
   });
 
@@ -196,6 +198,7 @@ class _PurchaseInvoiceFormPageState extends State<PurchaseInvoiceFormPage> {
       await AppDatabase.instance.createPurchaseInvoice(
         supplierId: widget.supplierId,
         invoiceNumber: _invoiceNumber.text.trim(),
+        receivedAt: widget.initialInvoiceDate,
         items: items,
       );
       if (mounted) Navigator.pop(context, true);
