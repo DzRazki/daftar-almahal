@@ -705,47 +705,17 @@ class AppDatabase {
           final sellPrice = (line['sell_price'] as num?)?.toDouble() ?? 0.0;
           if (name.isEmpty) throw ArgumentError('اسم الصنف الجديد مطلوب');
 
-          // A product entered as "new" on a later invoice must reuse the
-          // existing catalogue item when its barcode or exact name/category
-          // matches. The invoice item and stock batch remain independent.
-          List<Map<String, Object?>> matches = [];
-          if (barcode.isNotEmpty) {
-            matches = await txn.query(
-              'products',
-              columns: ['id'],
-              where: 'barcode=? AND sell_price=?',
-              whereArgs: [barcode, sellPrice],
-              limit: 1,
-            );
-          }
-          if (matches.isEmpty) {
-            matches = await txn.rawQuery(
-              '''SELECT id FROM products
-                 WHERE lower(trim(name))=lower(trim(?))
-                   AND lower(trim(category))=lower(trim(?))
-                   AND sell_price=?
-                 ORDER BY id LIMIT 1''',
-              [name, category, sellPrice],
-            );
-          }
-          if (matches.isEmpty) {
-            matches = await txn.rawQuery(
-              '''SELECT id FROM products
-                 WHERE lower(trim(name))=lower(trim(?))
-                   AND buy_price=? AND sell_price=?
-                 ORDER BY id LIMIT 1''',
-              [name, unitCost, sellPrice],
-            );
-          }
-          if (matches.isEmpty) {
-            matches = await txn.rawQuery(
-              '''SELECT id FROM products
-                 WHERE lower(trim(name))=lower(trim(?))
-                   AND buy_price=? AND sell_price=?
-                 ORDER BY id LIMIT 1''',
-              [name, unitCost, sellPrice],
-            );
-          }
+          // Catalogue identity is based on the product name, barcode
+          // (when supplied), and sale price. Purchase cost belongs to this
+          // invoice line and must never split otherwise identical products.
+          final matches = await txn.rawQuery(
+            '''SELECT id FROM products
+               WHERE lower(trim(name))=lower(trim(?))
+                 AND trim(COALESCE(barcode, ''))=?
+                 AND sell_price=?
+               ORDER BY id LIMIT 1''',
+            [name, barcode, sellPrice],
+          );
           if (matches.isNotEmpty) {
             productId = matches.first['id'] as int;
             await txn.update('products', {'is_archived': 0, 'updated_at': now}, where: 'id=?', whereArgs: [productId]);
