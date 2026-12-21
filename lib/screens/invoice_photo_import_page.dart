@@ -76,27 +76,34 @@ class _InvoicePhotoImportPageState extends State<InvoicePhotoImportPage> {
 
   String _hocrToText(String hocr) {
     if (_ocrWords.isEmpty) return _htmlText(hocr);
-    final ordered = List<_OcrWord>.from(_ocrWords)
-      ..sort((a, b) {
-        final vertical = a.bounds.center.dy.compareTo(b.bounds.center.dy);
-        return vertical != 0 ? vertical : a.bounds.left.compareTo(b.bounds.left);
-      });
     final lines = <List<_OcrWord>>[];
-    for (final word in ordered) {
-      if (lines.isEmpty) {
-        lines.add([word]);
-        continue;
+    final baselines = <double>[];
+    for (final word in _ocrWords) {
+      var target = -1;
+      var bestDistance = double.infinity;
+      for (var i = 0; i < baselines.length; i++) {
+        final distance = (word.bounds.center.dy - baselines[i]).abs();
+        final tolerance = math.max(5.0, word.bounds.height * 0.65);
+        if (distance <= tolerance && distance < bestDistance) {
+          target = i;
+          bestDistance = distance;
+        }
       }
-      final current = lines.last;
-      final baseline = current.map((w) => w.bounds.center.dy).reduce((x, y) => x + y) / current.length;
-      final tolerance = math.max(5.0, word.bounds.height * 0.65);
-      if ((word.bounds.center.dy - baseline).abs() > tolerance) {
+      if (target < 0) {
         lines.add([word]);
+        baselines.add(word.bounds.center.dy);
       } else {
-        current.add(word);
+        lines[target].add(word);
+        baselines[target] = lines[target]
+            .map((item) => item.bounds.center.dy)
+            .reduce((x, y) => x + y) / lines[target].length;
       }
     }
-    return lines.map((line) => line.map((word) => word.text).join(' ')).join('\n');
+    final order = List<int>.generate(lines.length, (i) => i)
+      ..sort((a, b) => baselines[a].compareTo(baselines[b]));
+    return order
+        .map((i) => lines[i].map((word) => word.text).join(' '))
+        .join('\n');
   }
 
   void _parseHocr(String hocr) {
