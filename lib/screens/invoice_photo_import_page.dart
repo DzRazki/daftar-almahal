@@ -118,7 +118,9 @@ class _InvoicePhotoImportPageState extends State<InvoicePhotoImportPage> {
 
     for (final line in _lines) { line.dispose(); }
     _lines.clear();
-    final parsedRows = OcrTextUtils.parseInvoiceRows(normalized);
+    _error = null;
+    final parseResult = OcrTextUtils.parseInvoice(normalized);
+    final parsedRows = parseResult.rows;
     for (final row in parsedRows) {
       final draft = _InvoiceDraftLine();
       draft.name.text = (row['product_name'] ?? '').toString();
@@ -130,8 +132,14 @@ class _InvoicePhotoImportPageState extends State<InvoicePhotoImportPage> {
       draft.ocrTotalMatches = row['ocr_total_matches'] as bool?;
       _lines.add(draft);
     }
-    if (parsedRows.any((row) => row['ocr_total_matches'] == false)) {
-      _error = 'بعض إجماليات الأسطر لا تطابق الكمية × سعر الوحدة. راجع القيم قبل المتابعة.';
+    if (parsedRows.any((row) => row['total_matches_sale_price'] == true)) {
+      _error = AppStrings.current('تنبيه: إجمالي بعض الأسطر يطابق الكمية × سعر البيع، وليس سعر الشراء. راجع أعمدة الفاتورة قبل المتابعة.');
+    } else if (parsedRows.any((row) => row['ocr_total_matches'] == false)) {
+      _error = AppStrings.current('بعض إجماليات الأسطر لا تطابق الكمية × سعر الشراء. راجع القيم قبل المتابعة.');
+    } else if (parsedRows.isEmpty && parseResult.rejectCode == 'only_sale_price') {
+      _error = AppStrings.current('الفاتورة تحتوي على سعر البيع فقط دون سعر الشراء؛ لم نستورد أي صنف.');
+    } else if (parsedRows.isEmpty && parseResult.rejectCode == 'no_purchase_price') {
+      _error = AppStrings.current('لم نعثر على عمود سعر الشراء في الفاتورة؛ لن نستنتج سعر الشراء من الإجمالي.');
     }
   }
 
