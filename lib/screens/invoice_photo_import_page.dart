@@ -65,35 +65,35 @@ class _InvoicePhotoImportPageState extends State<InvoicePhotoImportPage> {
   String _mappingTarget = 'invoiceNumber';
 
   String _htmlText(String html) => html
-      .replaceAll(RegExp(r'<br\\s*/?>', caseSensitive: false), '\\n')
-      .replaceAll(RegExp(r'</(p|div|li|h[1-6])>', caseSensitive: false), '\\n')
+      .replaceAll(RegExp(r'<br\s*/?>', caseSensitive: false), '\n')
+      .replaceAll(RegExp(r'</(p|div|li|h[1-6])>', caseSensitive: false), '\n')
       .replaceAll(RegExp(r'<[^>]+>'), ' ')
       .replaceAll('&nbsp;', ' ').replaceAll('&amp;', '&')
       .replaceAll('&lt;', '<').replaceAll('&gt;', '>')
       .replaceAll('&quot;', '"').replaceAll('&#39;', "'")
-      .replaceAll(RegExp(r'[ \\t]+'), ' ')
-      .replaceAll(RegExp(r' *\\n *'), '\\n').trim();
+      .replaceAll(RegExp(r'[ \t]+'), ' ')
+      .replaceAll(RegExp(r' *\n *'), '\n').trim();
 
   void _parseHocr(String hocr) {
     _ocrWords.clear();
     _ocrPageSize = null;
     final pageMatch = RegExp(r"class=['\"][^'\"]*ocr_page[^'\"]*['\"][^>]*title=['\"]([^'\"]+)['\"]", caseSensitive: false).firstMatch(hocr);
     if (pageMatch != null) {
-      final b = RegExp(r'bbox\\s+(\\d+)\\s+(\\d+)\\s+(\\d+)\\s+(\\d+)').firstMatch(pageMatch.group(1)!);
+      final b = RegExp(r'bbox\s+(\d+)\s+(\d+)\s+(\d+)\s+(\d+)').firstMatch(pageMatch.group(1)!);
       if (b != null) _ocrPageSize = Size((int.parse(b.group(3)!) - int.parse(b.group(1)!)).toDouble(), (int.parse(b.group(4)!) - int.parse(b.group(2)!)).toDouble());
     }
-    for (final m in RegExp(r'<span\\b([^>]*)>(.*?)</span>', caseSensitive: false, dotAll: true).allMatches(hocr)) {
+    for (final m in RegExp(r'<span\b([^>]*)>(.*?)</span>', caseSensitive: false, dotAll: true).allMatches(hocr)) {
       final attrs = m.group(1)!;
       if (!RegExp(r"class=['\"][^'\"]*ocrx_word", caseSensitive: false).hasMatch(attrs)) continue;
       final title = RegExp(r"title=['\"]([^'\"]+)['\"]", caseSensitive: false).firstMatch(attrs)?.group(1);
       if (title == null) continue;
-      final b = RegExp(r'bbox\\s+(\\d+)\\s+(\\d+)\\s+(\\d+)\\s+(\\d+)', caseSensitive: false).firstMatch(title);
+      final b = RegExp(r'bbox\s+(\d+)\s+(\d+)\s+(\d+)\s+(\d+)', caseSensitive: false).firstMatch(title);
       if (b == null) continue;
       final x1 = double.parse(b.group(1)!); final y1 = double.parse(b.group(2)!);
       final x2 = double.parse(b.group(3)!); final y2 = double.parse(b.group(4)!);
       final word = _htmlText(m.group(2)!);
       if (word.isEmpty || x2 <= x1 || y2 <= y1) continue;
-      final confidence = double.tryParse(RegExp(r'x_wconf\\s+(\\d+(?:\\.\\d+)?)').firstMatch(title)?.group(1) ?? '') ?? 0;
+      final confidence = double.tryParse(RegExp(r'x_wconf\s+(\d+(?:\.\d+)?)').firstMatch(title)?.group(1) ?? '') ?? 0;
       _ocrWords.add(_OcrWord(word, Rect.fromLTRB(x1, y1, x2, y2), confidence));
     }
     if (_ocrPageSize == null && _ocrWords.isNotEmpty) {
@@ -295,7 +295,7 @@ class _InvoicePhotoImportPageState extends State<InvoicePhotoImportPage> {
                 return Stack(fit: StackFit.expand, children: [
                   Image.file(File(_image!.path), fit: BoxFit.fill),
                   for (var i = 0; i < _ocrWords.length; i++)
-                    Positioned(left: _ocrWords[i].bounds.left * sx, top: _ocrWords[i].bounds.top * sy, width: math.max(4, _ocrWords[i].bounds.width * sx), height: math.max(8, _ocrWords[i].bounds.height * sy),
+                    Positioned(left: _ocrWords[i].bounds.left * sx, top: _ocrWords[i].bounds.top * sy, width: math.max(4, _ocrWords[i].bounds.width * sx).toDouble(), height: math.max(8, _ocrWords[i].bounds.height * sy).toDouble(),
                       child: GestureDetector(onTap: () => setState(() => _selectedWordIndex = i), child: Container(decoration: BoxDecoration(color: _selectedWordIndex == i ? Colors.orange.withOpacity(.45) : Colors.lightBlue.withOpacity(.16), border: Border.all(color: _selectedWordIndex == i ? Colors.deepOrange : Colors.blue, width: _selectedWordIndex == i ? 2 : 1)))),
                 ]);
               }),
