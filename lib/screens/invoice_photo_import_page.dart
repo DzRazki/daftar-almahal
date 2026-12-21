@@ -76,36 +76,48 @@ class _InvoicePhotoImportPageState extends State<InvoicePhotoImportPage> {
 
   String _hocrToText(String hocr) {
     final lines = <String>[];
-    final linePattern = RegExp(r'''<span\\b([^>]*class=['\"][^'\"]*ocr_line[^'\"]*['\"][^>]*)>(.*?)</span>''', caseSensitive: false, dotAll: true);
+    final linePattern = RegExp(r'''<span\b([^>]*class=['"][^"]*ocr_line[^"]*['"][^>]*)>(.*?)</span>''', caseSensitive: false, dotAll: true);
     for (final match in linePattern.allMatches(hocr)) {
       final line = _htmlText(match.group(2)!);
       if (line.isNotEmpty) lines.add(line);
     }
-    return lines.isNotEmpty ? lines.join('\\n') : _htmlText(hocr);
+    return lines.isNotEmpty ? lines.join('\n') : _htmlText(hocr);
   }
+
   void _parseHocr(String hocr) {
     _ocrWords.clear();
     _ocrPageSize = null;
-    final pageMatch = RegExp(r"class=['\"][^'\"]*ocr_page[^'\"]*['\"][^>]*title=['\"]([^'\"]+)['\"]", caseSensitive: false).firstMatch(hocr);
+    final pageMatch = RegExp(r'''class=['"][^"]*ocr_page[^"]*['"][^>]*title=['"]([^'"]+)['"]''', caseSensitive: false).firstMatch(hocr);
     if (pageMatch != null) {
       final b = RegExp(r'bbox\s+(\d+)\s+(\d+)\s+(\d+)\s+(\d+)').firstMatch(pageMatch.group(1)!);
-      if (b != null) _ocrPageSize = Size((int.parse(b.group(3)!) - int.parse(b.group(1)!)).toDouble(), (int.parse(b.group(4)!) - int.parse(b.group(2)!)).toDouble());
+      if (b != null) {
+        _ocrPageSize = Size(
+          (int.parse(b.group(3)!) - int.parse(b.group(1)!)).toDouble(),
+          (int.parse(b.group(4)!) - int.parse(b.group(2)!)).toDouble(),
+        );
+      }
     }
-    for (final m in RegExp(r'<span\b([^>]*)>(.*?)</span>', caseSensitive: false, dotAll: true).allMatches(hocr)) {
+    final wordPattern = RegExp(r'''<span\b(?=[^>]*class=['"][^"]*ocrx_word)[^>]*>(.*?)</span>''', caseSensitive: false, dotAll: true);
+    for (final m in wordPattern.allMatches(hocr)) {
       final attrs = m.group(0)!;
-      final title = RegExp(r"title=['\"]([^'\"]+)['\"]", caseSensitive: false).firstMatch(attrs)?.group(1);
+      final title = RegExp(r'''title=['"]([^'"]+)['"]''', caseSensitive: false).firstMatch(attrs)?.group(1);
       if (title == null) continue;
       final b = RegExp(r'bbox\s+(\d+)\s+(\d+)\s+(\d+)\s+(\d+)', caseSensitive: false).firstMatch(title);
       if (b == null) continue;
-      final x1 = double.parse(b.group(1)!); final y1 = double.parse(b.group(2)!);
-      final x2 = double.parse(b.group(3)!); final y2 = double.parse(b.group(4)!);
+      final x1 = double.parse(b.group(1)!);
+      final y1 = double.parse(b.group(2)!);
+      final x2 = double.parse(b.group(3)!);
+      final y2 = double.parse(b.group(4)!);
       final word = _htmlText(m.group(1)!);
       if (word.isEmpty || x2 <= x1 || y2 <= y1) continue;
       final confidence = double.tryParse(RegExp(r'x_wconf\s+(\d+(?:\.\d+)?)').firstMatch(title)?.group(1) ?? '') ?? 0;
       _ocrWords.add(_OcrWord(word, Rect.fromLTRB(x1, y1, x2, y2), confidence));
     }
     if (_ocrPageSize == null && _ocrWords.isNotEmpty) {
-      _ocrPageSize = Size(_ocrWords.map((w) => w.bounds.right).reduce(math.max), _ocrWords.map((w) => w.bounds.bottom).reduce(math.max));
+      _ocrPageSize = Size(
+        _ocrWords.map((w) => w.bounds.right).reduce(math.max),
+        _ocrWords.map((w) => w.bounds.bottom).reduce(math.max),
+      );
     }
   }
 
