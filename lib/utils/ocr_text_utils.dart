@@ -221,7 +221,11 @@ class OcrTextUtils {
       if (candidate.contains(_InvoiceCol.purchase)) score += 8;
       if (matchesCost) score += 100;
       if (matchesSale && !matchesCost) score += 30;
-      if (total != null && !matchesCost && !matchesSale) score -= 5;
+      // If a row has fewer numeric cells than the header, optional sale/total
+      // columns are ambiguous unless arithmetic confirms their positions.
+      // Prefer omitting uncertain optional values over shifting total into sale.
+      if (candidate.contains(_InvoiceCol.sale) && !matchesSale) score -= 12;
+      if (candidate.contains(_InvoiceCol.total) && !matchesCost && !matchesSale) score -= 12;
       if (score <= bestScore) continue;
 
       final selected = rtl ? region.take(candidate.length).toList()
