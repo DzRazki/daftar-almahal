@@ -75,13 +75,28 @@ class _InvoicePhotoImportPageState extends State<InvoicePhotoImportPage> {
       .replaceAll(RegExp(r' *\n *'), '\n').trim();
 
   String _hocrToText(String hocr) {
-    final lines = <String>[];
-    final linePattern = RegExp(r'''<span\b([^>]*class=['"][^"]*ocr_line[^"]*['"][^>]*)>(.*?)</span>''', caseSensitive: false, dotAll: true);
-    for (final match in linePattern.allMatches(hocr)) {
-      final line = _htmlText(match.group(2)!);
-      if (line.isNotEmpty) lines.add(line);
+    if (_ocrWords.isEmpty) return _htmlText(hocr);
+    final ordered = List<_OcrWord>.from(_ocrWords)
+      ..sort((a, b) {
+        final vertical = a.bounds.center.dy.compareTo(b.bounds.center.dy);
+        return vertical != 0 ? vertical : a.bounds.left.compareTo(b.bounds.left);
+      });
+    final lines = <List<_OcrWord>>[];
+    for (final word in ordered) {
+      if (lines.isEmpty) {
+        lines.add([word]);
+        continue;
+      }
+      final current = lines.last;
+      final baseline = current.map((w) => w.bounds.center.dy).reduce((x, y) => x + y) / current.length;
+      final tolerance = math.max(5.0, word.bounds.height * 0.65);
+      if ((word.bounds.center.dy - baseline).abs() > tolerance) {
+        lines.add([word]);
+      } else {
+        current.add(word);
+      }
     }
-    return lines.isNotEmpty ? lines.join('\n') : _htmlText(hocr);
+    return lines.map((line) => line.map((word) => word.text).join(' ')).join('\n');
   }
 
   void _parseHocr(String hocr) {
