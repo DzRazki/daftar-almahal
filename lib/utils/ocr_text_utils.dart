@@ -175,8 +175,9 @@ class OcrTextUtils {
 
     // Keep space-separated number groups separate initially. For example,
     // "2 150,00" can mean quantity 2 + unit price 150,00, not 2150,00.
+    final normalizedLine = normalizeDigits(line);
     final numberPattern = RegExp(r'\d+(?:[,.٫]\d+)?');
-    final all = numberPattern.allMatches(line)
+    final all = numberPattern.allMatches(normalizedLine)
         .map((m) => _OcrNumber(m.group(0)!, m.start, m.end)).toList();
     final before = all.where((n) => n.end <= firstLetter).toList();
     final after = all.where((n) => n.start >= lastLetter).toList();
@@ -184,7 +185,7 @@ class OcrTextUtils {
     final initialRegion = rtl ? before : after;
     if (initialRegion.length < 2) return null;
 
-    final variants = _numberVariants(line, initialRegion, columns.length);
+    final variants = _numberVariants(normalizedLine, initialRegion, columns.length);
     if (variants.isEmpty) return null;
     Map<String, Object?>? best;
     num bestScore = -999999;
