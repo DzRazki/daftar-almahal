@@ -1,4 +1,4 @@
-name: Inspect uploaded XLSX merge archive
+name: Inspect and safely apply XLSX merge archive
 on:
   push:
     branches:
@@ -8,13 +8,16 @@ on:
       - '.github/workflows/inspect-xlsx-archive.yml'
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write
   actions: write
 jobs:
-  inspect:
+  inspect-and-merge:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: fix-invoice-xlsx-import
+          persist-credentials: true
       - name: Verify and extract archive
         run: |
           test -s xlsx-ocr-safe-merge.zip
@@ -22,7 +25,132 @@ jobs:
           mkdir -p extracted
           unzip -q xlsx-ocr-safe-merge.zip -d extracted
           echo "Archive contents:"
-          find extracted -type f -printf '%P (%s bytes)\n' | sort
+          find extracted -type f -printf '%P (%s bytes)\\n' | sort
+      - name: Apply compatible XLSX and OCR changes
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re, shutil, sys
+
+          root = Path(".")
+          src = root / "extracted" / "new-files"
+          required = [
+              "lib/utils/xlsx_reader.dart",
+              "lib/utils/invoice_columns.dart",
+              "lib/utils/invoice_sheet_parser.dart",
+              "lib/utils/ocr_text_utils.dart",
+              "lib/screens/invoice_excel_import_page.dart",
+              "test/xlsx_reader_test.dart",
+              "test/invoice_sheet_parser_test.dart",
+              "test/ocr_text_utils_test.dart",
+          ]
+          missing = [p for p in required if not (src / p).is_file()]
+          if missing:
+              raise SystemExit("Archive missing required files: " + ", ".join(missing))
+
+          # Copy the archive's explicitly scoped source, tests, and fixtures.
+          for folder in ("lib", "test"):
+              source = src / folder
+              if source.exists():
+                  for item in source.rglob("*"):
+                      if item.is_file():
+                          target = root / folder / item.relative_to(source)
+                          target.parent.mkdir(parents=True, exist_ok=True)
+                          shutil.copy2(item, target)
+          tool_src = src / "tool"
+          if tool_src.exists():
+              for item in tool_src.iterdir():
+                  if item.is_file():
+                      target = root / "tool" / item.name
+                      target.parent.mkdir(parents=True, exist_ok=True)
+                      shutil.copy2(item, target)
+
+          # Keep the current excel_community dependency for customer export;
+          # only replace the XLSX read path in inventory import.
+          inventory_path = root / "lib/screens/inventory_screen.dart"
+          inventory = inventory_path.read_text(encoding="utf-8")
+          inventory = inventory.replace(
+              "import 'package:excel_community/excel_community.dart';",
+              "import '../utils/ocr_text_utils.dart';\\nimport '../utils/xlsx_reader.dart';",
+          )
+          start = inventory.find("   final workbook=Excel.decodeBytes(bytes);")
+          end = inventory.find("   var imported=0;", start)
+          if start < 0 or end < 0:
+              raise SystemExit("Could not locate inventory XLSX decode block; refusing a partial rewrite.")
+          replacement = """   final workbook=XlsxReader.read(bytes);
+             if(workbook.sheets.isEmpty)throw Exception('ملف Excel لا يحتوي على أوراق بيانات');
+             final sheet=workbook.sheets.first;
+             if(sheet.rows.length<2)throw Exception('لا توجد منتجات في الملف');
+             String cellText(List<XlsxCell> row,int index)=>index<row.length?row[index].text.trim():'';
+             double number(List<XlsxCell> row,int index,[double fallback=0]){
+              if(index>=row.length)return fallback;
+              final cell=row[index];
+              return cell.number??OcrTextUtils.parseLocalizedNumber(cell.text)??fallback;
+             }
+          """
+          inventory = inventory[:start] + replacement + inventory[end:]
+          inventory_path.write_text(inventory, encoding="utf-8")
+
+          # Add only missing translation rows; preserve all existing catalog entries.
+          strings_path = root / "lib/services/app_strings.dart"
+          strings = strings_path.read_text(encoding="utf-8")
+          snippet = root / "extracted/snippets/app_strings_rows_to_append.txt"
+          if snippet.is_file():
+              rows = []
+              for line in snippet.read_text(encoding="utf-8").splitlines():
+                  if not line.lstrip().startswith("'"):
+                      continue
+                  match = re.match(r"\\s*'((?:\\\\.|[^'])*)'\\s*:", line)
+                  if match and ("'" + match.group(1) + "'") not in strings:
+                      rows.append(line)
+              if rows:
+                  marker = re.search(r"(?m)^  };", strings)
+                  if not marker:
+                      raise SystemExit("Could not locate AppStrings._catalog closing brace.")
+                  strings = strings[:marker.start()] + "\\n" + "\\n".join(rows) + "\\n" + strings[marker.start():]
+                  strings_path.write_text(strings, encoding="utf-8")
+
+          # Keep downloaded traineddata out of Git while tracking the directory.
+          gitignore = root / ".gitignore"
+          ignore_line = "assets/tessdata/*.traineddata"
+          old_ignore = gitignore.read_text(encoding="utf-8") if gitignore.exists() else ""
+          if ignore_line not in old_ignore:
+              gitignore.write_text(old_ignore.rstrip() + "\\n\\n# Downloaded Tesseract language data\\n" + ignore_line + "\\n", encoding="utf-8")
+          keep = root / "assets/tessdata/.gitkeep"
+          keep.parent.mkdir(parents=True, exist_ok=True)
+          keep.touch(exist_ok=True)
+
+          # Insert the model verifier before analysis without replacing the existing build workflow.
+          build = root / ".github/workflows/build.yml"
+          build_text = build.read_text(encoding="utf-8")
+          step = """      - name: Verify OCR models match tessdata_config.json
+                run: bash tool/verify_tessdata.sh
+          """
+          if "bash tool/verify_tessdata.sh" not in build_text:
+              anchor = "      - name: Analyze"
+              if anchor not in build_text:
+                  raise SystemExit("Could not locate Analyze step in build.yml.")
+              build_text = build_text.replace(anchor, step + anchor, 1)
+              build.write_text(build_text, encoding="utf-8")
+
+          print("Merged XLSX reader, invoice parser, OCR parser, fixtures, tests, and model checks.")
+          PY
+      - name: Review merge scope
+        run: |
+          git status --short
+          git diff --check
+          git diff --stat
+      - name: Commit merged changes
+        run: |
+          if [ -n "$(git status --porcelain)" ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add .gitignore .github/workflows/build.yml lib test tool assets/tessdata/.gitkeep
+            git commit -m "Integrate safe XLSX reader and invoice parsing tests"
+            git push origin HEAD:fix-invoice-xlsx-import
+          else
+            echo "No source changes to commit."
+          fi
       - uses: actions/upload-artifact@v4
         with:
           name: xlsx-ocr-safe-merge-extracted
