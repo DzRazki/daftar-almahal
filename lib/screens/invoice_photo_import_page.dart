@@ -37,6 +37,7 @@ class _InvoiceDraftLine {
 class _InvoicePhotoImportPageState extends State<InvoicePhotoImportPage> {
   final _picker = ImagePicker();
   final _invoiceNumber = TextEditingController();
+  final _invoiceDate = TextEditingController();
   final _recognizedText = TextEditingController();
   final List<_InvoiceDraftLine> _lines = [];
   XFile? _image;
@@ -63,14 +64,37 @@ class _InvoicePhotoImportPageState extends State<InvoicePhotoImportPage> {
     }
   }
 
+  DateTime? _extractInvoiceDate(String text) {
+    final normalized = _normalizeDigits(text);
+    final match = RegExp(r'(?:date\\s*(?:de\\s*)?facture|invoice\\s*date|تاريخ\\s*الفاتورة|تاريخ)\\s*[:：-]?\\s*(\\d{4}[-/.]\\d{1,2}[-/.]\\d{1,2}|\\d{1,2}[-/.]\\d{1,2}[-/.]\\d{4})', caseSensitive: false).firstMatch(normalized);
+    if (match == null) return null;
+    final raw = match.group(1)!;
+    final parts = raw.split(RegExp(r'[-/.]')).map(int.tryParse).toList();
+    if (parts.length != 3 || parts.any((part) => part == null)) return null;
+    final iso = RegExp(r'^\\d{4}').hasMatch(raw);
+    final year = iso ? parts[0]! : parts[2]!;
+    final month = parts[1]!;
+    final day = iso ? parts[2]! : parts[0]!;
+    final date = DateTime(year, month, day);
+    if (date.year != year || date.month != month || date.day != day) return null;
+    return date;
+  }
+
   void _parseRecognizedText(String text) {
     _invoiceNumber.clear();
+    _invoiceDate.clear();
     final normalized = _normalizeDigits(text);
     final numberMatch = RegExp(
       r'(?:facture|invoice|فاتورة|رقم\s*الفاتورة)\s*(?:n[°ºo]?\s*)?[:#\-]?\s*([A-Z0-9][A-Z0-9./\-]{2,})',
       caseSensitive: false,
     ).firstMatch(normalized);
     if (numberMatch != null) _invoiceNumber.text = numberMatch.group(1) ?? '';
+    final invoiceDate = _extractInvoiceDate(normalized);
+    if (invoiceDate != null) {
+      _invoiceDate.text = invoiceDate.year.toString().padLeft(4, '0') + '-' +
+          invoiceDate.month.toString().padLeft(2, '0') + '-' +
+          invoiceDate.day.toString().padLeft(2, '0');
+    }
 
     for (final line in _lines) { line.dispose(); }
     _lines.clear();
@@ -133,6 +157,7 @@ class _InvoicePhotoImportPageState extends State<InvoicePhotoImportPage> {
       (line['unit_cost'] as double) >= 0).toList();
     Navigator.pop(context, <String, Object?>{
       'invoiceNumber': _invoiceNumber.text.trim(),
+      'invoiceDate': DateTime.tryParse(_invoiceDate.text.trim())?.toIso8601String(),
       'items': items,
       'recognizedText': _recognizedText.text,
     });
@@ -141,6 +166,7 @@ class _InvoicePhotoImportPageState extends State<InvoicePhotoImportPage> {
   @override
   void dispose() {
     _invoiceNumber.dispose();
+    _invoiceDate.dispose();
     _recognizedText.dispose();
     for (final line in _lines) { line.dispose(); }
     super.dispose();
@@ -187,6 +213,12 @@ class _InvoicePhotoImportPageState extends State<InvoicePhotoImportPage> {
         if (_recognizedText.text.isNotEmpty) ...[
           SizedBox(height: 14),
           TextField(controller: _invoiceNumber, decoration: InputDecoration(labelText: AppStrings.current('رقم الفاتورة المستخرج (قابل للتعديل)'), border: OutlineInputBorder())),
+          SizedBox(height: 10),
+          TextField(
+            controller: _invoiceDate,
+            keyboardType: TextInputType.datetime,
+            decoration: InputDecoration(labelText: AppStrings.current('تاريخ الفاتورة المستخرج (YYYY-MM-DD قابل للتعديل)'), border: OutlineInputBorder()),
+          ),
           SizedBox(height: 14),
           Row(children: [
             Expanded(child: Text(AppStrings.current('الأصناف المقترحة — راجع كل قيمة'), style: TextStyle(fontWeight: FontWeight.bold))),
