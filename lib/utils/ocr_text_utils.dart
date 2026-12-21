@@ -169,7 +169,7 @@ class OcrTextUtils {
   }
 
   static Map<String, Object?>? _parseRow(String line, List<_InvoiceCol> columns) {
-    final letters = RegExp(r'[A-Za-z\u00C0-\u024F\u0600-\u06FF]').allMatches(line).toList();
+    final letters = RegExp(r'[A-Za-z\u00C0-\u024F\u0621-\u064A\u066E-\u06D3\u06FA-\u06FC]').allMatches(line).toList();
     if (letters.isEmpty) return null;
     final firstLetter = letters.first.start, lastLetter = letters.last.end;
 
