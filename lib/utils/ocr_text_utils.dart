@@ -184,6 +184,7 @@ class OcrTextUtils {
             break;
           case InvoiceColumn.name:
           case InvoiceColumn.tax:
+          case null:
             break;
         }
       }
