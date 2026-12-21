@@ -76,12 +76,12 @@ class OcrTextUtils {
 
   static const Map<_InvoiceCol, List<String>> _aliases = {
     _InvoiceCol.quantity: ['quantite', 'quantity', 'qte', 'qty', 'الكمية', 'كمية', 'العدد'],
-    _InvoiceCol.purchase: ['prix d achat', 'prix achat', 'purchase price', 'purchase cost',
+    _InvoiceCol.purchase: ['prix d achat', 'prix achat', 'p a', 'purchase price', 'purchase cost',
       'buying price', 'cost price', 'unit cost', 'cout unitaire', 'prix de revient',
       'سعر الشراء', 'ثمن الشراء', 'سعر التكلفة', 'تكلفة الوحدة'],
     _InvoiceCol.sale: ['prix de vente', 'prix vente', 'prix public', 'selling price',
       'sales price', 'sale price', 'retail price', 'سعر البيع', 'ثمن البيع', 'سعر المستهلك'],
-    _InvoiceCol.unit: ['prix unitaire', 'unit price', 'prix unit', 'pu', 'price',
+    _InvoiceCol.unit: ['prix unitaire', 'unit price', 'prix unit', 'p u', 'pu', 'price',
       'prix', 'سعر الوحدة', 'ثمن الوحدة', 'سعر الواحدة', 'سعر القطعة', 'الثمن', 'السعر'],
     _InvoiceCol.total: ['total ht', 'total ttc', 'line total', 'subtotal', 'total',
       'montant', 'amount', 'المجموع', 'الاجمالي', 'الإجمالي', 'المبلغ'],
