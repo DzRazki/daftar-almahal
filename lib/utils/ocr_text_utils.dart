@@ -227,6 +227,9 @@ class OcrTextUtils {
       if (candidate.contains(_InvoiceCol.sale) && !matchesSale) score -= 12;
       if (candidate.contains(_InvoiceCol.total) && !matchesCost && !matchesSale) score -= 12;
       if (score <= bestScore) continue;
+      final optionalAmbiguous = region.length < columns.length &&
+          ((candidate.contains(_InvoiceCol.sale) && !matchesSale) ||
+           (candidate.contains(_InvoiceCol.total) && !matchesCost && !matchesSale));
 
       final selected = rtl ? region.take(candidate.length).toList()
           : region.skip(region.length - candidate.length).toList();
