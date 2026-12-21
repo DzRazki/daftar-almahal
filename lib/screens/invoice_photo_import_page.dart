@@ -130,8 +130,8 @@ class _InvoicePhotoImportPageState extends State<InvoicePhotoImportPage> {
     }
     if (_ocrPageSize == null && _ocrWords.isNotEmpty) {
       _ocrPageSize = Size(
-        _ocrWords.map((w) => w.bounds.right).reduce(math.max),
-        _ocrWords.map((w) => w.bounds.bottom).reduce(math.max),
+        _ocrWords.map((w) => w.bounds.right).reduce((x, y) => math.max(x, y).toDouble()),
+        _ocrWords.map((w) => w.bounds.bottom).reduce((x, y) => math.max(x, y).toDouble()),
       );
     }
   }
