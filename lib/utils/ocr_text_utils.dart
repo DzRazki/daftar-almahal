@@ -279,7 +279,7 @@ class OcrTextUtils {
       for (var i = tokens.length - 2; i >= 0; i--) {
         final left = tokens[i], right = tokens[i + 1];
         final gap = line.substring(left.end, right.start);
-        if (gap.isEmpty || !RegExp(r'^\d{1,3}$').hasMatch(left.text) ||
+        if (!gap.trim().isEmpty || !RegExp(r'^\d{1,3}$').hasMatch(left.text) ||
             !RegExp(r'^\d{3}(?:[,.٫]\d{1,3})?$').hasMatch(right.text)) {
           continue;
         }
