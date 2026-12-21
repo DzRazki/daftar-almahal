@@ -74,6 +74,15 @@ class _InvoicePhotoImportPageState extends State<InvoicePhotoImportPage> {
       .replaceAll(RegExp(r'[ \t]+'), ' ')
       .replaceAll(RegExp(r' *\n *'), '\n').trim();
 
+  String _hocrToText(String hocr) {
+    final lines = <String>[];
+    final linePattern = RegExp(r'''<span\\b([^>]*class=['\"][^'\"]*ocr_line[^'\"]*['\"][^>]*)>(.*?)</span>''', caseSensitive: false, dotAll: true);
+    for (final match in linePattern.allMatches(hocr)) {
+      final line = _htmlText(match.group(2)!);
+      if (line.isNotEmpty) lines.add(line);
+    }
+    return lines.isNotEmpty ? lines.join('\\n') : _htmlText(hocr);
+  }
   void _parseHocr(String hocr) {
     _ocrWords.clear();
     _ocrPageSize = null;
@@ -83,15 +92,14 @@ class _InvoicePhotoImportPageState extends State<InvoicePhotoImportPage> {
       if (b != null) _ocrPageSize = Size((int.parse(b.group(3)!) - int.parse(b.group(1)!)).toDouble(), (int.parse(b.group(4)!) - int.parse(b.group(2)!)).toDouble());
     }
     for (final m in RegExp(r'<span\b([^>]*)>(.*?)</span>', caseSensitive: false, dotAll: true).allMatches(hocr)) {
-      final attrs = m.group(1)!;
-      if (!RegExp(r"class=['\"][^'\"]*ocrx_word", caseSensitive: false).hasMatch(attrs)) continue;
+      final attrs = m.group(0)!;
       final title = RegExp(r"title=['\"]([^'\"]+)['\"]", caseSensitive: false).firstMatch(attrs)?.group(1);
       if (title == null) continue;
       final b = RegExp(r'bbox\s+(\d+)\s+(\d+)\s+(\d+)\s+(\d+)', caseSensitive: false).firstMatch(title);
       if (b == null) continue;
       final x1 = double.parse(b.group(1)!); final y1 = double.parse(b.group(2)!);
       final x2 = double.parse(b.group(3)!); final y2 = double.parse(b.group(4)!);
-      final word = _htmlText(m.group(2)!);
+      final word = _htmlText(m.group(1)!);
       if (word.isEmpty || x2 <= x1 || y2 <= y1) continue;
       final confidence = double.tryParse(RegExp(r'x_wconf\s+(\d+(?:\.\d+)?)').firstMatch(title)?.group(1) ?? '') ?? 0;
       _ocrWords.add(_OcrWord(word, Rect.fromLTRB(x1, y1, x2, y2), confidence));
@@ -221,7 +229,7 @@ class _InvoicePhotoImportPageState extends State<InvoicePhotoImportPage> {
       );
       if (!mounted) return;
       _parseHocr(hocr);
-      final text = _htmlText(hocr);
+      final text = _hocrToText(hocr);
       _recognizedText.text = text;
       _parseRecognizedText(text);
       if (text.trim().isEmpty) _error = AppStrings.current('لم نتمكن من قراءة النص. جرّب صورة أوضح وبإضاءة جيدة.');
