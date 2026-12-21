@@ -1,6 +1,5 @@
 // ignore_for_file: use_build_context_synchronously, deprecated_member_use, prefer_const_constructors
 import 'dart:io';
-import 'dart:math' as math;
 
 import 'package:flutter/material.dart' hide Text;
 import '../widgets/auto_text.dart';
@@ -17,13 +16,6 @@ class InvoicePhotoImportPage extends StatefulWidget {
 
   @override
   State<InvoicePhotoImportPage> createState() => _InvoicePhotoImportPageState();
-}
-
-class _OcrWord {
-  final String text;
-  final Rect bounds;
-  final double confidence;
-  const _OcrWord(this.text, this.bounds, this.confidence);
 }
 
 class _InvoiceDraftLine {
@@ -50,101 +42,6 @@ class _InvoicePhotoImportPageState extends State<InvoicePhotoImportPage> {
   XFile? _image;
   bool _reading = false;
   String? _error;
-  final List<_OcrWord> _ocrWords = [];
-  Size? _ocrPageSize;
-  int? _selectedWordIndex;
-  String _mappingTarget = 'invoiceNumber';
-
-  String _htmlText(String html) => html
-      .replaceAll(RegExp(r'<br\s*/?>', caseSensitive: false), '\n')
-      .replaceAll(RegExp(r'</(p|div|li|h[1-6])>', caseSensitive: false), '\n')
-      .replaceAll(RegExp(r'<[^>]+>'), ' ')
-      .replaceAll('&nbsp;', ' ').replaceAll('&amp;', '&')
-      .replaceAll('&lt;', '<').replaceAll('&gt;', '>')
-      .replaceAll('&quot;', '"').replaceAll('&#39;', "'")
-      .replaceAll(RegExp(r'[ \t]+'), ' ')
-      .replaceAll(RegExp(r' *\n *'), '\n').trim();
-
-  String _hocrToText(String hocr) {
-    if (_ocrWords.isEmpty) return _htmlText(hocr);
-    final lines = <List<_OcrWord>>[];
-    final baselines = <double>[];
-    for (final word in _ocrWords) {
-      var target = -1;
-      var bestDistance = double.infinity;
-      for (var i = 0; i < baselines.length; i++) {
-        final distance = (word.bounds.center.dy - baselines[i]).abs();
-        final tolerance = math.max(5.0, word.bounds.height * 0.65);
-        if (distance <= tolerance && distance < bestDistance) {
-          target = i;
-          bestDistance = distance;
-        }
-      }
-      if (target < 0) {
-        lines.add([word]);
-        baselines.add(word.bounds.center.dy);
-      } else {
-        lines[target].add(word);
-        baselines[target] = lines[target]
-            .map((item) => item.bounds.center.dy)
-            .reduce((x, y) => x + y) / lines[target].length;
-      }
-    }
-    final order = List<int>.generate(lines.length, (i) => i)
-      ..sort((a, b) => baselines[a].compareTo(baselines[b]));
-    return order
-        .map((i) => lines[i].map((word) => word.text).join(' '))
-        .join('\n');
-  }
-
-  void _parseHocr(String hocr) {
-    _ocrWords.clear();
-    _ocrPageSize = null;
-    final pageMatch = RegExp(r'''class=['"][^"]*ocr_page[^"]*['"][^>]*title=['"]([^'"]+)['"]''', caseSensitive: false).firstMatch(hocr);
-    if (pageMatch != null) {
-      final b = RegExp(r'bbox\s+(\d+)\s+(\d+)\s+(\d+)\s+(\d+)').firstMatch(pageMatch.group(1)!);
-      if (b != null) {
-        _ocrPageSize = Size(
-          (int.parse(b.group(3)!) - int.parse(b.group(1)!)).toDouble(),
-          (int.parse(b.group(4)!) - int.parse(b.group(2)!)).toDouble(),
-        );
-      }
-    }
-    final wordPattern = RegExp(r'''<span\b(?=[^>]*class=['"][^"]*ocrx_word)[^>]*>(.*?)</span>''', caseSensitive: false, dotAll: true);
-    for (final m in wordPattern.allMatches(hocr)) {
-      final attrs = m.group(0)!;
-      final title = RegExp(r'''title=['"]([^'"]+)['"]''', caseSensitive: false).firstMatch(attrs)?.group(1);
-      if (title == null) continue;
-      final b = RegExp(r'bbox\s+(\d+)\s+(\d+)\s+(\d+)\s+(\d+)', caseSensitive: false).firstMatch(title);
-      if (b == null) continue;
-      final x1 = double.parse(b.group(1)!);
-      final y1 = double.parse(b.group(2)!);
-      final x2 = double.parse(b.group(3)!);
-      final y2 = double.parse(b.group(4)!);
-      final word = _htmlText(m.group(1)!);
-      if (word.isEmpty || x2 <= x1 || y2 <= y1) continue;
-      final confidence = double.tryParse(RegExp(r'x_wconf\s+(\d+(?:\.\d+)?)').firstMatch(title)?.group(1) ?? '') ?? 0;
-      _ocrWords.add(_OcrWord(word, Rect.fromLTRB(x1, y1, x2, y2), confidence));
-    }
-    if (_ocrPageSize == null && _ocrWords.isNotEmpty) {
-      _ocrPageSize = Size(
-        _ocrWords.map((w) => w.bounds.right).reduce((x, y) => math.max(x, y).toDouble()),
-        _ocrWords.map((w) => w.bounds.bottom).reduce((x, y) => math.max(x, y).toDouble()),
-      );
-    }
-  }
-
-  void _applySelectedWord() {
-    final index = _selectedWordIndex;
-    if (index == null || index >= _ocrWords.length) return;
-    final value = _ocrWords[index].text.trim();
-    switch (_mappingTarget) {
-      case 'invoiceNumber': _invoiceNumber.text = value; break;
-      case 'newProduct': final line = _InvoiceDraftLine(); line.name.text = value; setState(() => _lines.add(line)); break;
-    }
-    setState(() => _selectedWordIndex = null);
-  }
-
   String _normalizeDigits(String value) => OcrTextUtils.normalizeDigits(value);
 
   void _refreshOcrTotalMatch(_InvoiceDraftLine line) {
@@ -207,7 +104,7 @@ class _InvoicePhotoImportPageState extends State<InvoicePhotoImportPage> {
     if (picked == null || !mounted) return;
     setState(() { _image = picked; _reading = true; _error = null; });
     try {
-      final hocr = await TesseractOcr.extractHocr(
+      final text = await TesseractOcr.extractText(
         picked.path,
         config: OCRConfig(
           language: 'ara+fra+eng',
@@ -216,12 +113,9 @@ class _InvoicePhotoImportPageState extends State<InvoicePhotoImportPage> {
         ),
       );
       if (!mounted) return;
-      _parseHocr(hocr);
-      final text = _hocrToText(hocr);
       _recognizedText.text = text;
       _parseRecognizedText(text);
       if (text.trim().isEmpty) _error = AppStrings.current('لم نتمكن من قراءة النص. جرّب صورة أوضح وبإضاءة جيدة.');
-      else if (_ocrWords.isEmpty) _error = AppStrings.current('تم استخراج النص لكن تعذر تحديد مواقع الكلمات؛ يمكنك مراجعة النص وإدخال القيم يدوياً.');
     } catch (e) {
       if (!mounted) return;
       _error = 'تعذرت قراءة الصورة: $e';
@@ -280,36 +174,7 @@ class _InvoicePhotoImportPageState extends State<InvoicePhotoImportPage> {
         )),
         if (_image != null) ...[
           SizedBox(height: 12),
-          if (_ocrPageSize != null && _ocrPageSize!.width > 0 && _ocrPageSize!.height > 0)
-            ClipRRect(borderRadius: BorderRadius.circular(14), child: AspectRatio(
-              aspectRatio: _ocrPageSize!.width / _ocrPageSize!.height,
-              child: LayoutBuilder(builder: (context, constraints) {
-                final sx = constraints.maxWidth / _ocrPageSize!.width;
-                final sy = constraints.maxHeight / _ocrPageSize!.height;
-                return Stack(fit: StackFit.expand, children: [
-                  Image.file(File(_image!.path), fit: BoxFit.fill),
-                  for (var i = 0; i < _ocrWords.length; i++)
-                    Positioned(left: _ocrWords[i].bounds.left * sx, top: _ocrWords[i].bounds.top * sy, width: math.max(4, _ocrWords[i].bounds.width * sx).toDouble(), height: math.max(8, _ocrWords[i].bounds.height * sy).toDouble(),
-                      child: GestureDetector(onTap: () => setState(() => _selectedWordIndex = i), child: Container(decoration: BoxDecoration(color: _selectedWordIndex == i ? Colors.orange.withOpacity(.45) : Colors.lightBlue.withOpacity(.16), border: Border.all(color: _selectedWordIndex == i ? Colors.deepOrange : Colors.blue, width: _selectedWordIndex == i ? 2 : 1))))),
-                ]);
-              }),
-            ))
-          else
-            ClipRRect(borderRadius: BorderRadius.circular(14), child: Image.file(File(_image!.path), height: 190, fit: BoxFit.contain)),
-          if (_ocrWords.isNotEmpty) ...[
-            SizedBox(height: 8),
-            Text(AppStrings.current('اضغط على كلمة أو رقم داخل الصورة لتحديده وربطه بحقل الفاتورة.')),
-            if (_selectedWordIndex != null) Card(child: Padding(padding: const EdgeInsets.all(10), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              Text(AppStrings.current('النص المحدد') + ': ' + _ocrWords[_selectedWordIndex!].text),
-              DropdownButtonFormField<String>(value: _mappingTarget, isExpanded: true, decoration: InputDecoration(labelText: AppStrings.current('ربط النص بالحقل'), border: OutlineInputBorder()),
-                items: [
-                  DropdownMenuItem(value: 'invoiceNumber', child: Text(AppStrings.current('رقم الفاتورة'))),
-                  DropdownMenuItem(value: 'newProduct', child: Text(AppStrings.current('اسم صنف جديد'))),
-                ], onChanged: (v) { if (v != null) setState(() => _mappingTarget = v); }),
-              SizedBox(height: 8),
-              FilledButton.icon(onPressed: _applySelectedWord, icon: Icon(Icons.link), label: Text(AppStrings.current('تطبيق الربط'))),
-            ]))),
-          ],
+          ClipRRect(borderRadius: BorderRadius.circular(14), child: Image.file(File(_image!.path), height: 210, fit: BoxFit.contain)),
         ],
         if (_reading) Padding(
           padding: EdgeInsets.all(24),
@@ -321,13 +186,10 @@ class _InvoicePhotoImportPageState extends State<InvoicePhotoImportPage> {
         ),
         if (_recognizedText.text.isNotEmpty) ...[
           SizedBox(height: 14),
-          TextField(
-            controller: _invoiceNumber,
-            decoration: InputDecoration(labelText: AppStrings.current('رقم الفاتورة المستخرج (قابل للتعديل)'), border: OutlineInputBorder()),
-          ),
+          TextField(controller: _invoiceNumber, decoration: InputDecoration(labelText: AppStrings.current('رقم الفاتورة المستخرج (قابل للتعديل)'), border: OutlineInputBorder())),
           SizedBox(height: 14),
           Row(children: [
-            Expanded(child: Text('الأصناف المقترحة — راجع كل قيمة', style: TextStyle(fontWeight: FontWeight.bold))),
+            Expanded(child: Text(AppStrings.current('الأصناف المقترحة — راجع كل قيمة'), style: TextStyle(fontWeight: FontWeight.bold))),
             TextButton.icon(onPressed: _addLine, icon: Icon(Icons.add), label: Text(AppStrings.current('إضافة صنف'))),
           ]),
           if (_lines.isEmpty) Text(AppStrings.current('لم يتم التعرف على أسطر المنتجات بوضوح. يمكنك إضافتها يدوياً.')),
@@ -339,13 +201,10 @@ class _InvoicePhotoImportPageState extends State<InvoicePhotoImportPage> {
                 padding: const EdgeInsets.all(10),
                 child: Column(children: [
                   Row(children: [
-                    Expanded(child: Text('الصنف \${index + 1}', style: TextStyle(fontWeight: FontWeight.bold))),
+                    Expanded(child: Text('الصنف ' + (index + 1).toString(), style: TextStyle(fontWeight: FontWeight.bold))),
                     IconButton(onPressed: () => setState(() {
                       _lines.removeAt(index).dispose();
-                      if (!_lines.any((item) => item.ocrTotalMatches == false) &&
-                          _error?.startsWith('بعض إجماليات الأسطر') == true) {
-                        _error = null;
-                      }
+                      if (!_lines.any((item) => item.ocrTotalMatches == false) && _error?.startsWith('بعض إجماليات الأسطر') == true) _error = null;
                     }), icon: Icon(Icons.delete_outline)),
                   ]),
                   TextField(controller: line.name, decoration: InputDecoration(labelText: AppStrings.current('اسم الصنف'), border: OutlineInputBorder())),
@@ -353,25 +212,15 @@ class _InvoicePhotoImportPageState extends State<InvoicePhotoImportPage> {
                   Row(children: [
                     Expanded(child: TextField(controller: line.quantity, keyboardType: const TextInputType.numberWithOptions(decimal: true), onChanged: (_) => setState(() => _refreshOcrTotalMatch(line)), decoration: InputDecoration(labelText: AppStrings.current('الكمية'), border: OutlineInputBorder()))),
                     SizedBox(width: 8),
-                    Expanded(child: TextField(controller: line.unitCost, keyboardType: const TextInputType.numberWithOptions(decimal: true), onChanged: (_) => setState(() => _refreshOcrTotalMatch(line)), decoration: InputDecoration(labelText: AppStrings.current('سعر الوحدة'), border: OutlineInputBorder()))),
+                    Expanded(child: TextField(controller: line.unitCost, keyboardType: const TextInputType.numberWithOptions(decimal: true), onChanged: (_) => setState(() => _refreshOcrTotalMatch(line)), decoration: InputDecoration(labelText: AppStrings.current('سعر الشراء للوحدة'), border: OutlineInputBorder()))),
                   ]),
                   if (line.ocrLineTotal.text.isNotEmpty) ...[
                     SizedBox(height: 6),
-                    Align(
-                      alignment: Alignment.centerRight,
-                      child: Text(
-                        'إجمالي السطر المقروء: ${line.ocrLineTotal.text} ${currencyLabel()}',
-                        style: TextStyle(
-                          color: line.ocrTotalMatches == false ? Colors.red : Colors.green,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ),
-                    if (line.ocrTotalMatches == false)
-                      Align(
-                        alignment: Alignment.centerRight,
-                        child: Text('تحقق من الكمية والسعر والإجمالي قبل الحفظ', style: TextStyle(color: Colors.red)),
-                      ),
+                    Align(alignment: Alignment.centerRight, child: Text(
+                      AppStrings.current('إجمالي السطر المقروء') + ': ' + line.ocrLineTotal.text + ' ' + currencyLabel(),
+                      style: TextStyle(color: line.ocrTotalMatches == false ? Colors.red : Colors.green, fontWeight: FontWeight.w600),
+                    )),
+                    if (line.ocrTotalMatches == false) Align(alignment: Alignment.centerRight, child: Text(AppStrings.current('تحقق من الكمية والسعر والإجمالي قبل الحفظ'), style: TextStyle(color: Colors.red))),
                   ],
                 ]),
               ),
@@ -382,7 +231,7 @@ class _InvoicePhotoImportPageState extends State<InvoicePhotoImportPage> {
             children: [TextField(controller: _recognizedText, minLines: 4, maxLines: 12, decoration: InputDecoration(border: OutlineInputBorder(), hintText: AppStrings.current('النص المقروء من الفاتورة')))],
           ),
           SizedBox(height: 12),
-          FilledButton.icon(onPressed: _continue, icon: Icon(Icons.arrow_forward), label: Text(AppStrings.current('مراجعة الفاتورة في نموذج الشراء'))),
+          FilledButton.icon(onPressed: _reading ? null : _continue, icon: Icon(Icons.arrow_forward), label: Text(AppStrings.current('مراجعة الفاتورة في نموذج الشراء'))),
         ],
       ],
     ),
