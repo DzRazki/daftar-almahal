@@ -7,6 +7,7 @@ import 'package:flutter/material.dart' hide Text;
 import '../widgets/auto_text.dart';
 import '../services/app_strings.dart';
 import '../utils/format.dart';
+import '../utils/ocr_text_utils.dart';
 
 class InvoiceExcelImportPage extends StatefulWidget {
   final String supplierName;
@@ -16,34 +17,9 @@ class InvoiceExcelImportPage extends StatefulWidget {
   State<InvoiceExcelImportPage> createState() => _InvoiceExcelImportPageState();
 }
 
-double _number(String value) {
-  var text = value.trim()
-      .replaceAll('\u00A0', '')
-      .replaceAll('\u202F', '')
-      .replaceAll(RegExp(r'\s+'), '')
-      .replaceAll(RegExp(r'(dzd|da|دج)', caseSensitive: false), '');
-  if (text.isEmpty) return 0;
+double _number(String value) => OcrTextUtils.parseLocalizedNumber(value) ?? 0;
+double? _numberOrNull(String value) => OcrTextUtils.parseLocalizedNumber(value);
 
-  final comma = text.lastIndexOf(',');
-  final dot = text.lastIndexOf('.');
-  if (comma >= 0 && dot >= 0) {
-    text = comma > dot
-        ? text.replaceAll('.', '').replaceAll(',', '.')
-        : text.replaceAll(',', '');
-  } else if (comma >= 0) {
-    final decimals = text.length - comma - 1;
-    text = decimals == 1 || decimals == 2
-        ? text.replaceAll(',', '.')
-        : text.replaceAll(',', '');
-  } else if (dot >= 0) {
-    final decimals = text.length - dot - 1;
-    if (decimals == 3 &&
-        RegExp(r'^\d{1,3}(?:\.\d{3})+$').hasMatch(text)) {
-      text = text.replaceAll('.', '');
-    }
-  }
-  return double.tryParse(text) ?? 0;
-}
 
 class _InvoiceExcelImportPageState extends State<InvoiceExcelImportPage> {
   String? _fileName;
@@ -77,16 +53,20 @@ class _InvoiceExcelImportPageState extends State<InvoiceExcelImportPage> {
     var nameCol = -1;
     var quantityCol = -1;
     var costCol = -1;
+    var saleCol = -1;
+    var totalCol = -1;
     for (var r = 0; r < rows.length && r < 15; r++) {
       final headers = rows[r].map((cell) => cell?.value?.toString() ?? '').toList();
       final n = _findColumn(headers, ['اسم الصنف', 'المنتج', 'الصنف', 'product', 'designation', 'article', 'libelle']);
       final q = _findColumn(headers, ['الكمية', 'quantite', 'quantity', 'qte', 'qty']);
-      final p = _findColumn(headers, ['سعر الشراء', 'سعر الوحدة', 'prix achat', 'prix unitaire', 'unit price', 'purchase price', 'cout unitaire']);
+      final p = _findColumn(headers, ['سعر الشراء', 'ثمن الشراء', 'سعر التكلفة', 'سعر الوحدة', 'prix achat', "prix d'achat", 'prix unitaire', 'unit price', 'purchase price', 'unit cost', 'cout unitaire']);
       if (n != null && q != null && p != null) {
         headerIndex = r;
         nameCol = n;
         quantityCol = q;
         costCol = p;
+        saleCol = _findColumn(headers, ['سعر البيع', 'ثمن البيع', 'prix vente', 'prix de vente', 'selling price', 'sale price', 'retail price']);
+        totalCol = _findColumn(headers, ['الإجمالي', 'المجموع', 'total', 'montant', 'amount', 'line total']);
         break;
       }
     }
@@ -117,17 +97,35 @@ class _InvoiceExcelImportPageState extends State<InvoiceExcelImportPage> {
     }
 
     final items = <Map<String, Object?>>[];
+    var totalMismatches = 0;
+    var totalsMatchingSalePrice = 0;
     for (var r = headerIndex + 1; r < rows.length; r++) {
       final row = rows[r];
       final name = _cellText(row, nameCol);
-      if (name.isEmpty) continue;
-      final quantity = _number(_cellText(row, quantityCol));
-      final cost = _number(_cellText(row, costCol));
-      if (!quantity.isFinite || !cost.isFinite || quantity <= 0 || cost < 0) continue;
+      if (name.isEmpty || _norm(name).startsWith('total') ||
+          _norm(name).startsWith('المجموع') || _norm(name).startsWith('الاجمالي')) continue;
+      final quantity = _numberOrNull(_cellText(row, quantityCol));
+      final cost = _numberOrNull(_cellText(row, costCol));
+      if (quantity == null || cost == null || !quantity.isFinite ||
+          !cost.isFinite || quantity <= 0 || cost < 0) continue;
+      final salePrice = saleCol == null ? null : _numberOrNull(_cellText(row, saleCol));
+      final lineTotal = totalCol == null ? null : _numberOrNull(_cellText(row, totalCol));
+      var matchesCost = false;
+      var matchesSale = false;
+      if (lineTotal != null) {
+        final tolerance = (lineTotal.abs() * 0.01).clamp(0.05, 1.0);
+        matchesCost = (quantity * cost - lineTotal).abs() <= tolerance;
+        matchesSale = !matchesCost && salePrice != null &&
+            (quantity * salePrice - lineTotal).abs() <= tolerance;
+        if (!matchesCost) totalMismatches++;
+        if (matchesSale) totalsMatchingSalePrice++;
+      }
       items.add({
         'product_name': name,
         'quantity': quantity,
         'unit_cost': cost,
+        if (salePrice != null) 'sale_price': salePrice,
+        if (lineTotal != null) 'line_total': lineTotal,
       });
       if (items.length >= 300) break;
     }
@@ -139,6 +137,10 @@ class _InvoiceExcelImportPageState extends State<InvoiceExcelImportPage> {
       'sheetName': sheetName,
       'total': items.fold<double>(0, (sum, item) =>
           sum + (item['quantity'] as double) * (item['unit_cost'] as double)),
+      'warnings': {
+        if (totalMismatches > 0) 'total_mismatch': totalMismatches,
+        if (totalsMatchingSalePrice > 0) 'total_matches_sale_price': totalsMatchingSalePrice,
+      },
     };
   }
 
@@ -243,12 +245,19 @@ class _InvoiceExcelImportPageState extends State<InvoiceExcelImportPage> {
           SizedBox(height: 8),
           ..._invoices.map((invoice) {
             final items = invoice['items'] is List ? invoice['items'] as List : const <Object?>[];
+            final warnings = Map<String, Object?>.from(invoice['warnings'] as Map? ?? const {});
+            final warningLines = <String>[
+              if ((warnings['total_matches_sale_price'] as num? ?? 0) > 0)
+                '${AppStrings.current('تنبيه: إجمالي بعض الأسطر يطابق الكمية × سعر البيع، وليس سعر الشراء. راجع أعمدة الفاتورة قبل المتابعة.')} (${warnings['total_matches_sale_price']})',
+              if ((warnings['total_mismatch'] as num? ?? 0) > 0)
+                '${AppStrings.current('بعض إجماليات الأسطر لا تطابق الكمية × سعر الشراء. راجع القيم قبل المتابعة.')} (${warnings['total_mismatch']})',
+            ];
             return Card(
               child: ListTile(
                 leading: Icon(Icons.receipt_long_outlined),
                 title: Text(invoice['supplierName'].toString()),
                 subtitle: Text(
-                  'الورقة: ${invoice['sheetName']}\nرقم الفاتورة: ${(invoice['invoiceNumber'] ?? '').toString().isEmpty ? 'غير محدد' : invoice['invoiceNumber']}\nالأصناف: ${items.length} — الإجمالي: ${_number((invoice['total'] ?? 0).toString()).toStringAsFixed(2)} ${currencyLabel()}',
+                  'الورقة: ${invoice['sheetName']}\nرقم الفاتورة: ${(invoice['invoiceNumber'] ?? '').toString().isEmpty ? 'غير محدد' : invoice['invoiceNumber']}\nالأصناف: ${items.length} — الإجمالي: ${_number((invoice['total'] ?? 0).toString()).toStringAsFixed(2)} ${currencyLabel()}${warningLines.isEmpty ? '' : '\n${warningLines.join('\n')}'}',
                 ),
                 isThreeLine: true,
               ),
