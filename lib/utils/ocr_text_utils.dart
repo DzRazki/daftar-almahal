@@ -172,91 +172,125 @@ class OcrTextUtils {
     final letters = RegExp(r'[A-Za-z\u00C0-\u024F\u0600-\u06FF]').allMatches(line).toList();
     if (letters.isEmpty) return null;
     final firstLetter = letters.first.start, lastLetter = letters.last.end;
-    final numberPattern = RegExp(
-      r'\d{1,3}(?:[ \u00A0\u202F]\d{3})+(?:[,.٫]\d{1,3})?|\d+(?:[,.٫]\d+)?');
+
+    // Keep space-separated number groups separate initially. For example,
+    // "2 150,00" can mean quantity 2 + unit price 150,00, not 2150,00.
+    final numberPattern = RegExp(r'\d+(?:[,.٫]\d+)?');
     final all = numberPattern.allMatches(line)
         .map((m) => _OcrNumber(m.group(0)!, m.start, m.end)).toList();
     final before = all.where((n) => n.end <= firstLetter).toList();
     final after = all.where((n) => n.start >= lastLetter).toList();
     final rtl = before.length >= 2 && (after.length < 2 || before.length >= after.length);
-    final region = rtl ? before : after;
-    if (region.length < 2) return null;
+    final initialRegion = rtl ? before : after;
+    if (initialRegion.length < 2) return null;
 
-    // Try every valid alignment of the optional columns. This avoids shifting
-    // a line total into the selling-price slot when that cell is blank.
-    final candidates = <List<_InvoiceCol>>[];
-    final count = columns.length;
-    for (var mask = 1; mask < (1 << count); mask++) {
-      final candidate = <_InvoiceCol>[];
-      for (var i = 0; i < count; i++) {
-        if ((mask & (1 << i)) != 0) candidate.add(columns[i]);
-      }
-      if (candidate.length != region.length) continue;
-      if (!candidate.contains(_InvoiceCol.quantity)) continue;
-      if (!candidate.contains(_InvoiceCol.purchase) && !candidate.contains(_InvoiceCol.unit)) continue;
-      candidates.add(candidate);
-    }
-    if (candidates.isEmpty) return null;
-
+    final variants = _numberVariants(line, initialRegion, columns.length);
+    if (variants.isEmpty) return null;
     Map<String, Object?>? best;
     num bestScore = -999999;
-    for (final candidate in candidates) {
-      final values = <_InvoiceCol, double>{};
-      var valid = true;
-      for (var i = 0; i < candidate.length; i++) {
-        final value = parseLocalizedNumber(region[i].text);
-        if (value == null) { valid = false; break; }
-        values[candidate[i]] = value;
-      }
-      if (!valid) continue;
-      final qty = values[_InvoiceCol.quantity]!;
-      final cost = values[_InvoiceCol.purchase] ?? values[_InvoiceCol.unit]!;
-      if (qty <= 0 || cost < 0) continue;
-      final sale = values[_InvoiceCol.sale];
-      final total = values[_InvoiceCol.total];
-      final tol = total == null ? 0.05 : (total.abs() * 0.01).clamp(0.05, 1.0);
-      final matchesCost = total != null && (qty * cost - total).abs() <= tol;
-      final matchesSale = total != null && sale != null && (qty * sale - total).abs() <= tol;
-      var score = candidate.length.toDouble() * 2;
-      if (candidate.contains(_InvoiceCol.purchase)) score += 8;
-      if (matchesCost) score += 100;
-      if (matchesSale && !matchesCost) score += 30;
-      // If a row has fewer numeric cells than the header, optional sale/total
-      // columns are ambiguous unless arithmetic confirms their positions.
-      // Prefer omitting uncertain optional values over shifting total into sale.
-      if (candidate.contains(_InvoiceCol.sale) && !matchesSale) score -= 12;
-      if (candidate.contains(_InvoiceCol.total) && !matchesCost && !matchesSale) score -= 12;
-      if (score <= bestScore) continue;
-      final optionalAmbiguous = region.length < columns.length &&
-          ((candidate.contains(_InvoiceCol.sale) && !matchesSale) ||
-           (candidate.contains(_InvoiceCol.total) && !matchesCost && !matchesSale));
 
-      final selected = rtl ? region.take(candidate.length).toList()
-          : region.skip(region.length - candidate.length).toList();
-      final name = (rtl ? line.substring(selected.last.end) : line.substring(0, selected.first.start))
-          .replaceAll(RegExp(r'^[\s|:;•*\d.)\-]+'), '')
-          .replaceAll(RegExp(r'[|:;•*]+'), ' ')
-          .replaceAll(RegExp(r'\s+'), ' ').trim();
-      if (name.length < 2) continue;
-      final totalMatches = total == null ? null : matchesCost;
-      bestScore = score;
-      best = {
-        'product_name': name,
-        'quantity': qty,
-        'unit_cost': cost,
-        'purchase_price': cost,
-        'sale_price': optionalAmbiguous ? null : sale,
-        'price_source': values.containsKey(_InvoiceCol.purchase) ? 'purchase' : 'unit',
-        'ocr_line_total': optionalAmbiguous ? null : total,
-        'ocr_total_matches': optionalAmbiguous ? null : totalMatches,
-        'total_matches_sale_price': !optionalAmbiguous && matchesSale && !matchesCost,
-        'warnings': <String>[
-          if (!optionalAmbiguous && totalMatches == false) 'total_mismatch',
-          if (!optionalAmbiguous && matchesSale && !matchesCost) 'total_matches_sale_price',
-        ],
-        'has_detected_header': true,
-      };
+    for (final region in variants) {
+      final candidates = <List<_InvoiceCol>>[];
+      for (var mask = 1; mask < (1 << columns.length); mask++) {
+        final candidate = <_InvoiceCol>[];
+        for (var i = 0; i < columns.length; i++) {
+          if ((mask & (1 << i)) != 0) candidate.add(columns[i]);
+        }
+        if (candidate.length != region.length) continue;
+        if (!candidate.contains(_InvoiceCol.quantity)) continue;
+        if (!candidate.contains(_InvoiceCol.purchase) && !candidate.contains(_InvoiceCol.unit)) continue;
+        candidates.add(candidate);
+      }
+
+      for (final candidate in candidates) {
+        final values = <_InvoiceCol, double>{};
+        var valid = true;
+        for (var i = 0; i < candidate.length; i++) {
+          final value = parseLocalizedNumber(region[i].text);
+          if (value == null) { valid = false; break; }
+          values[candidate[i]] = value;
+        }
+        if (!valid) continue;
+        final qty = values[_InvoiceCol.quantity]!;
+        final cost = values[_InvoiceCol.purchase] ?? values[_InvoiceCol.unit]!;
+        if (qty <= 0 || cost < 0) continue;
+        final sale = values[_InvoiceCol.sale];
+        final total = values[_InvoiceCol.total];
+        final tolerance = total == null ? 0.05 : (total.abs() * 0.01).clamp(0.05, 1.0);
+        final matchesCost = total != null && (qty * cost - total).abs() <= tolerance;
+        final matchesSale = total != null && sale != null && (qty * sale - total).abs() <= tolerance;
+
+        var score = candidate.length * 2 + (candidate.contains(_InvoiceCol.purchase) ? 8 : 0);
+        if (matchesCost) score += 100;
+        if (matchesSale && !matchesCost) score += 30;
+        if (candidate.contains(_InvoiceCol.sale) && !matchesSale) score -= 12;
+        if (candidate.contains(_InvoiceCol.total) && !matchesCost && !matchesSale) score -= 12;
+        // Prefer the unmerged interpretation unless joining number groups
+        // produces a stronger arithmetic match with the invoice line total.
+        score -= initialRegion.length - region.length;
+        if (score <= bestScore) continue;
+
+        final selected = rtl ? region.take(candidate.length).toList()
+            : region.skip(region.length - candidate.length).toList();
+        final name = (rtl ? line.substring(selected.last.end) : line.substring(0, selected.first.start))
+            .replaceAll(RegExp(r'^[\s|:;•*\d.)\-]+'), '')
+            .replaceAll(RegExp(r'[|:;•*]+'), ' ')
+            .replaceAll(RegExp(r'\s+'), ' ').trim();
+        if (name.length < 2) continue;
+
+        final optionalAmbiguous = region.length < columns.length &&
+            ((candidate.contains(_InvoiceCol.sale) && !matchesSale) ||
+             (candidate.contains(_InvoiceCol.total) && !matchesCost && !matchesSale));
+        final totalMatches = total == null || optionalAmbiguous ? null : matchesCost;
+        bestScore = score;
+        best = {
+          'product_name': name,
+          'quantity': qty,
+          'unit_cost': cost,
+          'purchase_price': cost,
+          'sale_price': optionalAmbiguous ? null : sale,
+          'price_source': values.containsKey(_InvoiceCol.purchase) ? 'purchase' : 'unit',
+          'ocr_line_total': optionalAmbiguous ? null : total,
+          'ocr_total_matches': totalMatches,
+          'total_matches_sale_price': !optionalAmbiguous && matchesSale && !matchesCost,
+          'warnings': <String>[
+            if (!optionalAmbiguous && totalMatches == false) 'total_mismatch',
+            if (!optionalAmbiguous && matchesSale && !matchesCost) 'total_matches_sale_price',
+          ],
+          'has_detected_header': true,
+        };
+      }
     }
     return best;
+  }
+
+  static List<List<_OcrNumber>> _numberVariants(
+    String line,
+    List<_OcrNumber> source,
+    int maxColumns,
+  ) {
+    final variants = <List<_OcrNumber>>[];
+    final seen = <String>{};
+    void visit(List<_OcrNumber> tokens) {
+      final key = tokens.map((n) => '${n.start}:${n.end}').join(',');
+      if (!seen.add(key)) return;
+      if (tokens.length <= maxColumns) variants.add(tokens);
+      if (tokens.length <= 2 || seen.length > 128) return;
+      for (var i = tokens.length - 2; i >= 0; i--) {
+        final left = tokens[i], right = tokens[i + 1];
+        final gap = line.substring(left.end, right.start);
+        if (gap.isEmpty || !RegExp(r'^\d{1,3}$').hasMatch(left.text) ||
+            !RegExp(r'^\d{3}(?:[,.٫]\d{1,3})?$').hasMatch(right.text)) {
+          continue;
+        }
+        final merged = List<_OcrNumber>.of(tokens)
+          ..[i] = _OcrNumber('${left.text}${right.text}', left.start, right.end)
+          ..removeAt(i + 1);
+        visit(merged);
+      }
+    }
+    visit(source);
+    variants.sort((a, b) => b.length.compareTo(a.length));
+    return variants;
   }
 }
