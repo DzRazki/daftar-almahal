@@ -139,8 +139,8 @@ class OcrTextUtils {
     for (final rawLine in lines) {
       var line = normalizeDigits(rawLine).trim();
       if (line.length < 4 || InvoiceColumns.isSummaryLabel(line)) continue;
-      line = line.replaceFirst(RegExp(r'^[-•*]+\\s*'), '');
-      final parts = line.split(RegExp(r'\\s*[|;]\\s*'));
+      line = line.replaceFirst(RegExp(r'^[-•*]+\s*'), '');
+      final parts = line.split(RegExp(r'\s*[|;]\s*'));
       if (parts.length < 3) continue;
 
       String? name;
@@ -189,7 +189,7 @@ class OcrTextUtils {
       }
 
       final cost = purchasePrice ?? unitPrice;
-      final cleanName = (name ?? '').replaceFirst(RegExp(r'^\\d+\\s*[.):]\\s*'), '').trim();
+      final cleanName = (name ?? '').replaceFirst(RegExp(r'^\d+\s*[.):]\s*'), '').trim();
       if (cleanName.length < 2 || !_letter.hasMatch(cleanName) ||
           quantity == null || quantity <= 0 || cost == null || cost < 0) {
         continue;
@@ -225,7 +225,7 @@ class OcrTextUtils {
     var hasSalePrice = false;
     var hasTotal = false;
     for (final rawLine in lines) {
-      final parts = rawLine.split(RegExp(r'\\s*[|;]\\s*'));
+      final parts = rawLine.split(RegExp(r'\s*[|;]\s*'));
       for (final part in parts) {
         final separator = part.indexOf(RegExp(r'[:：]'));
         if (separator < 0) continue;
