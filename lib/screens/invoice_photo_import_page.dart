@@ -338,7 +338,7 @@ class _InvoicePhotoImportPageState extends State<InvoicePhotoImportPage> {
                   Image.file(File(_image!.path), fit: BoxFit.fill),
                   for (var i = 0; i < _ocrWords.length; i++)
                     Positioned(left: _ocrWords[i].bounds.left * sx, top: _ocrWords[i].bounds.top * sy, width: math.max(4, _ocrWords[i].bounds.width * sx).toDouble(), height: math.max(8, _ocrWords[i].bounds.height * sy).toDouble(),
-                      child: GestureDetector(onTap: () => setState(() => _selectedWordIndex = i), child: Container(decoration: BoxDecoration(color: _selectedWordIndex == i ? Colors.orange.withOpacity(.45) : Colors.lightBlue.withOpacity(.16), border: Border.all(color: _selectedWordIndex == i ? Colors.deepOrange : Colors.blue, width: _selectedWordIndex == i ? 2 : 1)))),
+                      child: GestureDetector(onTap: () => setState(() => _selectedWordIndex = i), child: Container(decoration: BoxDecoration(color: _selectedWordIndex == i ? Colors.orange.withOpacity(.45) : Colors.lightBlue.withOpacity(.16), border: Border.all(color: _selectedWordIndex == i ? Colors.deepOrange : Colors.blue, width: _selectedWordIndex == i ? 2 : 1))))),
                 ]);
               }),
             ))
