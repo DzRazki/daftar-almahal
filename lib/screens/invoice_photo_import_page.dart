@@ -27,9 +27,9 @@ class _InvoiceDraftLine {
   void dispose() { name.dispose(); quantity.dispose(); unitCost.dispose(); ocrLineTotal.dispose(); }
   Map<String, Object?> toMap() => {
     'product_name': name.text.trim(),
-    'quantity': double.tryParse(quantity.text.trim().replaceAll(',', '.')) ?? 0,
-    'unit_cost': double.tryParse(unitCost.text.trim().replaceAll(',', '.')) ?? 0,
-    'ocr_line_total': double.tryParse(ocrLineTotal.text.trim().replaceAll(',', '.')),
+    'quantity': OcrTextUtils.parseLocalizedNumber(quantity.text) ?? 0,
+    'unit_cost': OcrTextUtils.parseLocalizedNumber(unitCost.text) ?? 0,
+    'ocr_line_total': OcrTextUtils.parseLocalizedNumber(ocrLineTotal.text),
     'ocr_total_matches': ocrTotalMatches,
   };
 }
@@ -155,6 +155,10 @@ class _InvoicePhotoImportPageState extends State<InvoicePhotoImportPage> {
       (line['product_name'] as String).isNotEmpty &&
       (line['quantity'] as double) > 0 &&
       (line['unit_cost'] as double) >= 0).toList();
+    if (items.isEmpty) {
+      setState(() => _error = AppStrings.current('أضف صنفاً واحداً على الأقل مع كمية وسعر شراء صحيحين.'));
+      return;
+    }
     Navigator.pop(context, <String, Object?>{
       'invoiceNumber': _invoiceNumber.text.trim(),
       'invoiceDate': DateTime.tryParse(_invoiceDate.text.trim())?.toIso8601String(),
