@@ -199,7 +199,7 @@ class OcrTextUtils {
     if (candidates.isEmpty) return null;
 
     Map<String, Object?>? best;
-    var bestScore = -999999.0;
+    num bestScore = -999999;
     for (final candidate in candidates) {
       final values = <_InvoiceCol, double>{};
       var valid = true;
