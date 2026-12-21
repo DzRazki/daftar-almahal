@@ -25,7 +25,7 @@ jobs:
           mkdir -p extracted
           unzip -q xlsx-ocr-safe-merge.zip -d extracted
           echo "Archive contents:"
-          find extracted -type f -printf '%P (%s bytes)\\n' | sort
+          find extracted -type f -printf '%P (%s bytes)\n' | sort
       - name: Apply compatible XLSX and OCR changes
         run: |
           python3 - <<'PY'
@@ -71,7 +71,7 @@ jobs:
           inventory = inventory_path.read_text(encoding="utf-8")
           inventory = inventory.replace(
               "import 'package:excel_community/excel_community.dart';",
-              "import '../utils/ocr_text_utils.dart';\\nimport '../utils/xlsx_reader.dart';",
+              "import '../utils/ocr_text_utils.dart';\nimport '../utils/xlsx_reader.dart';",
           )
           start = inventory.find("   final workbook=Excel.decodeBytes(bytes);")
           end = inventory.find("   var imported=0;", start)
@@ -100,14 +100,14 @@ jobs:
               for line in snippet.read_text(encoding="utf-8").splitlines():
                   if not line.lstrip().startswith("'"):
                       continue
-                  match = re.match(r"\\s*'((?:\\\\.|[^'])*)'\\s*:", line)
+                  match = re.match(r"\s*'((?:\\.|[^'])*)'\s*:", line)
                   if match and ("'" + match.group(1) + "'") not in strings:
                       rows.append(line)
               if rows:
                   marker = re.search(r"(?m)^  };", strings)
                   if not marker:
                       raise SystemExit("Could not locate AppStrings._catalog closing brace.")
-                  strings = strings[:marker.start()] + "\\n" + "\\n".join(rows) + "\\n" + strings[marker.start():]
+                  strings = strings[:marker.start()] + "\n" + "\n".join(rows) + "\n" + strings[marker.start():]
                   strings_path.write_text(strings, encoding="utf-8")
 
           # Keep downloaded traineddata out of Git while tracking the directory.
@@ -115,7 +115,7 @@ jobs:
           ignore_line = "assets/tessdata/*.traineddata"
           old_ignore = gitignore.read_text(encoding="utf-8") if gitignore.exists() else ""
           if ignore_line not in old_ignore:
-              gitignore.write_text(old_ignore.rstrip() + "\\n\\n# Downloaded Tesseract language data\\n" + ignore_line + "\\n", encoding="utf-8")
+              gitignore.write_text(old_ignore.rstrip() + "\n\n# Downloaded Tesseract language data\n" + ignore_line + "\n", encoding="utf-8")
           keep = root / "assets/tessdata/.gitkeep"
           keep.parent.mkdir(parents=True, exist_ok=True)
           keep.touch(exist_ok=True)
@@ -124,7 +124,7 @@ jobs:
           build = root / ".github/workflows/build.yml"
           build_text = build.read_text(encoding="utf-8")
           step = """      - name: Verify OCR models match tessdata_config.json
-                run: bash tool/verify_tessdata.sh
+        run: bash tool/verify_tessdata.sh
           """
           if "bash tool/verify_tessdata.sh" not in build_text:
               anchor = "      - name: Analyze"
