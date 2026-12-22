@@ -150,6 +150,12 @@ jobs:
               "https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/main/${lang}.traineddata" \
               --output "assets/tessdata/${lang}.traineddata"
           done
+          # More accurate Arabic model, used only for invoice photos (its own
+          # file name so that phones keep no stale copy of the fast model).
+          curl --fail --location --retry 3 --retry-delay 2 \
+            "https://raw.githubusercontent.com/tesseract-ocr/tessdata_best/main/ara.traineddata" \
+            --output "assets/tessdata/ara_best.traineddata"
+          test -s assets/tessdata/ara_best.traineddata
           test -s assets/tessdata/ara.traineddata
           test -s assets/tessdata/fra.traineddata
           test -s assets/tessdata/eng.traineddata

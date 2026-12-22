@@ -9,7 +9,9 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'app_brand.dart';
 import 'services/app_locale.dart';
 import 'services/expiry_notification_service.dart';
+import 'screens/home_screen.dart';
 import 'screens/language_selection_screen.dart';
+import 'screens/splash_screen.dart';
 import 'security/pin_gate.dart';
 import 'services/cloud_backup_service.dart';
 
@@ -25,7 +27,7 @@ Future<void> main() async {
   }
   await AppLocale.initialize();
   CloudBackupService.instance.initialize();
-  runApp(const DaftarAlmahalApp());
+  runApp(DaftarAlmahalApp(startOnHome: AppLocale.hasChosen));
   unawaited(ExpiryNotificationService.initialize().catchError((_) {}));
   // Download/cache the Arabic font while connectivity is available so later
   // PDF exports are more likely to work offline. Failure is non-fatal.
@@ -33,7 +35,9 @@ Future<void> main() async {
 }
 
 class DaftarAlmahalApp extends StatelessWidget {
-  const DaftarAlmahalApp({super.key});
+  /// True when the language was already chosen on an earlier launch.
+  final bool startOnHome;
+  const DaftarAlmahalApp({super.key, this.startOnHome = false});
 
   @override
   Widget build(BuildContext context) {
@@ -80,7 +84,7 @@ class DaftarAlmahalApp extends StatelessWidget {
           ),
         ),
       ),
-      home: const LanguageSelectionScreen(),
+      home: startOnHome ? const SplashScreen(child: HomeScreen()) : const LanguageSelectionScreen(),
       ),
     );
   }

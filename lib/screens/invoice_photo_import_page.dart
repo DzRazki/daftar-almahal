@@ -184,7 +184,7 @@ class _InvoicePhotoImportPageState extends State<InvoicePhotoImportPage> {
   Future<String> _ocr(String path, String pageSegMode) => TesseractOcr.extractText(
         path,
         config: OCRConfig(
-          language: 'ara+fra+eng',
+          language: 'ara_best+fra+eng',
           engine: OCREngine.tesseract,
           // PSM 6 (one uniform block) keeps every table row on one line; the
           // default automatic mode splits a bordered table into cells.
