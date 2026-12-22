@@ -275,7 +275,26 @@ class OcrTextUtils {
     return _HeaderScan(null, reject ?? 'no_header');
   }
 
+  /// Reads one row by the header's column order; when that does not give a
+  /// quantity × price that matches the row's own total, the arithmetic reader
+  /// ([_arithmeticRow]) gets a chance, as OCR garbles headers and cell order.
   static Map<String, Object?>? _parseRow(
+    String text,
+    List<InvoiceColumn> columns, [
+    _RowNumbering? rowNumbers,
+  ]) {
+    final before = rowNumbers?.snapshot();
+    final standard = _parseRowByHeader(text, columns, rowNumbers);
+    if (standard != null && standard['ocr_total_matches'] == true) return standard;
+    final after = rowNumbers?.snapshot();
+    if (before != null) rowNumbers!.restore(before);
+    final arithmetic = _arithmeticRow(_splitGluedNumbers(text), columns, rowNumbers);
+    if (arithmetic != null) return arithmetic;
+    if (after != null) rowNumbers!.restore(after);
+    return standard;
+  }
+
+  static Map<String, Object?>? _parseRowByHeader(
     String text,
     List<InvoiceColumn> columns, [
     _RowNumbering? rowNumbers,
@@ -283,8 +302,6 @@ class OcrTextUtils {
     text = _splitGluedNumbers(text);
     final letters = _letter.allMatches(text).toList();
     if (letters.isEmpty) return null;
-    final arithmetic = _arithmeticRow(text, columns, rowNumbers);
-    if (arithmetic != null) return arithmetic;
     final firstLetter = letters.first.start;
     final lastLetter = letters.last.end;
 
@@ -573,6 +590,13 @@ bool _isNumberedTable(String headerLine, List<String> body) {
 class _RowNumbering {
   int _next = 1;
   bool _confirmed = false;
+
+  (int, bool) snapshot() => (_next, _confirmed);
+
+  void restore((int, bool) state) {
+    _next = state.$1;
+    _confirmed = state.$2;
+  }
 
   /// Removes a leading row number that continues the sequence. The first row
   /// must be exactly 1; once confirmed, up to two missed rows are tolerated.
