@@ -472,6 +472,9 @@ class OcrTextUtils {
         .trim();
     if (name.length < 2 || !_letter.hasMatch(name)) return null;
     if (InvoiceColumns.isSummaryLabel(name)) return null;
+    // "- Milk | Qty: 10 | Price: 820 | Total: 8,200" is a labeled row, not a
+    // table row: leave it to the labeled reader.
+    if (InvoiceColumns.scan(InvoiceColumns.tokens(name)).isNotEmpty) return null;
     return {
       'product_name': name,
       'quantity': quantity,
