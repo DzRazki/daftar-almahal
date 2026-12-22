@@ -64,6 +64,28 @@ Biscuit chocolat | 90 | 10 | 60 | 600
       expect(row['quantity'], 10);
     });
 
+    test('recognizes common Algerian French and Arabic purchase-column labels', () {
+      const french = '''
+Désignation article | Qté livrée | P.U.A
+Lait en poudre | 4 | 820
+Huile végétale | 2 | 950
+''';
+      final frRows = OcrTextUtils.parseInvoice(french).rows;
+      expect(frRows.map((row) => row['product_name']), ['Lait en poudre', 'Huile végétale']);
+      expect(frRows.map((row) => row['quantity']), [4, 2]);
+      expect(frRows.map(cost), [820, 950]);
+
+      const arabic = '''
+اسم المنتوج | الكمية المستلمة | سعر شراء الوحدة
+حليب بودرة | 4 | 820
+زيت نباتي | 2 | 950
+''';
+      final arRows = OcrTextUtils.parseInvoice(arabic).rows;
+      expect(arRows.map((row) => row['product_name']), ['حليب بودرة', 'زيت نباتي']);
+      expect(arRows.map((row) => row['quantity']), [4, 2]);
+      expect(arRows.map(cost), [820, 950]);
+    });
+
     test('a header with only a selling price is never imported as costs', () {
       const text = '''
 Désignation   Qté   Prix vente   Total
