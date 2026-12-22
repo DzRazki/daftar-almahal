@@ -283,6 +283,8 @@ class OcrTextUtils {
     text = _splitGluedNumbers(text);
     final letters = _letter.allMatches(text).toList();
     if (letters.isEmpty) return null;
+    final arithmetic = _arithmeticRow(text, columns, rowNumbers);
+    if (arithmetic != null) return arithmetic;
     final firstLetter = letters.first.start;
     final lastLetter = letters.last.end;
 
@@ -389,6 +391,81 @@ class OcrTextUtils {
       'ocr_total_matches': totalMatches,
       'total_matches_sale_price': totalMatchesSalePrice,
       'warnings': warnings,
+      'has_detected_header': true,
+    };
+  }
+
+  /// Header-independent reading of "name  quantity  price  total": when three
+  /// consecutive numbers at the end (or, for right-to-left OCR order, at the
+  /// start) of the line satisfy quantity × price = total, they are the
+  /// quantity, price and total whatever the (often garbled) header looked like.
+  /// This stops a quantity such as "10" from being swallowed by the name and
+  /// the price and total from being shifted one column.
+  static Map<String, Object?>? _arithmeticRow(
+    String text,
+    List<InvoiceColumn> columns,
+    _RowNumbering? rowNumbers,
+  ) {
+    final tokens = _numberToken
+        .allMatches(text)
+        .map((m) => _Token(m.group(0)!, m.start, m.end))
+        .toList();
+    if (tokens.length < 3) return null;
+    final values = [for (final t in tokens) parseLocalizedNumber(t.text)];
+
+    bool fits(double? a, double? b, double? c) {
+      if (a == null || b == null || c == null) return false;
+      if (a <= 0 || b <= 0 || c <= 0 || a > 1000000) return false;
+      final tolerance = (c * 0.01).clamp(0.05, 1.0);
+      return (a * b - c).abs() <= tolerance;
+    }
+
+    final quantityAt = columns.indexOf(InvoiceColumn.quantity);
+    var costAt = columns.indexOf(InvoiceColumn.purchasePrice);
+    if (costAt < 0) costAt = columns.indexOf(InvoiceColumn.unitPrice);
+    final quantityFirst = quantityAt < 0 || costAt < 0 || quantityAt < costAt;
+
+    final n = tokens.length;
+    double quantity;
+    double cost;
+    double total;
+    String rawName;
+    if (fits(values[n - 3], values[n - 2], values[n - 1]) &&
+        !_letter.hasMatch(text.substring(tokens[n - 1].end))) {
+      quantity = quantityFirst ? values[n - 3]! : values[n - 2]!;
+      cost = quantityFirst ? values[n - 2]! : values[n - 3]!;
+      total = values[n - 1]!;
+      rawName = text.substring(0, tokens[n - 3].start);
+      if (rowNumbers != null) rawName = rowNumbers.stripLeadingIndex(rawName);
+    } else if (fits(values[2], values[1], values[0]) &&
+        !_letter.hasMatch(text.substring(0, tokens[0].start))) {
+      quantity = quantityFirst ? values[2]! : values[1]!;
+      cost = quantityFirst ? values[1]! : values[2]!;
+      total = values[0]!;
+      rawName = text.substring(tokens[2].end);
+    } else {
+      return null;
+    }
+
+    rawName = rawName.replaceFirst(RegExp(r'^\s*\d{1,3}\s*[|.):\-]\s*'), '');
+    final name = rawName
+        .replaceAll(RegExp(r'(^|\s)_+(?=\s|$)'), ' ')
+        .replaceAll(RegExp(r'[|:;•*]+'), ' ')
+        .replaceAll(RegExp(r'\s+'), ' ')
+        .trim();
+    if (name.length < 2 || !_letter.hasMatch(name)) return null;
+    if (InvoiceColumns.isSummaryLabel(name)) return null;
+    return {
+      'product_name': name,
+      'quantity': quantity,
+      'unit_cost': cost,
+      'purchase_price': cost,
+      'sale_price': null,
+      'price_source': 'purchase',
+      'ocr_line_total': total,
+      'ocr_total_matches': true,
+      'total_matches_sale_price': false,
+      'warnings': <String>[],
       'has_detected_header': true,
     };
   }
