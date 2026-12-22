@@ -141,8 +141,9 @@ class _InvoicePhotoImportPageState extends State<InvoicePhotoImportPage> {
       // item rows.
       var text = await _ocr(preparedPath, '6');
       var best = text;
-      var bestRows = OcrTextUtils.parseInvoice(_normalizeDigits(text)).rows.length;
-      if (bestRows == 0) {
+      var bestScore = _readScore(text);
+      // Stop early only when at least two rows add up (quantity × price = total).
+      if (bestScore < 4) {
         final binaryPath = await OcrImagePrep.prepareBinarized(preparedPath);
         final attempts = <List<String>>[
           [binaryPath, '6'],
@@ -152,12 +153,12 @@ class _InvoicePhotoImportPageState extends State<InvoicePhotoImportPage> {
         ];
         for (final attempt in attempts) {
           final candidate = await _ocr(attempt[0], attempt[1]);
-          final rows = OcrTextUtils.parseInvoice(_normalizeDigits(candidate)).rows.length;
-          if (rows > bestRows || (bestRows == 0 && candidate.trim().length > best.trim().length * 1.3)) {
+          final score = _readScore(candidate);
+          if (score > bestScore) {
             best = candidate;
-            bestRows = rows;
+            bestScore = score;
           }
-          if (bestRows > 0) break;
+          if (bestScore >= 4) break;
         }
       }
       text = best;
@@ -171,6 +172,13 @@ class _InvoicePhotoImportPageState extends State<InvoicePhotoImportPage> {
     } finally {
       if (mounted) setState(() => _reading = false);
     }
+  }
+
+  /// How good an OCR text is: a row whose total matches quantity × price is
+  /// worth 2, any other row 1.
+  int _readScore(String text) {
+    final rows = OcrTextUtils.parseInvoice(_normalizeDigits(text)).rows;
+    return rows.fold<int>(0, (sum, row) => sum + (row['ocr_total_matches'] == true ? 2 : 1));
   }
 
   Future<String> _ocr(String path, String pageSegMode) => TesseractOcr.extractText(

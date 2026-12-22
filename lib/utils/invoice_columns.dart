@@ -231,12 +231,23 @@ class InvoiceColumns {
     'da', 'dzd', 'dinars', 'dinar',
   };
 
+  static final RegExp _arabicTaxWord = RegExp(r'^(ال)?ض[رز][يبى]{1,3}[هةي]?$');
+  static final RegExp _arabicTotalWord = RegExp(r'^(ال)?(مجمو[عغ]|مجمع|اجمال[يى]|فرعي|كلي|كلى)$');
+
+  static bool _isArabicSummaryWord(String token) =>
+      _arabicTaxWord.hasMatch(token) || _arabicTotalWord.hasMatch(token);
+
   /// Text that marks a totals / tax / discount line rather than a product row.
   static bool isSummaryLabel(String text) {
     final normalized = normalize(text).trim();
     if (normalized.isEmpty) return false;
     final textTokens = tokens(text);
     final first = textTokens.isEmpty ? '' : textTokens.first;
+    // OCR garbles Arabic tax/total words ("الضريبية", "الضربية", "المجموع" with
+    // a dropped letter) and bidi reordering can move them after the numbers,
+    // so short lines are also checked word by word with a tolerant pattern.
+    final words = textTokens.where((token) => !RegExp(r'^[\d.,%()]+$').hasMatch(token)).toList();
+    if (words.isNotEmpty && words.length <= 3 && words.any(_isArabicSummaryWord)) return true;
     const starters = {
       'total', 'totaux', 'tva', 'taxe', 'timbre', 'remise', 'montant', 'net', 'sous',
       'subtotal', 'grand', 'discount', 'vat', 'tax', 'shipping',
