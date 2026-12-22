@@ -148,6 +148,18 @@ void main() {
       expect(invoice.items.single.quantity, 3);
     });
 
+    test('recognizes common Algerian invoice header variants', () {
+      final sheet = sheetOf([
+        ['Désignation article', 'Qté livrée', 'P.U.A'],
+        ['Lait poudre', 4, 820],
+        ['Huile végétale', 2, 950],
+      ]);
+      final invoice = InvoiceSheetParser.parse(sheet, fallbackSupplier: 'S').invoice!;
+      expect(invoice.items.map((item) => item.name), ['Lait poudre', 'Huile végétale']);
+      expect(invoice.items.map((item) => item.quantity), [4, 2]);
+      expect(invoice.items.map((item) => item.unitCost), [820, 950]);
+    });
+
     test('generic sheet names fall back to the supplier chosen in the app', () {
       final sheet = sheetOf([
         ['Article', 'Qté', 'Prix achat'],
