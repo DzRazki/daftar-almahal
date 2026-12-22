@@ -82,6 +82,8 @@ class _InvoicePhotoImportPageState extends State<InvoicePhotoImportPage> {
     return date;
   }
 
+  Map<String, String> _nameFixes = const <String, String>{};
+
   void _parseRecognizedText(String text) {
     _invoiceNumber.clear();
     _invoiceDate.clear();
@@ -105,7 +107,7 @@ class _InvoicePhotoImportPageState extends State<InvoicePhotoImportPage> {
     final parsedRows = parseResult.rows;
     for (final row in parsedRows) {
       final draft = _InvoiceDraftLine();
-      draft.name.text = (row['product_name'] ?? '').toString();
+      draft.name.text = _nameFixes[OcrTextUtils.nameFixKey(row)] ?? (row['product_name'] ?? '').toString();
       draft.quantity.text = (row['quantity'] ?? 1).toString();
       draft.unitCost.text = (row['unit_cost'] ?? '').toString();
       if (row['ocr_line_total'] != null) {
@@ -165,6 +167,14 @@ class _InvoicePhotoImportPageState extends State<InvoicePhotoImportPage> {
         }
       }
       text = best;
+      // A name read as Latin garbage ("as 5 ji") is re-read by an Arabic-only
+      // pass, which does not let the French/English models hijack Arabic words.
+      _nameFixes = const <String, String>{};
+      if (OcrTextUtils.parseInvoice(_normalizeDigits(text)).rows
+          .any((row) => OcrTextUtils.isGarbledName('${row['product_name']}'))) {
+        final arabicOnly = await _ocr(gridFreePath, '6', language: 'ara_best');
+        _nameFixes = OcrTextUtils.arabicNameFixes(text, arabicOnly);
+      }
       if (!mounted) return;
       _recognizedText.text = text;
       _parseRecognizedText(text);
@@ -184,10 +194,10 @@ class _InvoicePhotoImportPageState extends State<InvoicePhotoImportPage> {
     return rows.fold<int>(0, (sum, row) => sum + (row['ocr_total_matches'] == true ? 2 : 1));
   }
 
-  Future<String> _ocr(String path, String pageSegMode) => TesseractOcr.extractText(
+  Future<String> _ocr(String path, String pageSegMode, {String language = 'ara_best+fra+eng'}) => TesseractOcr.extractText(
         path,
         config: OCRConfig(
-          language: 'ara_best+fra+eng',
+          language: language,
           engine: OCREngine.tesseract,
           // PSM 6 (one uniform block) keeps every table row on one line; the
           // default automatic mode splits a bordered table into cells.

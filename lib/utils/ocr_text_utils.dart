@@ -92,6 +92,38 @@ class OcrTextUtils {
   /// numeric columns exist and in what order; each product row is then read
   /// from the side where its numbers are (after the name for LTR invoices,
   /// before it for RTL ones). The selling price is never used as the cost.
+  /// A product name the OCR could not read: no Arabic letters and no Latin
+  /// word of three letters or more ("as 5 ji 4"). Short real names such as
+  /// "Eau" or "Riz" are kept.
+  static bool isGarbledName(String name) {
+    if (RegExp(r'[\u0600-\u06FF]').hasMatch(name)) return false;
+    return !RegExp(r'[A-Za-z\u00C0-\u024F]{3,}').hasMatch(name);
+  }
+
+  static String _rowKey(Map<String, Object?> row) => '${row['quantity']}|${row['unit_cost']}';
+
+  /// Names read by a second, Arabic-only OCR pass for rows whose name is
+  /// garbled in the first pass. Rows are matched by quantity and unit price.
+  static Map<String, String> arabicNameFixes(String primaryText, String arabicText) {
+    final primary = parseInvoice(normalizeDigits(primaryText)).rows;
+    if (!primary.any((row) => isGarbledName('${row['product_name']}'))) {
+      return const <String, String>{};
+    }
+    final fixes = <String, String>{};
+    for (final row in parseInvoice(normalizeDigits(arabicText)).rows) {
+      final name = '${row['product_name']}';
+      if (RegExp(r'[\u0600-\u06FF]').hasMatch(name)) fixes.putIfAbsent(_rowKey(row), () => name);
+    }
+    return {
+      for (final row in primary)
+        if (isGarbledName('${row['product_name']}') && fixes.containsKey(_rowKey(row)))
+          _rowKey(row): fixes[_rowKey(row)]!,
+    };
+  }
+
+  /// Key under which [arabicNameFixes] stores the name of [row].
+  static String nameFixKey(Map<String, Object?> row) => _rowKey(row);
+
   static List<Map<String, Object?>> parseInvoiceRows(String rawText) =>
       parseInvoice(rawText).rows;
 
