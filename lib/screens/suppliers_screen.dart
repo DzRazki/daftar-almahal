@@ -168,7 +168,7 @@ class _SuppliersScreenState extends State<SuppliersScreen> {
                     Expanded(child: FilledButton.icon(
                       onPressed: () async {
                         Navigator.pop(c);
-                        final saved = await Navigator.push<bool>(context, MaterialPageRoute(
+                        final saved = await Navigator.push<bool>(this.context, MaterialPageRoute(
                           builder: (_) => PurchaseInvoiceFormPage(supplierId: id, supplierName: supplier['name'].toString()),
                         ));
                         if (saved == true) _reload();
@@ -180,7 +180,7 @@ class _SuppliersScreenState extends State<SuppliersScreen> {
                     Expanded(child: OutlinedButton.icon(
                       onPressed: () async {
                         Navigator.pop(c);
-                        final saved = await Navigator.push<bool>(context, MaterialPageRoute(
+                        final saved = await Navigator.push<bool>(this.context, MaterialPageRoute(
                           builder: (_) => SupplierReturnFormPage(supplierId: id, supplierName: supplier['name'].toString()),
                         ));
                         if (saved == true) _reload();
@@ -194,7 +194,7 @@ class _SuppliersScreenState extends State<SuppliersScreen> {
                     onPressed: () async {
                       Navigator.pop(c);
                       final imported = await Navigator.push<Map<String, Object?>>(
-                        context,
+                        this.context,
                         MaterialPageRoute(builder: (_) => InvoicePhotoImportPage(
                           supplierName: supplier['name'].toString(),
                         )),
@@ -206,7 +206,7 @@ class _SuppliersScreenState extends State<SuppliersScreen> {
                           .map((item) => Map<String, Object?>.from(item))
                           .toList();
                       final saved = await Navigator.push<bool>(
-                        context,
+                        this.context,
                         MaterialPageRoute(builder: (_) => PurchaseInvoiceFormPage(
                           supplierId: id,
                           supplierName: supplier['name'].toString(),
@@ -225,7 +225,7 @@ class _SuppliersScreenState extends State<SuppliersScreen> {
                     onPressed: () async {
                       Navigator.pop(c);
                       final imported = await Navigator.push<Map<String, Object?>>(
-                        context,
+                        this.context,
                         MaterialPageRoute(builder: (_) => InvoiceExcelImportPage(
                           supplierName: supplier['name'].toString(),
                         )),
@@ -236,7 +236,7 @@ class _SuppliersScreenState extends State<SuppliersScreen> {
                           .map((item) => Map<String, Object?>.from(item))
                           .toList();
                       if (invoices.isEmpty) {
-                        ScaffoldMessenger.of(context).showSnackBar(
+                        ScaffoldMessenger.of(this.context).showSnackBar(
                           const SnackBar(content: Text('لم يتم العثور على فواتير صالحة في الملف.')),
                         );
                         return;
@@ -244,7 +244,7 @@ class _SuppliersScreenState extends State<SuppliersScreen> {
                       final summary = invoices.map((invoice) =>
                         AppStrings.current('• ${invoice['supplierName']} — ${(invoice['items'] as List).length} صنف')).join('\n');
                       final approved = await showDialog<bool>(
-                        context: context,
+                        context: this.context,
                         builder: (dialogContext) => AlertDialog(
                           title: const Text('مراجعة استيراد Excel'),
                           content: SingleChildScrollView(child: Text(
@@ -262,7 +262,7 @@ class _SuppliersScreenState extends State<SuppliersScreen> {
                       for (final invoice in invoices) {
                         final supplierName = (invoice['supplierName'] ?? '').toString().trim();
                         if (supplierName.isEmpty) {
-                          ScaffoldMessenger.of(context).showSnackBar(
+                          ScaffoldMessenger.of(this.context).showSnackBar(
                             const SnackBar(content: Text('اسم المورد غير محدد في إحدى الأوراق؛ أوقفنا الاستيراد لتجنب ربط الفاتورة بمورد خاطئ.')),
                           );
                           break;
@@ -283,7 +283,7 @@ class _SuppliersScreenState extends State<SuppliersScreen> {
                         final initialItems = rawItems.whereType<Map>()
                           .map((item) => Map<String, Object?>.from(item)).toList();
                         final saved = await Navigator.push<bool>(
-                          context,
+                          this.context,
                           MaterialPageRoute(builder: (_) => PurchaseInvoiceFormPage(
                             supplierId: supplierId,
                             supplierName: supplierName,
@@ -297,7 +297,7 @@ class _SuppliersScreenState extends State<SuppliersScreen> {
                       }
                       if (!mounted) return;
                       _reload();
-                      ScaffoldMessenger.of(context).showSnackBar(
+                      ScaffoldMessenger.of(this.context).showSnackBar(
                         SnackBar(content: Text('تم حفظ $savedCount من أصل ${invoices.length} فاتورة بعد المراجعة.')),
                       );
                     },
