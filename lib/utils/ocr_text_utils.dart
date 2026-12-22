@@ -112,11 +112,13 @@ class OcrTextUtils {
     }
 
     final parsed = <Map<String, Object?>>[];
-    for (final rawLine in lines.skip(header.index + 1)) {
+    final body = lines.skip(header.index + 1).toList();
+    final rowNumbers = _isNumberedTable(lines[header.index], body) ? _RowNumbering() : null;
+    for (final rawLine in body) {
       final line = rawLine.trim();
       if (line.length < 4) continue;
       if (InvoiceColumns.isSummaryLabel(line)) continue;
-      final row = _parseRow(normalizeDigits(line), header.columns);
+      final row = _parseRow(normalizeDigits(line), header.columns, rowNumbers);
       if (row == null) continue;
       parsed.add(row);
       if (parsed.length >= 100) break;
@@ -272,7 +274,11 @@ class OcrTextUtils {
     return _HeaderScan(null, reject ?? 'no_header');
   }
 
-  static Map<String, Object?>? _parseRow(String text, List<InvoiceColumn> columns) {
+  static Map<String, Object?>? _parseRow(
+    String text,
+    List<InvoiceColumn> columns, [
+    _RowNumbering? rowNumbers,
+  ]) {
     final letters = _letter.allMatches(text).toList();
     if (letters.isEmpty) return null;
     final firstLetter = letters.first.start;
@@ -307,7 +313,10 @@ class OcrTextUtils {
             : merged.sublist(0, candidate.length);
         break;
       }
-      final drop = candidate.lastIndexWhere(_optionalColumns.contains);
+      // A blank tax cell is far more common than a blank line total, so the
+      // tax column goes first; otherwise the last optional column.
+      var drop = candidate.indexOf(InvoiceColumn.tax);
+      if (drop < 0) drop = candidate.lastIndexWhere(_optionalColumns.contains);
       if (drop < 0) break;
       candidate = List<InvoiceColumn>.of(candidate)..removeAt(drop);
       if (candidate.length < 2) break;
@@ -339,6 +348,12 @@ class OcrTextUtils {
         ? text.substring(0, selected.first.start)
         : text.substring(selected.last.end);
     rawName = rawName.replaceFirst(RegExp(r'^\s*\d{1,3}\s*[|.):\-]\s*'), '');
+    // A "N°" column read without any separator ("1 Lait 10 90 900"): drop the
+    // row number only when it continues the table's own 1, 2, 3... sequence,
+    // so names such as "7 Up" keep their digit.
+    if (rowNumbers != null && numbersAtEnd) {
+      rawName = rowNumbers.stripLeadingIndex(rawName);
+    }
     final name = rawName
         .replaceAll(RegExp(r'[|:;•*]+'), ' ')
         .replaceAll(RegExp(r'\s+'), ' ')
@@ -392,6 +407,47 @@ class OcrTextUtils {
       i--;
     }
     return result;
+  }
+}
+
+/// True when the item table has a row-number column: either its header says
+/// so ("N°", "No", "#", "رقم") or the rows visibly start 1, then 2.
+bool _isNumberedTable(String headerLine, List<String> body) {
+  final normalizedHeader = OcrTextUtils.normalizeDigits(headerLine);
+  if (RegExp(r'(^|[\s|])(n\s?[°º]|no\.?|num|#|رقم)(?=[\s|.]|$)', caseSensitive: false)
+      .hasMatch(normalizedHeader)) {
+    return true;
+  }
+  final first = RegExp(r'^\s*1\s+[^\d\s|.):\-]');
+  final second = RegExp(r'^\s*2\s+[^\d\s|.):\-]');
+  var sawOne = false;
+  for (final raw in body) {
+    final line = OcrTextUtils.normalizeDigits(raw);
+    if (!sawOne) {
+      sawOne = first.hasMatch(line);
+    } else if (second.hasMatch(line)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/// Follows the "N°" sequence of a numbered invoice table.
+class _RowNumbering {
+  int _next = 1;
+  bool _confirmed = false;
+
+  /// Removes a leading row number that continues the sequence. The first row
+  /// must be exactly 1; once confirmed, up to two missed rows are tolerated.
+  String stripLeadingIndex(String rawName) {
+    final match = RegExp(r'^\s*(\d{1,3})\s+(?=\S)').firstMatch(rawName);
+    if (match == null) return rawName;
+    final number = int.parse(match.group(1)!);
+    final continues = number == _next || (_confirmed && number > _next && number <= _next + 2);
+    if (!continues) return rawName;
+    _confirmed = true;
+    _next = number + 1;
+    return rawName.substring(match.end);
   }
 }
 

@@ -18,6 +18,9 @@ jobs:
         uses: subosito/flutter-action@v2
         with:
           channel: stable
+          # Pinned: the unpinned stable channel changes under us and breaks
+          # builds (deprecations become errors). Bump deliberately.
+          flutter-version: 3.50.3
           cache: true
       - name: Generate Android platform
         run: flutter create --platforms=android --org com.dzrazki --project-name daftar_almahal .

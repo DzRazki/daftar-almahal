@@ -78,6 +78,8 @@ class _InvoiceExcelImportPageState extends State<InvoiceExcelImportPage> {
       final parsed = <ImportedInvoice>[];
       final problems = <String>[];
       for (final sheet in workbook.sheets) {
+        // Hidden sheets are helper/calculation sheets, not invoices.
+        if (sheet.hidden) continue;
         final outcome = InvoiceSheetParser.parse(sheet, fallbackSupplier: widget.supplierName);
         final invoice = outcome.invoice;
         if (invoice == null) {

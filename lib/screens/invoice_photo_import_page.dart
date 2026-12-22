@@ -5,6 +5,7 @@ import 'package:flutter/material.dart' hide Text;
 import '../widgets/auto_text.dart';
 import '../services/app_strings.dart';
 import '../utils/format.dart';
+import '../utils/ocr_image_prep.dart';
 import '../utils/ocr_text_utils.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:tesseract_ocr/ocr_engine_config.dart';
@@ -128,8 +129,11 @@ class _InvoicePhotoImportPageState extends State<InvoicePhotoImportPage> {
     if (picked == null || !mounted) return;
     setState(() { _image = picked; _reading = true; _error = null; });
     try {
+      // Fix EXIF rotation, size and colour first: the raw phone photo is often
+      // sideways for Tesseract, which is the main cause of unreadable rows.
+      final preparedPath = await OcrImagePrep.prepare(picked.path);
       final text = await TesseractOcr.extractText(
-        picked.path,
+        preparedPath,
         config: OCRConfig(
           language: 'ara+fra+eng',
           engine: OCREngine.tesseract,

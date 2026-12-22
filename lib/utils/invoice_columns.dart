@@ -68,11 +68,11 @@ class InvoiceColumns {
       'السلعة', 'اسم السلعة', 'المنتوج', 'اسم المنتوج', 'المادة', 'اسم المادة', 'المرجع والوصف', 'التعيين', 'تعيين',
     ],
     InvoiceColumn.quantity: [
-      'qte', 'qté', 'quantite', 'quantité', 'quantity', 'qty', 'qte commandee', 'qte livree', 'quantite livree', 'quantite recue', 'nombre', 'nbr', 'nbre', 'nb', 'units',
+      'qte', 'qté', 'quantite', 'quantité', 'quantity', 'qty', 'qte commandee', 'qte livree', 'quantite livree', 'quantite recue', 'nombre', 'nbr', 'nbre', 'nb', 'units', 'pcs',
       'الكمية', 'كمية', 'العدد', 'عدد', 'الكمية المستلمة', 'الكمية المشتراة', 'الكمية المطلوبة', 'كمية الشراء',
     ],
     InvoiceColumn.purchasePrice: [
-      'prix achat', "prix d'achat", 'prix dachat', 'prix achat ht', 'prix achat unitaire', 'prix unitaire achat', 'prix d acquisition', 'prix acquisition', 'prix net achat', 'pa', 'p a', 'p a ht', 'p u a', 'pua', 'pa ht', 'pa unitaire',
+      'prix achat', "prix d'achat", 'prix dachat', 'prix achat ht', 'prix achat unitaire', 'prix unitaire achat', 'prix d acquisition', 'prix acquisition', 'prix net achat', 'pa', 'p a', 'p a ht', 'p u a', 'pua', 'pa ht', 'pa unitaire', 'paht', 'pa ttc', 'pattc',
       'purchase price', 'purchase cost', 'purchase unit price', 'unit purchase price', 'buy price', 'buying price', 'cost price', 'cost', 'unit cost',
       'cout', 'coût', 'cout unitaire', 'prix de revient',
       'سعر الشراء', 'ثمن الشراء', 'سعر شراء الوحدة', 'سعر الوحدة شراء', 'سعر الشراء للوحدة', 'سعر الاقتناء', 'ثمن الاقتناء', 'سعر التكلفة', 'التكلفة', 'تكلفة الوحدة', 'تكلفة الشراء',
@@ -84,6 +84,7 @@ class InvoiceColumns {
     ],
     InvoiceColumn.unitPrice: [
       'prix unitaire', 'prix unit', 'prix unitaire ht', 'prix unitaire ttc', 'pu', 'p u', 'p u ht', 'pu ht', 'prix ht', 'prix', 'unit price', 'price',
+      'puht', 'pu ttc', 'puttc', 'prix ttc', 'prix net', 'pu net',
       'سعر الوحدة', 'ثمن الوحدة', 'سعر الواحدة', 'سعر القطعة', 'سعر', 'الثمن', 'السعر',
     ],
     InvoiceColumn.total: [
@@ -145,26 +146,67 @@ class InvoiceColumns {
 
   /// Classifies one spreadsheet header cell, or null when it is not a known label.
   static InvoiceColumn? classifyCell(String text) {
-    final hits = scan(tokens(text));
+    final cellTokens = tokens(text);
+    final hits = scan(cellTokens);
     if (hits.isEmpty) return null;
     final kinds = hits.map((hit) => hit.kind).toSet();
+    // "Code article", "Réf. produit", "Barcode"... are identifiers, not the
+    // product name: reading them as the name column fills the invoice with codes.
+    // A combined "Référence et désignation" / "المرجع والوصف" column is still the name.
+    if (kinds.length == 1 &&
+        kinds.contains(InvoiceColumn.name) &&
+        cellTokens.any(_codeWords.contains) &&
+        !cellTokens.any(_nameWords.contains)) {
+      return null;
+    }
     for (final kind in _priority) {
       if (kinds.contains(kind)) return kind;
     }
     return null;
   }
 
+  static const _codeWords = <String>{
+    'code', 'ref', 'reference', 'barcode', 'ean', 'gtin', 'sku', 'barre',
+    'كود', 'رمز', 'الرمز', 'مرجع', 'المرجع', 'باركود', 'الباركود', 'الرقم',
+  };
+
+  /// Words that make a header cell a real description even beside a code word.
+  static const _nameWords = <String>{
+    'designation', 'libelle', 'description', 'nom', 'name',
+    'الوصف', 'وصف', 'البيان', 'اسم', 'والوصف',
+  };
+
+  /// Words that may follow "Total", "Sous", "Net"... on a genuine summary line
+  /// ("Total HT", "Sous-total", "Net à payer"). A product that merely starts
+  /// with one of those words ("Total Quartz 5W30", "Sous-vêtement") is not one.
+  static const _summaryFillers = <String>{
+    'total', 'totaux', 'sous', 'grand', 'net', 'ht', 'ttc', 'tva', 'tax', 'taxe', 'taxes',
+    'vat', 'a', 'payer', 'de', 'du', 'des', 'la', 'le', 'en', 'lettres', 'lettre',
+    'general', 'generale', 'global', 'partiel', 'hors', 'facture', 'marchandise',
+    'marchandises', 'produits', 'amount', 'due', 'of', 'the', 'sub', 'incl', 'excl',
+    'da', 'dzd', 'dinars', 'dinar',
+  };
+
   /// Text that marks a totals / tax / discount line rather than a product row.
   static bool isSummaryLabel(String text) {
     final normalized = normalize(text).trim();
     if (normalized.isEmpty) return false;
-    final first = tokens(text).isEmpty ? '' : tokens(text).first;
+    final textTokens = tokens(text);
+    final first = textTokens.isEmpty ? '' : textTokens.first;
     const starters = {
       'total', 'totaux', 'tva', 'taxe', 'timbre', 'remise', 'montant', 'net', 'sous',
       'subtotal', 'grand', 'discount', 'vat', 'tax', 'shipping',
       'الاجمالي', 'اجمالي', 'المجموع', 'مجموع', 'الضريبه', 'المبلغ', 'خصم', 'الخصم', 'طابع',
     };
-    if (starters.contains(first)) return true;
+    // These start real product names too (Total Quartz, Sous-vêtement,
+    // Grand-Mère, Net...): they only count as a summary when the rest of the
+    // line is just filler words and numbers.
+    const ambiguousStarters = {'total', 'totaux', 'sous', 'net', 'grand'};
+    if (starters.contains(first)) {
+      if (!ambiguousStarters.contains(first)) return true;
+      final rest = textTokens.skip(1).where((token) => !RegExp(r'^\d+$').hasMatch(token));
+      return rest.every(_summaryFillers.contains);
+    }
     return normalized.contains('net a payer') ||
         normalized.contains('sous total') ||
         normalized.contains('المبلغ المستحق') ||
