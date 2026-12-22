@@ -63,19 +63,19 @@ class InvoiceColumns {
     InvoiceColumn.name: [
       'designation', 'désignation', 'libellé', 'libelle', 'article', 'articles',
       'produit', 'produits', 'product', 'products', 'description', 'item', 'items',
-      'nom article', 'nom produit', 'product name', 'item name',
+      'nom article', 'nom produit', 'designation article', 'designation produit', 'libelle article', 'libelle produit', 'product name', 'item name', 'article name', 'description article',
       'اسم الصنف', 'الصنف', 'صنف', 'المنتج', 'اسم المنتج', 'البيان', 'الوصف',
-      'السلعة', 'اسم السلعة', 'التعيين', 'تعيين',
+      'السلعة', 'اسم السلعة', 'المنتوج', 'اسم المنتوج', 'المادة', 'اسم المادة', 'المرجع والوصف', 'التعيين', 'تعيين',
     ],
     InvoiceColumn.quantity: [
-      'qte', 'qté', 'quantite', 'quantité', 'quantity', 'qty', 'qte commandee',
-      'الكمية', 'كمية', 'العدد',
+      'qte', 'qté', 'quantite', 'quantité', 'quantity', 'qty', 'qte commandee', 'qte livree', 'quantite livree', 'quantite recue', 'nombre', 'nbr', 'nbre', 'nb', 'units',
+      'الكمية', 'كمية', 'العدد', 'عدد', 'الكمية المستلمة', 'الكمية المشتراة', 'الكمية المطلوبة', 'كمية الشراء',
     ],
     InvoiceColumn.purchasePrice: [
-      'prix achat', "prix d'achat", 'prix dachat', 'prix achat ht', 'pa', 'p a', 'pa ht',
-      'purchase price', 'purchase cost', 'buying price', 'cost price', 'cost', 'unit cost',
+      'prix achat', "prix d'achat", 'prix dachat', 'prix achat ht', 'prix achat unitaire', 'prix unitaire achat', 'prix d acquisition', 'prix acquisition', 'prix net achat', 'pa', 'p a', 'p a ht', 'p u a', 'pua', 'pa ht', 'pa unitaire',
+      'purchase price', 'purchase cost', 'purchase unit price', 'unit purchase price', 'buy price', 'buying price', 'cost price', 'cost', 'unit cost',
       'cout', 'coût', 'cout unitaire', 'prix de revient',
-      'سعر الشراء', 'ثمن الشراء', 'سعر التكلفة', 'التكلفة', 'تكلفة الوحدة',
+      'سعر الشراء', 'ثمن الشراء', 'سعر شراء الوحدة', 'سعر الوحدة شراء', 'سعر الشراء للوحدة', 'سعر الاقتناء', 'ثمن الاقتناء', 'سعر التكلفة', 'التكلفة', 'تكلفة الوحدة', 'تكلفة الشراء',
     ],
     InvoiceColumn.sellPrice: [
       'prix vente', 'prix de vente', 'prix public', 'pv', 'p v', 'pvp',
@@ -83,13 +83,13 @@ class InvoiceColumns {
       'سعر البيع', 'ثمن البيع', 'سعر المستهلك', 'سعر التجزئة',
     ],
     InvoiceColumn.unitPrice: [
-      'prix unitaire', 'prix unit', 'pu', 'p u', 'pu ht', 'prix ht', 'prix', 'unit price', 'price',
+      'prix unitaire', 'prix unit', 'prix unitaire ht', 'prix unitaire ttc', 'pu', 'p u', 'p u ht', 'pu ht', 'prix ht', 'prix', 'unit price', 'price',
       'سعر الوحدة', 'ثمن الوحدة', 'سعر الواحدة', 'سعر القطعة', 'سعر', 'الثمن', 'السعر',
     ],
     InvoiceColumn.total: [
       'total', 'total ht', 'total ttc', 'totaux', 'montant', 'montant ht', 'montant ttc',
       'sous total', 'amount', 'line total', 'subtotal',
-      'الاجمالي', 'اجمالي', 'المجموع', 'مجموع', 'المبلغ', 'اجمالي السطر',
+      'الاجمالي', 'اجمالي', 'المجموع', 'مجموع', 'المبلغ', 'اجمالي السطر', 'مجموع السطر', 'المبلغ الاجمالي', 'القيمة الاجمالية',
     ],
     InvoiceColumn.tax: [
       'tva', 'taxe', 'tax', 'vat', 'الضريبه', 'ضريبه',
