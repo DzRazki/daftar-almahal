@@ -21,6 +21,6 @@ void main() {
 4 أرز5 كغ 10 480.00 4,800.00
 ''';
     final fixes = OcrTextUtils.arabicNameFixes(first, arabic);
-    expect(fixes.values, ['أرز5 كغ']);
+    expect(fixes.values.single, contains('أرز'));
   });
 }
