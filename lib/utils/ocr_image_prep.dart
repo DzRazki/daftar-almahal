@@ -55,6 +55,159 @@ class OcrImagePrep {
     }
   }
 
+  /// Black-and-white version with the table grid (long thin horizontal and
+  /// vertical lines) erased. Tesseract treats a bordered table body as a
+  /// drawing and silently skips its rows; without the borders every row is
+  /// read as ordinary text. Returns [sourcePath] when the image can't be read.
+  static Future<String> prepareWithoutGrid(String sourcePath) async {
+    try {
+      final bytes = await File(sourcePath).readAsBytes();
+      final prepared = await compute(removeGridBytes, bytes);
+      if (prepared == null) return sourcePath;
+      final directory = await getTemporaryDirectory();
+      final path = '${directory.path}/invoice_ocr_nogrid.png';
+      await File(path).writeAsBytes(prepared, flush: true);
+      return path;
+    } catch (_) {
+      return sourcePath;
+    }
+  }
+
+  /// Pure, isolate-safe: image bytes in, grid-free black/white PNG bytes out.
+  static Uint8List? removeGridBytes(Uint8List bytes) {
+    final decoded = img.decodeImage(bytes);
+    if (decoded == null) return null;
+    final gray = img.grayscale(decoded);
+    final width = gray.width;
+    final height = gray.height;
+    final channels = gray.numChannels;
+    final raw = gray.getBytes();
+    final luminance = Uint8List(width * height);
+    for (var i = 0; i < luminance.length; i++) {
+      luminance[i] = raw[i * channels];
+    }
+    final cleaned = removeGridLines(luminance, width, height);
+    final result = img.Image.fromBytes(
+      width: width,
+      height: height,
+      bytes: cleaned.buffer,
+      numChannels: 1,
+    );
+    return Uint8List.fromList(img.encodePng(result));
+  }
+
+  /// Thresholds [luminance] (one byte per pixel) and erases long thin lines.
+  /// Returns 0 (ink) / 255 (paper) per pixel. A filled dark band, such as a
+  /// coloured table header, is kept because it is thick, not a line.
+  static Uint8List removeGridLines(Uint8List luminance, int width, int height) {
+    final histogram = List<int>.filled(256, 0);
+    for (final v in luminance) {
+      histogram[v]++;
+    }
+    final threshold = otsuThreshold(histogram);
+    final ink = Uint8List(width * height);
+    for (var i = 0; i < ink.length; i++) {
+      ink[i] = luminance[i] <= threshold ? 1 : 0;
+    }
+    final erase = Uint8List(width * height);
+    final minHorizontal = width ~/ 20 < 20 ? 20 : width ~/ 20;
+    final minVertical = height ~/ 25 < 20 ? 20 : height ~/ 25;
+    final offset = (width ~/ 300) < 5 ? 5 : width ~/ 300;
+
+    bool paper(int x, int y) =>
+        x < 0 || y < 0 || x >= width || y >= height || ink[y * width + x] == 0;
+
+    // Horizontal lines: a long ink run with paper above and below it.
+    for (var y = 0; y < height; y++) {
+      var x = 0;
+      while (x < width) {
+        if (ink[y * width + x] == 0) {
+          x++;
+          continue;
+        }
+        final start = x;
+        var end = x;
+        var gap = 0;
+        while (x < width) {
+          if (ink[y * width + x] == 1) {
+            end = x;
+            gap = 0;
+          } else if (++gap > 2) {
+            break;
+          }
+          x++;
+        }
+        if (end - start + 1 >= minHorizontal) {
+          var clear = 0;
+          for (final f in const [0.25, 0.5, 0.75]) {
+            final sx = start + ((end - start) * f).round();
+            if (paper(sx, y - offset) && paper(sx, y + offset)) clear++;
+          }
+          if (clear >= 2) {
+            for (var i = start; i <= end; i++) {
+              erase[y * width + i] = 1;
+            }
+          }
+        }
+      }
+    }
+
+    // Vertical lines: a long ink run with paper to the left and right.
+    for (var x = 0; x < width; x++) {
+      var y = 0;
+      while (y < height) {
+        if (ink[y * width + x] == 0) {
+          y++;
+          continue;
+        }
+        final start = y;
+        var end = y;
+        var gap = 0;
+        while (y < height) {
+          if (ink[y * width + x] == 1) {
+            end = y;
+            gap = 0;
+          } else if (++gap > 2) {
+            break;
+          }
+          y++;
+        }
+        if (end - start + 1 >= minVertical) {
+          var clear = 0;
+          for (final f in const [0.25, 0.5, 0.75]) {
+            final sy = start + ((end - start) * f).round();
+            if (paper(x - offset, sy) && paper(x + offset, sy)) clear++;
+          }
+          if (clear >= 2) {
+            for (var i = start; i <= end; i++) {
+              erase[i * width + x] = 1;
+            }
+          }
+        }
+      }
+    }
+
+    final out = Uint8List(width * height);
+    for (var i = 0; i < out.length; i++) {
+      out[i] = ink[i] == 1 ? 0 : 255;
+    }
+    for (var y = 0; y < height; y++) {
+      for (var x = 0; x < width; x++) {
+        if (erase[y * width + x] == 0) continue;
+        for (var dy = -1; dy <= 1; dy++) {
+          for (var dx = -1; dx <= 1; dx++) {
+            final nx = x + dx;
+            final ny = y + dy;
+            if (nx >= 0 && ny >= 0 && nx < width && ny < height) {
+              out[ny * width + nx] = 255;
+            }
+          }
+        }
+      }
+    }
+    return out;
+  }
+
   /// Pure, isolate-safe: PNG/JPEG bytes in, thresholded PNG bytes out.
   static Uint8List? binarizeBytes(Uint8List bytes) {
     final image = img.decodeImage(bytes);

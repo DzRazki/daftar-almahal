@@ -139,17 +139,20 @@ class _InvoicePhotoImportPageState extends State<InvoicePhotoImportPage> {
       // table with a coloured header is read very differently by each page
       // segmentation mode, so one mode alone often returns the totals but no
       // item rows.
-      var text = await _ocr(preparedPath, '6');
+      // First attempt: table borders erased (Tesseract skips the rows of a
+      // bordered table otherwise). Later attempts only run when the rows do
+      // not add up (quantity × price = total).
+      final gridFreePath = await OcrImagePrep.prepareWithoutGrid(preparedPath);
+      var text = await _ocr(gridFreePath, '6');
       var best = text;
       var bestScore = _readScore(text);
-      // Stop early only when at least two rows add up (quantity × price = total).
       if (bestScore < 4) {
         final binaryPath = await OcrImagePrep.prepareBinarized(preparedPath);
         final attempts = <List<String>>[
+          [gridFreePath, '4'],
+          [preparedPath, '6'],
           [binaryPath, '6'],
           [preparedPath, '4'],
-          [binaryPath, '4'],
-          [preparedPath, '11'],
         ];
         for (final attempt in attempts) {
           final candidate = await _ocr(attempt[0], attempt[1]);
