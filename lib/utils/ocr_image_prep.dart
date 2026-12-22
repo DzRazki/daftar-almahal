@@ -38,6 +38,70 @@ class OcrImagePrep {
     }
   }
 
+  /// Black-and-white version for a second OCR attempt: pale text, shaded table
+  /// rows and photo shadows often vanish in plain grayscale but survive a hard
+  /// threshold. Returns [sourcePath] when the image cannot be decoded.
+  static Future<String> prepareBinarized(String sourcePath) async {
+    try {
+      final bytes = await File(sourcePath).readAsBytes();
+      final prepared = await compute(binarizeBytes, bytes);
+      if (prepared == null) return sourcePath;
+      final directory = await getTemporaryDirectory();
+      final path = '${directory.path}/invoice_ocr_binary.png';
+      await File(path).writeAsBytes(prepared, flush: true);
+      return path;
+    } catch (_) {
+      return sourcePath;
+    }
+  }
+
+  /// Pure, isolate-safe: PNG/JPEG bytes in, thresholded PNG bytes out.
+  static Uint8List? binarizeBytes(Uint8List bytes) {
+    final image = img.decodeImage(bytes);
+    if (image == null) return null;
+    final gray = img.grayscale(image);
+    final histogram = List<int>.filled(256, 0);
+    for (final pixel in gray) {
+      histogram[pixel.r.toInt().clamp(0, 255)]++;
+    }
+    final threshold = otsuThreshold(histogram);
+    for (final pixel in gray) {
+      final value = pixel.r > threshold ? 255 : 0;
+      pixel.r = value;
+      pixel.g = value;
+      pixel.b = value;
+    }
+    return Uint8List.fromList(img.encodePng(gray));
+  }
+
+  /// Otsu's method: the gray level that best separates ink from paper.
+  static int otsuThreshold(List<int> histogram) {
+    final total = histogram.fold<int>(0, (a, b) => a + b);
+    if (total == 0) return 128;
+    var sumAll = 0.0;
+    for (var i = 0; i < 256; i++) { sumAll += i * histogram[i]; }
+    var sumBackground = 0.0;
+    var weightBackground = 0;
+    var best = 128;
+    var bestVariance = -1.0;
+    for (var t = 0; t < 256; t++) {
+      weightBackground += histogram[t];
+      if (weightBackground == 0) continue;
+      final weightForeground = total - weightBackground;
+      if (weightForeground == 0) break;
+      sumBackground += t * histogram[t];
+      final meanBackground = sumBackground / weightBackground;
+      final meanForeground = (sumAll - sumBackground) / weightForeground;
+      final variance = weightBackground.toDouble() * weightForeground *
+          (meanBackground - meanForeground) * (meanBackground - meanForeground);
+      if (variance > bestVariance) {
+        bestVariance = variance;
+        best = t;
+      }
+    }
+    return best;
+  }
+
   /// Pure, isolate-safe part: bytes in, PNG bytes out (null if undecodable).
   static Uint8List? prepareBytes(Uint8List bytes) {
     var image = img.decodeImage(bytes);

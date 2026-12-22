@@ -135,17 +135,32 @@ class _InvoicePhotoImportPageState extends State<InvoicePhotoImportPage> {
       // Fix EXIF rotation, size and colour first: the raw phone photo is often
       // sideways for Tesseract, which is the main cause of unreadable rows.
       final preparedPath = await OcrImagePrep.prepare(picked.path);
-      final text = await TesseractOcr.extractText(
-        preparedPath,
-        config: OCRConfig(
-          language: 'ara+fra+eng',
-          engine: OCREngine.tesseract,
-          // PSM 6 (one uniform block) keeps every table row on one line. The
-          // default automatic mode splits a bordered table into separate cells
-          // and drops or scrambles most of the rows.
-          options: {'preserve_interword_spaces': '1', 'tessedit_pageseg_mode': '6'},
-        ),
-      );
+      // Several attempts: the first that yields item rows wins. A bordered
+      // table with a coloured header is read very differently by each page
+      // segmentation mode, so one mode alone often returns the totals but no
+      // item rows.
+      var text = await _ocr(preparedPath, '6');
+      var best = text;
+      var bestRows = OcrTextUtils.parseInvoice(_normalizeDigits(text)).rows.length;
+      if (bestRows == 0) {
+        final binaryPath = await OcrImagePrep.prepareBinarized(preparedPath);
+        final attempts = <List<String>>[
+          [binaryPath, '6'],
+          [preparedPath, '4'],
+          [binaryPath, '4'],
+          [preparedPath, '11'],
+        ];
+        for (final attempt in attempts) {
+          final candidate = await _ocr(attempt[0], attempt[1]);
+          final rows = OcrTextUtils.parseInvoice(_normalizeDigits(candidate)).rows.length;
+          if (rows > bestRows || (bestRows == 0 && candidate.trim().length > best.trim().length * 1.3)) {
+            best = candidate;
+            bestRows = rows;
+          }
+          if (bestRows > 0) break;
+        }
+      }
+      text = best;
       if (!mounted) return;
       _recognizedText.text = text;
       _parseRecognizedText(text);
@@ -157,6 +172,17 @@ class _InvoicePhotoImportPageState extends State<InvoicePhotoImportPage> {
       if (mounted) setState(() => _reading = false);
     }
   }
+
+  Future<String> _ocr(String path, String pageSegMode) => TesseractOcr.extractText(
+        path,
+        config: OCRConfig(
+          language: 'ara+fra+eng',
+          engine: OCREngine.tesseract,
+          // PSM 6 (one uniform block) keeps every table row on one line; the
+          // default automatic mode splits a bordered table into cells.
+          options: {'preserve_interword_spaces': '1', 'tessedit_pageseg_mode': pageSegMode},
+        ),
+      );
 
   void _addLine() => setState(() => _lines.add(_InvoiceDraftLine()));
 
