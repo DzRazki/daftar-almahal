@@ -85,7 +85,7 @@ class _InvoiceExcelImportPageState extends State<InvoiceExcelImportPage> {
         if (invoice == null) {
           problems.add('${sheet.name}: ${AppStrings.current(_rejectMessage(outcome.rejectCode))}');
         } else {
-          parsed.add(invoice);
+          parsed.addAll(outcome.allInvoices);
         }
       }
       if (parsed.isEmpty) {

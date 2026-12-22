@@ -288,6 +288,7 @@ class _SuppliersScreenState extends State<SuppliersScreen> {
                             supplierId: supplierId,
                             supplierName: supplierName,
                             initialInvoiceNumber: invoice['invoiceNumber']?.toString(),
+                            initialInvoiceDate: DateTime.tryParse(invoice['invoiceDate']?.toString() ?? ''),
                             initialItems: initialItems,
                           )),
                         );

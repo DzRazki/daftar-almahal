@@ -7,6 +7,11 @@
 /// exists.
 enum InvoiceColumn { name, quantity, purchasePrice, unitPrice, sellPrice, total, tax }
 
+/// Per-row information columns of "one row per item" spreadsheets, where the
+/// invoice number, date and supplier are columns instead of cells above the
+/// table. Kept apart from [InvoiceColumn] so these never affect price logic.
+enum InvoiceMeta { invoiceNumber, date, supplier, barcode, expiry }
+
 class ColumnHit {
   final InvoiceColumn kind;
   final int tokenIndex;
@@ -159,9 +164,48 @@ class InvoiceColumns {
         !cellTokens.any(_nameWords.contains)) {
       return null;
     }
+    // "Montant payé", "Reste à payer": money columns, but not the line total.
+    if (kinds.contains(InvoiceColumn.total) && cellTokens.any(_paymentWords.contains)) {
+      return null;
+    }
     for (final kind in _priority) {
       if (kinds.contains(kind)) return kind;
     }
+    return null;
+  }
+
+  static const _paymentWords = <String>{
+    'paye', 'payee', 'paid', 'paiement', 'reglement', 'acompte', 'versement', 'avance',
+    'reste', 'solde', 'restant', 'remaining', 'balance',
+    'مدفوع', 'المدفوع', 'المتبقي', 'الدفع', 'دفعه',
+  };
+  static const _expiryWords = <String>{
+    'peremption', 'expiration', 'expiry', 'expire', 'expires', 'exp', 'dlc', 'dluo',
+    'انتهاء', 'الانتهاء', 'الصلاحيه', 'صلاحيه',
+  };
+  static const _barcodeWords = <String>{'barre', 'barres', 'barcode', 'ean', 'gtin', 'باركود', 'الباركود'};
+  static const _supplierWords = <String>{'fournisseur', 'supplier', 'vendor', 'المورد', 'مورد'};
+  static const _contactWords = <String>{
+    'telephone', 'tel', 'phone', 'mobile', 'fax', 'adresse', 'address', 'mail', 'email',
+    'هاتف', 'الهاتف', 'عنوان', 'العنوان',
+  };
+  static const _invoiceWords = <String>{'facture', 'invoice', 'bill', 'فاتوره', 'الفاتوره'};
+  static const _numberWords = <String>{'n', 'no', 'num', 'numero', 'number', 'nr', 'ref', 'reference', 'id', 'رقم'};
+  static const _dateWords = <String>{'date', 'تاريخ', 'التاريخ'};
+
+  /// Classifies a header cell of a "one row per item" sheet as invoice number,
+  /// invoice date, supplier name, barcode or expiry date. Null otherwise.
+  static InvoiceMeta? classifyMetaCell(String text) {
+    final cellTokens = tokens(text);
+    if (cellTokens.isEmpty) return null;
+    bool has(Set<String> words) => cellTokens.any(words.contains);
+    if (has(_expiryWords)) return InvoiceMeta.expiry;
+    if (has(_barcodeWords)) return InvoiceMeta.barcode;
+    if (has(_supplierWords)) return has(_contactWords) ? null : InvoiceMeta.supplier;
+    if (has(_invoiceWords) && (has(_numberWords) || cellTokens.length == 1)) {
+      return InvoiceMeta.invoiceNumber;
+    }
+    if (cellTokens.length <= 3 && has(_dateWords)) return InvoiceMeta.date;
     return null;
   }
 

@@ -5,6 +5,7 @@ import 'package:flutter/material.dart' hide Text;
 import '../widgets/auto_text.dart';
 import '../services/app_strings.dart';
 import '../utils/format.dart';
+import '../utils/invoice_dates.dart';
 import '../utils/ocr_image_prep.dart';
 import '../utils/ocr_text_utils.dart';
 import 'package:image_picker/image_picker.dart';
@@ -90,7 +91,7 @@ class _InvoicePhotoImportPageState extends State<InvoicePhotoImportPage> {
       caseSensitive: false,
     ).firstMatch(normalized);
     if (numberMatch != null) _invoiceNumber.text = numberMatch.group(1) ?? '';
-    final invoiceDate = _extractInvoiceDate(normalized);
+    final invoiceDate = _extractInvoiceDate(normalized) ?? findInvoiceDateInText(normalized);
     if (invoiceDate != null) {
       _invoiceDate.text = invoiceDate.year.toString().padLeft(4, '0') + '-' +
           invoiceDate.month.toString().padLeft(2, '0') + '-' +
@@ -115,6 +116,8 @@ class _InvoicePhotoImportPageState extends State<InvoicePhotoImportPage> {
     }
     if (parsedRows.any((row) => row['total_matches_sale_price'] == true)) {
       _error = AppStrings.current('تنبيه: إجمالي بعض الأسطر يطابق الكمية × سعر البيع، وليس سعر الشراء. راجع أعمدة الفاتورة قبل المتابعة.');
+    } else if (parsedRows.any((row) => (row['warnings'] as List?)?.contains('quantity_inferred') == true)) {
+      _error = AppStrings.current('تنبيه: لم تُقرأ كمية بعض الأسطر من الصورة، فحُسبت من الإجمالي ÷ سعر الشراء. راجع الكميات قبل المتابعة.');
     } else if (parsedRows.any((row) => row['ocr_total_matches'] == false)) {
       _error = AppStrings.current('بعض إجماليات الأسطر لا تطابق الكمية × سعر الشراء. راجع القيم قبل المتابعة.');
     } else if (parsedRows.isEmpty && parseResult.rejectCode == 'only_sale_price') {
@@ -137,7 +140,10 @@ class _InvoicePhotoImportPageState extends State<InvoicePhotoImportPage> {
         config: OCRConfig(
           language: 'ara+fra+eng',
           engine: OCREngine.tesseract,
-          options: {'preserve_interword_spaces': '1'},
+          // PSM 6 (one uniform block) keeps every table row on one line. The
+          // default automatic mode splits a bordered table into separate cells
+          // and drops or scrambles most of the rows.
+          options: {'preserve_interword_spaces': '1', 'tessedit_pageseg_mode': '6'},
         ),
       );
       if (!mounted) return;

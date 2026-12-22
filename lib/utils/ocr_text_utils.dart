@@ -123,6 +123,7 @@ class OcrTextUtils {
       parsed.add(row);
       if (parsed.length >= 100) break;
     }
+    _inferMissingQuantities(parsed, header.columns);
     if (parsed.isNotEmpty) return OcrInvoiceParseResult(parsed, null);
 
     // Some OCR engines preserve labeled fields per item instead of a table header.
@@ -279,6 +280,7 @@ class OcrTextUtils {
     List<InvoiceColumn> columns, [
     _RowNumbering? rowNumbers,
   ]) {
+    text = _splitGluedNumbers(text);
     final letters = _letter.allMatches(text).toList();
     if (letters.isEmpty) return null;
     final firstLetter = letters.first.start;
@@ -355,6 +357,8 @@ class OcrTextUtils {
       rawName = rowNumbers.stripLeadingIndex(rawName);
     }
     final name = rawName
+        // Table gridlines come out as stray "_" and "|" between the words.
+        .replaceAll(RegExp(r'(^|\s)_+(?=\s|$)'), ' ')
         .replaceAll(RegExp(r'[|:;•*]+'), ' ')
         .replaceAll(RegExp(r'\s+'), ' ')
         .trim();
@@ -387,6 +391,62 @@ class OcrTextUtils {
       'warnings': warnings,
       'has_detected_header': true,
     };
+  }
+
+  // Two table cells read as one word: "280.005,600.00" is "280.00" + "5,600.00".
+  static final RegExp _numberRun = RegExp(r'[\d.,]{6,}');
+  static final RegExp _validSingleNumber = RegExp(
+      r'^(?:\d+|\d+[.,]\d+|\d{1,3}(?:\.\d{3})+(?:,\d+)?|\d{1,3}(?:,\d{3})+(?:\.\d+)?)$');
+  static final RegExp _gluedPair =
+      RegExp(r'(\d[.,]\d{2})(?=\d{1,3}(?:[.,]\d{3})*[.,]\d{2}$)');
+
+  /// Splits digit runs that are not one valid number but two numbers whose
+  /// separating space OCR lost. A run that parses as a single number
+  /// ("1.234.567,89") is left alone.
+  static String _splitGluedNumbers(String text) => text.replaceAllMapped(_numberRun, (match) {
+        var result = match.group(0)!;
+        if (_validSingleNumber.hasMatch(result)) return result;
+        for (var i = 0; i < 3; i++) {
+          final parts = result.split(' ');
+          final last = parts.last;
+          if (_validSingleNumber.hasMatch(last)) break;
+          final replaced = last.replaceFirstMapped(_gluedPair, (m) => '${m.group(1)} ');
+          if (replaced == last) break;
+          parts[parts.length - 1] = replaced;
+          result = parts.join(' ');
+        }
+        return result;
+      });
+
+  /// A quantity the OCR failed to read leaves a row with only two numbers
+  /// (cost and line total), which would be misread as quantity and cost. When
+  /// most rows of a "quantity, price, total" table do carry a total, such a
+  /// row is re-read as cost + total and the quantity is total ÷ cost (only if
+  /// that is a whole number of at least 2). The row is flagged for review.
+  static void _inferMissingQuantities(List<Map<String, Object?>> rows, List<InvoiceColumn> columns) {
+    if (columns.length != 3 ||
+        columns[0] != InvoiceColumn.quantity ||
+        !(columns[1] == InvoiceColumn.purchasePrice || columns[1] == InvoiceColumn.unitPrice) ||
+        columns[2] != InvoiceColumn.total) {
+      return;
+    }
+    final withTotal = rows.where((row) => row['ocr_line_total'] != null).length;
+    if (rows.length < 2 || withTotal * 2 <= rows.length) return;
+    for (final row in rows) {
+      if (row['ocr_line_total'] != null) continue;
+      final first = (row['quantity'] as num).toDouble();
+      final second = (row['unit_cost'] as num).toDouble();
+      if (first <= 0 || second <= first) continue;
+      final ratio = second / first;
+      final whole = ratio.roundToDouble();
+      if (whole < 2 || (ratio - whole).abs() > 0.01) continue;
+      row['quantity'] = whole;
+      row['unit_cost'] = first;
+      row['purchase_price'] = first;
+      row['ocr_line_total'] = second;
+      row['ocr_total_matches'] = true;
+      row['warnings'] = <String>[...?(row['warnings'] as List?)?.cast<String>(), 'quantity_inferred'];
+    }
   }
 
   /// OCR often splits "1 250,00" into "1" and "250,00". While there are more

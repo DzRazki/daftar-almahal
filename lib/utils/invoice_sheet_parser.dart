@@ -1,4 +1,5 @@
 import 'invoice_columns.dart';
+import 'invoice_dates.dart';
 import 'ocr_text_utils.dart';
 import 'xlsx_reader.dart';
 
@@ -20,6 +21,10 @@ class ImportedInvoiceItem {
   /// quantity × the cost read: the purchase and selling columns may be swapped.
   final bool totalMatchesSalePrice;
 
+  /// Barcode and expiry date when the sheet has such columns.
+  final String barcode;
+  final DateTime? expiryDate;
+
   const ImportedInvoiceItem({
     required this.name,
     required this.quantity,
@@ -29,6 +34,8 @@ class ImportedInvoiceItem {
     this.totalMismatch = false,
     this.costDerived = false,
     this.totalMatchesSalePrice = false,
+    this.barcode = '',
+    this.expiryDate,
   });
 
   Map<String, Object?> toMap() => {
@@ -37,6 +44,8 @@ class ImportedInvoiceItem {
         'unit_cost': unitCost,
         if (salePrice != null) 'sale_price': salePrice,
         if (lineTotal != null) 'line_total': lineTotal,
+        if (barcode.isNotEmpty) 'barcode': barcode,
+        if (expiryDate != null) 'expiry_date': formatIsoDate(expiryDate!),
       };
 }
 
@@ -45,6 +54,9 @@ class ImportedInvoice {
   final String invoiceNumber;
   final String sheetName;
   final List<ImportedInvoiceItem> items;
+
+  /// Invoice date when the sheet states one (a column or a label above the table).
+  final DateTime? invoiceDate;
 
   /// Warning code → count. Codes: skipped_rows, unresolved_formulas,
   /// total_mismatch, total_matches_sale_price, derived_cost.
@@ -55,6 +67,7 @@ class ImportedInvoice {
     required this.invoiceNumber,
     required this.sheetName,
     required this.items,
+    this.invoiceDate,
     this.warnings = const {},
   });
 
@@ -64,6 +77,7 @@ class ImportedInvoice {
   Map<String, Object?> toMap() => {
         'supplierName': supplierName,
         'invoiceNumber': invoiceNumber,
+        'invoiceDate': invoiceDate == null ? null : formatIsoDate(invoiceDate!),
         'items': items.map((item) => item.toMap()).toList(),
         'sheetName': sheetName,
         'total': total,
@@ -71,21 +85,45 @@ class ImportedInvoice {
       };
 }
 
-/// Result of parsing one worksheet: either an invoice or the reason it was rejected.
+/// Result of parsing one worksheet: either invoices or the reason it was rejected.
+///
+/// A sheet normally holds one invoice ([invoice]). A "one row per item" sheet
+/// whose rows carry different invoice numbers yields one invoice per number:
+/// the first is [invoice], the others are [extraInvoices].
 class SheetParseResult {
   final ImportedInvoice? invoice;
+  final List<ImportedInvoice> extraInvoices;
 
   /// empty_sheet, no_header, no_price, only_sale_price, no_valid_rows, unresolved_formulas
   final String? rejectCode;
 
-  const SheetParseResult.accepted(ImportedInvoice this.invoice) : rejectCode = null;
-  const SheetParseResult.rejected(String this.rejectCode) : invoice = null;
+  const SheetParseResult.accepted(ImportedInvoice this.invoice, {this.extraInvoices = const []})
+      : rejectCode = null;
+  const SheetParseResult.rejected(String this.rejectCode)
+      : invoice = null,
+        extraInvoices = const [];
+
+  List<ImportedInvoice> get allInvoices => [if (invoice != null) invoice!, ...extraInvoices];
 }
 
 class _Layout {
   final int headerRow;
   final Map<InvoiceColumn, int> columns;
-  const _Layout(this.headerRow, this.columns);
+  final Map<InvoiceMeta, int> meta;
+  const _Layout(this.headerRow, this.columns, this.meta);
+}
+
+/// Rows of one invoice while a sheet is being read.
+class _Draft {
+  String number = '';
+  String supplier = '';
+  DateTime? date;
+  final items = <ImportedInvoiceItem>[];
+  int skipped = 0;
+  int mismatches = 0;
+  int derived = 0;
+  int blockedByFormula = 0;
+  int saleMatches = 0;
 }
 
 class InvoiceSheetParser {
@@ -102,8 +140,26 @@ class InvoiceSheetParser {
     r'^\s*(?:(?:facture|invoice|bill|فاتورة)\s*(?:n[°º]\.?|no\.?|number|numero|numéro|num|#|رقم)?|n[°º]\s*(?:de\s*)?facture|رقم\s*الفاتورة)\s*[:：#\-]?\s*(.*)$',
     caseSensitive: false,
   );
-  static final RegExp _genericSheetName =
-      RegExp(r'^(?:sheet|ورقة|feuil(?:le)?)\s*\d*$', caseSensitive: false);
+  static final RegExp _dateLabel = RegExp(
+    r'^\s*(?:date(?:\s+de)?(?:\s+facture)?|invoice\s+date|تاريخ\s+الفاتورة|التاريخ|تاريخ)\s*[:：\-]?\s*(.*)$',
+    caseSensitive: false,
+  );
+
+  /// Sheet names that say "this is an invoice" rather than who the supplier is.
+  static const _genericSheetWords = <String>{
+    'sheet', 'feuil', 'feuille', 'ورقه', 'facture', 'factures', 'invoice', 'invoices',
+    'achat', 'achats', 'purchase', 'purchases', 'bon', 'commande', 'data', 'donnees',
+    'liste', 'import', 'فاتوره', 'فواتير', 'مشتريات', 'شراء', 'الشراء',
+  };
+
+  static bool _isGenericSheetName(String name) {
+    final words = InvoiceColumns.tokens(name);
+    if (words.isEmpty) return true;
+    return words.every((word) {
+      final base = word.replaceAll(RegExp(r'\d+$'), '');
+      return base.isEmpty || _genericSheetWords.contains(base);
+    });
+  }
 
   static double? _number(List<XlsxCell> row, int? column) {
     if (column == null || column < 0 || column >= row.length) return null;
@@ -123,6 +179,14 @@ class InvoiceSheetParser {
     return row[column].text.trim();
   }
 
+  /// A date cell: either an Excel day number or text such as 20/12/2026.
+  static DateTime? _date(List<XlsxCell> row, int? column) {
+    if (column == null || column < 0 || column >= row.length) return null;
+    final cell = row[column];
+    if (cell.number != null) return excelSerialToDate(cell.number!);
+    return parseInvoiceDateText(cell.text);
+  }
+
   static SheetParseResult parse(XlsxSheet sheet, {required String fallbackSupplier}) {
     final rows = sheet.rows;
     if (rows.isEmpty) return const SheetParseResult.rejected('empty_sheet');
@@ -132,11 +196,14 @@ class InvoiceSheetParser {
       return const SheetParseResult.rejected('no_header');
     }
     final columns = layout.columns;
+    final meta = layout.meta;
     final nameColumn = columns[InvoiceColumn.name]!;
     final quantityColumn = columns[InvoiceColumn.quantity]!;
     final costColumn = columns[InvoiceColumn.purchasePrice] ?? columns[InvoiceColumn.unitPrice];
     final sellColumn = columns[InvoiceColumn.sellPrice];
     final totalColumn = columns[InvoiceColumn.total];
+    final numberColumn = meta[InvoiceMeta.invoiceNumber];
+    final supplierColumn = meta[InvoiceMeta.supplier];
 
     // No purchase / unit price column: refuse, even if a total column exists. A
     // cost derived from totals could silently be the selling price.
@@ -144,28 +211,43 @@ class InvoiceSheetParser {
       return SheetParseResult.rejected(sellColumn != null ? 'only_sale_price' : 'no_price');
     }
 
-    final items = <ImportedInvoiceItem>[];
-    var skipped = 0;
-    var mismatches = 0;
-    var derived = 0;
-    var blockedByFormula = 0;
-    var saleMatches = 0;
+    final drafts = <String, _Draft>{};
+    var currentKey = '';
+    var itemCount = 0;
 
-    for (var r = layout.headerRow + 1; r < rows.length && items.length < maxItems; r++) {
+    for (var r = layout.headerRow + 1; r < rows.length && itemCount < maxItems; r++) {
       final row = rows[r];
       if (row.every((cell) => cell.isEmpty)) continue;
+
+      // Which invoice does this row belong to? Its own invoice number if it has
+      // one, else its supplier, else the invoice of the previous row.
+      final numberCell = _text(row, numberColumn);
+      final supplierCell = _text(row, supplierColumn);
+      final key = numberCell.isNotEmpty
+          ? numberCell.toLowerCase()
+          : (supplierCell.isNotEmpty ? '|${supplierCell.toLowerCase()}' : currentKey);
+      _Draft draft() {
+        currentKey = key;
+        final d = drafts.putIfAbsent(key, _Draft.new);
+        if (d.number.isEmpty) d.number = numberCell;
+        if (d.supplier.isEmpty) d.supplier = supplierCell;
+        d.date ??= _date(row, meta[InvoiceMeta.date]);
+        return d;
+      }
+
       final name = _text(row, nameColumn);
       if (name.isEmpty) {
         // A label such as "Total" in another column is not a broken product row.
-        if (!row.any((cell) => InvoiceColumns.isSummaryLabel(cell.text))) skipped++;
+        if (!row.any((cell) => InvoiceColumns.isSummaryLabel(cell.text))) draft().skipped++;
         continue;
       }
       if (InvoiceColumns.isSummaryLabel(name)) continue;
 
       final quantity = _number(row, quantityColumn);
       if (quantity == null || quantity <= 0) {
-        if (quantity == null && _isUnresolvedFormula(row, quantityColumn)) blockedByFormula++;
-        skipped++;
+        final d = draft();
+        if (quantity == null && _isUnresolvedFormula(row, quantityColumn)) d.blockedByFormula++;
+        d.skipped++;
         continue;
       }
       final lineTotal = _number(row, totalColumn);
@@ -179,8 +261,9 @@ class InvoiceSheetParser {
         costDerived = true;
       }
       if (cost == null || !cost.isFinite || cost < 0) {
-        if (cost == null && _isUnresolvedFormula(row, costColumn)) blockedByFormula++;
-        skipped++;
+        final d = draft();
+        if (cost == null && _isUnresolvedFormula(row, costColumn)) d.blockedByFormula++;
+        d.skipped++;
         continue;
       }
 
@@ -193,10 +276,11 @@ class InvoiceSheetParser {
           matchesSalePrice = true;
         }
       }
-      if (costDerived) derived++;
-      if (mismatch) mismatches++;
-      if (matchesSalePrice) saleMatches++;
-      items.add(ImportedInvoiceItem(
+      final d = draft();
+      if (costDerived) d.derived++;
+      if (mismatch) d.mismatches++;
+      if (matchesSalePrice) d.saleMatches++;
+      d.items.add(ImportedInvoiceItem(
         name: name,
         quantity: quantity,
         unitCost: cost,
@@ -205,44 +289,61 @@ class InvoiceSheetParser {
         totalMismatch: mismatch,
         costDerived: costDerived,
         totalMatchesSalePrice: matchesSalePrice,
+        barcode: _text(row, meta[InvoiceMeta.barcode]),
+        expiryDate: _date(row, meta[InvoiceMeta.expiry]),
       ));
+      itemCount++;
     }
 
-    if (items.isEmpty) {
-      return SheetParseResult.rejected(blockedByFormula > 0 ? 'unresolved_formulas' : 'no_valid_rows');
+    final withItems = drafts.values.where((d) => d.items.isNotEmpty).toList();
+    if (withItems.isEmpty) {
+      final blocked = drafts.values.any((d) => d.blockedByFormula > 0);
+      return SheetParseResult.rejected(blocked ? 'unresolved_formulas' : 'no_valid_rows');
     }
 
     final metadata = _readMetadata(rows, layout.headerRow);
-    var supplier = metadata.supplier;
-    if (supplier.isEmpty) {
-      final name = sheet.name.trim();
-      supplier = _genericSheetName.hasMatch(name) ? fallbackSupplier : name;
+    var defaultSupplier = metadata.supplier;
+    if (defaultSupplier.isEmpty) {
+      final sheetName = sheet.name.trim();
+      defaultSupplier = _isGenericSheetName(sheetName) ? fallbackSupplier : sheetName;
     }
-    return SheetParseResult.accepted(ImportedInvoice(
-      supplierName: supplier,
-      invoiceNumber: metadata.invoiceNumber,
-      sheetName: sheet.name,
-      items: items,
-      warnings: {
-        if (skipped > 0) 'skipped_rows': skipped,
-        if (blockedByFormula > 0) 'unresolved_formulas': blockedByFormula,
-        if (mismatches > 0) 'total_mismatch': mismatches,
-        if (saleMatches > 0) 'total_matches_sale_price': saleMatches,
-        if (derived > 0) 'derived_cost': derived,
-      },
-    ));
+
+    final invoices = [
+      for (final d in withItems)
+        ImportedInvoice(
+          supplierName: d.supplier.isNotEmpty ? d.supplier : defaultSupplier,
+          invoiceNumber: d.number.isNotEmpty ? d.number : metadata.invoiceNumber,
+          invoiceDate: d.date ?? metadata.date,
+          sheetName: sheet.name,
+          items: d.items,
+          warnings: {
+            if (d.skipped > 0) 'skipped_rows': d.skipped,
+            if (d.blockedByFormula > 0) 'unresolved_formulas': d.blockedByFormula,
+            if (d.mismatches > 0) 'total_mismatch': d.mismatches,
+            if (d.saleMatches > 0) 'total_matches_sale_price': d.saleMatches,
+            if (d.derived > 0) 'derived_cost': d.derived,
+          },
+        ),
+    ];
+    return SheetParseResult.accepted(invoices.first, extraInvoices: invoices.sublist(1));
   }
 
   static _Layout? _findHeader(List<List<XlsxCell>> rows) {
     final limit = rows.length < _headerSearchRows ? rows.length : _headerSearchRows;
     for (var r = 0; r < limit; r++) {
       final columns = <InvoiceColumn, int>{};
+      final meta = <InvoiceMeta, int>{};
       final row = rows[r];
       for (var c = 0; c < row.length; c++) {
         final text = row[c].text;
         if (text.trim().isEmpty) continue;
         final kind = InvoiceColumns.classifyCell(text);
-        if (kind != null) columns.putIfAbsent(kind, () => c);
+        if (kind != null) {
+          columns.putIfAbsent(kind, () => c);
+        } else {
+          final info = InvoiceColumns.classifyMetaCell(text);
+          if (info != null) meta.putIfAbsent(info, () => c);
+        }
       }
       final hasPrice = columns.containsKey(InvoiceColumn.purchasePrice) ||
           columns.containsKey(InvoiceColumn.unitPrice) ||
@@ -251,11 +352,12 @@ class InvoiceSheetParser {
       if (!columns.containsKey(InvoiceColumn.quantity) || !hasPrice) continue;
 
       if (!columns.containsKey(InvoiceColumn.name)) {
-        final inferred = _inferNameColumn(rows, r, columns.values.toSet(), row.length);
+        final used = <int>{...columns.values, ...meta.values};
+        final inferred = _inferNameColumn(rows, r, used, row.length);
         if (inferred == null) continue;
         columns[InvoiceColumn.name] = inferred;
       }
-      return _Layout(r, columns);
+      return _Layout(r, columns, meta);
     }
     return null;
   }
@@ -278,9 +380,11 @@ class InvoiceSheetParser {
     return null;
   }
 
-  static ({String supplier, String invoiceNumber}) _readMetadata(List<List<XlsxCell>> rows, int headerRow) {
+  static ({String supplier, String invoiceNumber, DateTime? date}) _readMetadata(
+      List<List<XlsxCell>> rows, int headerRow) {
     var supplier = '';
     var invoiceNumber = '';
+    DateTime? date;
     for (var r = 0; r < headerRow; r++) {
       final row = rows[r];
       for (var c = 0; c < row.length; c++) {
@@ -309,8 +413,18 @@ class InvoiceSheetParser {
             if (token.length >= 2 && RegExp(r'\d').hasMatch(token)) invoiceNumber = token;
           }
         }
+        if (date == null) {
+          final match = _dateLabel.firstMatch(text);
+          if (match != null) {
+            final cell = row.skip(c + 1).firstWhere((x) => !x.isEmpty, orElse: () => XlsxCell.empty);
+            final inline = (match.group(1) ?? '').trim();
+            date = inline.isNotEmpty
+                ? parseInvoiceDateText(inline)
+                : (cell.number != null ? excelSerialToDate(cell.number!) : parseInvoiceDateText(cell.text));
+          }
+        }
       }
     }
-    return (supplier: supplier, invoiceNumber: invoiceNumber);
+    return (supplier: supplier, invoiceNumber: invoiceNumber, date: date);
   }
 }

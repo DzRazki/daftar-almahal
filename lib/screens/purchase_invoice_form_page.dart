@@ -61,6 +61,13 @@ class _PurchaseInvoiceFormPageState extends State<PurchaseInvoiceFormPage> {
         line.name.text = (item['product_name'] ?? '').toString();
         line.quantity.text = (item['quantity'] ?? 1).toString();
         line.unitCost.text = (item['unit_cost'] ?? '').toString();
+        // Optional extras an Excel sheet may carry: selling price, barcode, expiry.
+        final sale = item['sale_price'];
+        if (sale is num) {
+          line.sellPrice.text = sale == sale.roundToDouble() ? sale.toInt().toString() : sale.toString();
+        }
+        line.barcode.text = (item['barcode'] ?? '').toString();
+        line.expiryDate = DateTime.tryParse((item['expiry_date'] ?? '').toString());
         _lines.add(line);
       }
     }
