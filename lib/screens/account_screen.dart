@@ -45,23 +45,34 @@ class _AccountScreenState extends State<AccountScreen> {
 
   Future<void> _completeGoogleSignIn() async {
     if (!mounted) return;
+    // Authentication is complete. Do not keep the login screen busy while
+    // the independent cloud-backup operation runs.
     setState(() {
-      _busy = true;
-      _message = null;
+      _busy = false;
+      _message = 'تم تسجيل الدخول باستخدام Google. جارٍ مزامنة النسخة الاحتياطية في الخلفية.';
+      _messageIsError = false;
     });
+    unawaited(_synchronizeGoogleBackupInBackground());
+  }
+
+  Future<void> _synchronizeGoogleBackupInBackground() async {
     try {
       final synchronized =
           await CloudBackupService.instance.synchronizeAccountBackup();
-      _message = synchronized
-          ? 'تم تسجيل الدخول باستخدام Google ومزامنة النسخة الاحتياطية التلقائية.'
-          : 'تم تسجيل الدخول باستخدام Google. ستتم المزامنة تلقائياً عند توفر الاتصال.';
-      _messageIsError = false;
+      if (!mounted) return;
+      setState(() {
+        _message = synchronized
+            ? 'تم تسجيل الدخول ومزامنة النسخة الاحتياطية التلقائية بنجاح.'
+            : 'تم تسجيل الدخول. المزامنة مستمرة أو ستُعاد تلقائياً عند توفر الاتصال.';
+        _messageIsError = false;
+      });
     } catch (_) {
-      _message =
-          'تم تسجيل الدخول باستخدام Google، لكن تعذرت المزامنة الآن. بياناتك المحلية محفوظة وستتم إعادة المحاولة عند عودة الاتصال.';
-      _messageIsError = true;
-    } finally {
-      if (mounted) setState(() => _busy = false);
+      if (!mounted) return;
+      setState(() {
+        _message =
+            'تم تسجيل الدخول، لكن تعذرت المزامنة الآن. بياناتك المحلية محفوظة وستتم إعادة المحاولة عند عودة الاتصال.';
+        _messageIsError = true;
+      });
     }
   }
 
