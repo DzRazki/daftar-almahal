@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'pos_runtime.dart';
 import 'pos_session.dart';
 
 /// عنوان خادم نقاط البيع. حالياً مشروع الاختبار matjari-test (منفصل تماماً عن مشروع النسخ الاحتياطي).
@@ -98,7 +99,12 @@ class PosBackend {
   Future<PosSession?> refreshMembership() async => _finish(await _loadMembership());
 
   Future<PosSession?> _finish(PosSession? session) async {
-    if (session != null) await PosSessionStore.instance.save(session);
+    if (session != null) {
+      await PosSessionStore.instance.save(session);
+      try {
+        await PosRuntime.start();
+      } catch (_) {}
+    }
     return session;
   }
 
@@ -106,6 +112,7 @@ class PosBackend {
     try {
       await client.auth.signOut();
     } catch (_) {}
+    PosRuntime.stop();
     await PosSessionStore.instance.clear();
   }
 
@@ -151,6 +158,18 @@ class PosBackend {
       final details = e.details;
       final code = details is Map && details['error'] is String ? details['error'] as String : 'create_failed';
       throw PosBackendException(code);
+    }
+  }
+}
+
+/// المستخدم الحالي في جلسة نقاط البيع (null إذا لم يسجّل الدخول).
+class PosBackendUser {
+  const PosBackendUser._();
+  static String? get currentId {
+    try {
+      return PosBackend.instance.client.auth.currentUser?.id;
+    } catch (_) {
+      return null;
     }
   }
 }

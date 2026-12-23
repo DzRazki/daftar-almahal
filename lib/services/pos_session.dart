@@ -16,6 +16,7 @@ class PosSession {
   final String? posCode;
   final String? posName;
   final String? displayName;
+  final String? userId;
 
   const PosSession({
     required this.role,
@@ -26,6 +27,7 @@ class PosSession {
     this.posCode,
     this.posName,
     this.displayName,
+    this.userId,
   });
 
   bool get isAdmin => role == PosRole.admin;
@@ -52,6 +54,7 @@ class PosSession {
       posCode: m['pos_code'] as String?,
       posName: m['pos_name'] as String?,
       displayName: m['display_name'] as String?,
+      userId: m['user_id'] as String?,
     );
   }
 
@@ -64,6 +67,7 @@ class PosSession {
         'pos_code': posCode,
         'pos_name': posName,
         'display_name': displayName,
+        'user_id': userId,
       };
 
   static PosSession? fromJson(Map<String, dynamic> j) => PosSession.fromMembership({

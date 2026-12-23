@@ -10,6 +10,7 @@ import 'app_brand.dart';
 import 'services/app_locale.dart';
 import 'services/expiry_notification_service.dart';
 import 'services/pos_backend.dart';
+import 'services/pos_runtime.dart';
 import 'services/pos_session.dart';
 import 'screens/home_screen.dart';
 import 'screens/language_selection_screen.dart';
@@ -30,7 +31,7 @@ Future<void> main() async {
   await AppLocale.initialize();
   CloudBackupService.instance.initialize();
   await PosSessionStore.instance.load();
-  unawaited(PosBackend.instance.restoreAuth());
+  unawaited(PosBackend.instance.restoreAuth().then((_) => PosRuntime.startIfSignedIn()));
   runApp(DaftarAlmahalApp(startOnHome: AppLocale.hasChosen));
   unawaited(ExpiryNotificationService.initialize().catchError((_) {}));
   // Download/cache the Arabic font while connectivity is available so later

@@ -1,8 +1,11 @@
 // ignore_for_file: deprecated_member_use
 
+import 'dart:async';
+
 import 'package:flutter/material.dart' hide Text;
 import '../widgets/auto_text.dart';
 import '../services/app_strings.dart';
+import '../services/pos_runtime.dart';
 import '../utils/format.dart';
 import '../db/app_database.dart';
 import 'barcode_scanner_page.dart';
@@ -202,12 +205,13 @@ class _PurchaseInvoiceFormPageState extends State<PurchaseInvoiceFormPage> {
         }
         return item;
       }).toList();
-      await AppDatabase.instance.createPurchaseInvoice(
+      final invoiceId = await AppDatabase.instance.createPurchaseInvoice(
         supplierId: widget.supplierId,
         invoiceNumber: _invoiceNumber.text.trim(),
         receivedAt: widget.initialInvoiceDate,
         items: items,
       );
+      unawaited(PosRuntime.afterPurchase(invoiceId));
       if (mounted) Navigator.pop(context, true);
     } catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString().replaceFirst('Exception: ', ''))));

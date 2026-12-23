@@ -10,6 +10,9 @@ import '../utils/format.dart';
 import '../services/app_strings.dart';
 import '../services/pos_session.dart';
 import 'pos_mode_screen.dart';
+import 'pos_sell_screen.dart';
+import 'pos_customers_screen.dart';
+import 'pos_sales_screen.dart';
 import 'settings_screen.dart';
 import 'inventory_screen.dart';
 import 'expenses_screen.dart';
@@ -131,7 +134,7 @@ class _HomeScreenState extends State<HomeScreen> {
               _BottomItem(
                 asset: 'gold_invoices',
                 label: AppStrings.current('الفواتير'),
-                onTap: () => _open(const SalesScreen()),
+                onTap: () => _open(_pos?.isSeller == true ? const PosSalesScreen() : const SalesScreen()),
               ),
               _BottomItem(
                 icon: Icons.more_horiz_rounded,
@@ -399,13 +402,13 @@ class _HomeScreenState extends State<HomeScreen> {
                           title: AppStrings.current('الزبائن'),
                           asset: 'icon_customers',
                           iconHeight: 100 * s,
-                          onTap: () => _open(const CustomersScreen()),
+                          onTap: () => _open(_pos?.isSeller == true ? const PosCustomersScreen() : const CustomersScreen()),
                         ),
                         _QuickActionCard(
                           title: AppStrings.current('نقطة البيع'),
                           asset: 'icon_pos',
                           iconHeight: 100 * s,
-                          onTap: () => _open(const SalesScreen()),
+                          onTap: () => _open(_pos != null ? const PosSellScreen() : const SalesScreen()),
                         ),
                         if (PosAccess.canManageInventory(_pos))
                           _QuickActionCard(
@@ -440,7 +443,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     const SizedBox(height: 18),
                     _RecentSalesCard(
                       sales: _recentSales,
-                      onViewAll: () => _open(const SalesScreen()),
+                      onViewAll: () => _open(_pos?.isSeller == true ? const PosSalesScreen() : const SalesScreen()),
                     ),
                   ],
                 ),

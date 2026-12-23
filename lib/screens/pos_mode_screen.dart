@@ -5,6 +5,10 @@ import '../services/app_strings.dart';
 import '../services/pos_backend.dart';
 import '../services/pos_session.dart';
 import 'pos_admin_screen.dart';
+import 'pos_center_screen.dart';
+import 'pos_upload_screen.dart';
+import '../services/pos_runtime.dart';
+import '../services/pos_sync.dart';
 
 String _t(String arabic) => AppStrings.current(arabic);
 
@@ -150,6 +154,32 @@ class _PosModeScreenState extends State<PosModeScreen> {
             icon: const Icon(Icons.admin_panel_settings_outlined),
             label: Text(_t('إدارة نقاط البيع والبائعين')),
           ),
+        if (session.isAdmin) ...[
+          const SizedBox(height: 8),
+          FilledButton.tonalIcon(
+            onPressed: () => Navigator.push(
+                context, MaterialPageRoute(builder: (_) => const PosCenterScreen())),
+            icon: const Icon(Icons.inventory_2_outlined),
+            label: Text(_t('المركز: المخزون والسجل والمبيعات')),
+          ),
+          const SizedBox(height: 8),
+          FilledButton.tonalIcon(
+            onPressed: () => Navigator.push(
+                context, MaterialPageRoute(builder: (_) => const PosUploadScreen())),
+            icon: const Icon(Icons.cloud_upload_outlined),
+            label: Text(_t('رفع المحل إلى المركز')),
+          ),
+        ],
+        const SizedBox(height: 8),
+        OutlinedButton.icon(
+          onPressed: () async {
+            final sync = await PosRuntime.start();
+            await sync.syncAll().catchError((_) {});
+            if (mounted) setState(() => _message = '${_t('بانتظار الإرسال')}: ${sync.pending.value}');
+          },
+          icon: const Icon(Icons.sync),
+          label: Text(_t('مزامنة الآن')),
+        ),
         const SizedBox(height: 12),
         OutlinedButton.icon(
           onPressed: _busy ? null : _logout,
