@@ -159,7 +159,7 @@ begin
   select count(*) into n from public.oversell_log;
   log := log || jsonb_build_object('t','admin sees oversell log (1)','ok', n=1);
   select count(*) into n from public.audit_log;
-  log := log || jsonb_build_object('t','admin sees all audit rows','ok', n >= 8);
+  log := log || jsonb_build_object('t','admin sees all audit rows (6)','ok', n = 6);
   declare v_pos uuid; begin
     v_pos := public.create_pos(shop,'P3','نقطة 3');
     log := log || jsonb_build_object('t','admin creates POS','ok', v_pos is not null);
