@@ -8,7 +8,6 @@ import 'pos_admin_screen.dart';
 import 'pos_center_screen.dart';
 import 'pos_upload_screen.dart';
 import '../services/pos_runtime.dart';
-import '../services/pos_sync.dart';
 
 String _t(String arabic) => AppStrings.current(arabic);
 
