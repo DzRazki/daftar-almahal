@@ -165,7 +165,7 @@ jobs:
         # Keep warnings and errors fatal; existing informational lints should not block CI.
         run: flutter analyze --no-fatal-infos
       - name: Run tests
-        run: flutter test
+        run: flutter test --concurrency=1
       - name: Preinstall Android NDK with retry
         run: |
           NDK_VERSION="28.2.13676358"
