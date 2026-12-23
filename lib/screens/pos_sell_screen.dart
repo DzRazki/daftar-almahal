@@ -150,7 +150,11 @@ class _PosSellScreenState extends State<PosSellScreen> {
     } on PosOfflineBlockedException catch (e) {
       if (mounted) setState(() => _error = e.reason);
     } on PosRejectedException catch (e) {
-      if (mounted) setState(() => _error = e.message);
+      final message = e.message.startsWith('insufficient_stock')
+          ? '${_t('المخزون غير كاف')}: ${e.message.split(':').skip(1).join(':').trim()}'
+          : e.message;
+      if (mounted) setState(() => _error = message);
+      unawaited(_sync?.pull().catchError((_) => false) ?? Future.value(false));
     } on ArgumentError catch (e) {
       if (mounted) setState(() => _error = e.message.toString());
     } catch (e) {

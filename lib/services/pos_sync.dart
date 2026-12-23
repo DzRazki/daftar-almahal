@@ -194,6 +194,8 @@ class PosSync {
       'p_paid': paidAmount,
       'p_items': cart.toItems(),
     };
+    // البيع المباشر (متصل) صارم: إن لم يكف المخزون يرفضه الخادم. أما المؤجَّل فيُقبل مع تسجيل العجز.
+    final liveParams = {...params, 'p_allow_shortfall': false};
     final debt = double.parse((total - paidAmount).toStringAsFixed(2));
 
     Future<void> applyLocal({required bool synced, String? saleNo, double shortfall = 0}) async {
@@ -215,7 +217,7 @@ class PosSync {
     }
 
     try {
-      final res = await remote.rpc('create_sale', params);
+      final res = await remote.rpc('create_sale', liveParams);
       final map = res is Map ? Map<String, Object?>.from(res) : <String, Object?>{};
       final shortfall = (map['shortfall'] as num?)?.toDouble() ?? 0;
       await applyLocal(synced: true, saleNo: map['sale_no'] as String?, shortfall: shortfall);
@@ -225,7 +227,7 @@ class PosSync {
       await primeOfflineInfo(cart);
       final reason = offlineBlockReason(cart, (id) => _cachedInfo[id]);
       if (reason != null) throw PosOfflineBlockedException(reason);
-      await store.enqueue(commandId, 'create_sale', params);
+      await store.enqueue(commandId, 'create_sale', {...params, 'p_allow_shortfall': true});
       await applyLocal(synced: false);
       await _refreshPending();
       return PosSaleOutcome(commandId: commandId, queued: true);

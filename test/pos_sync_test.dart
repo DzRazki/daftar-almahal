@@ -11,6 +11,7 @@ import 'package:daftar_almahal/services/pos_uuid.dart';
 class FakeRemote implements PosRemote {
   bool offline = false;
   bool processThenFailOnce = false;
+  bool strictStockShortage = false;
   String? rejectMessage;
   final Set<String> processed = {};
   final List<Map<String, Object?>> sales = [];
@@ -30,6 +31,10 @@ class FakeRemote implements PosRemote {
     if (!duplicate) {
       processed.add(command);
       if (fn == 'create_sale') {
+        if (strictStockShortage && params['p_allow_shortfall'] == false) {
+          processed.remove(command);
+          throw const PosRejectedException('insufficient_stock: صنف');
+        }
         sales.add(params);
       } else if (fn == 'record_payment') {
         payments.add(params);
@@ -124,6 +129,27 @@ void main() {
     final sales = await store.listSales();
     expect(sales.single['synced'], 1);
     expect(sales.single['sale_no'], 'P1-000001');
+  });
+
+  test('live sale is strict, queued sale allows the shortfall', () async {
+    await sync.checkout(session: _seller(), cart: cartOf('a', 1));
+    expect(remote.sales.single['p_allow_shortfall'], false);
+    remote.offline = true;
+    await sync.checkout(session: _seller(), cart: cartOf('b', 1));
+    remote.offline = false;
+    await sync.flush();
+    expect(remote.sales.last['p_allow_shortfall'], true);
+  });
+
+  test('server refuses a live sale when stock ran out: nothing is saved locally', () async {
+    remote.strictStockShortage = true;
+    await expectLater(
+      sync.checkout(session: _seller(), cart: cartOf('a', 1)),
+      throwsA(isA<PosRejectedException>()),
+    );
+    expect(await store.listSales(), isEmpty);
+    expect(await store.pendingCount(), 0);
+    expect((await store.productById('a'))!['stock_qty'], 10.0);
   });
 
   test('items sent to the server carry no price (server decides)', () async {
