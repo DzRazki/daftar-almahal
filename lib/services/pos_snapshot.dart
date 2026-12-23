@@ -137,6 +137,8 @@ Future<void> pushPurchaseToCenter(
   String shopId,
   int invoiceId,
 ) async {
+  await _ensureSyncUuids(db, 'stock_batches');
+  await _ensureSyncUuids(db, 'products');
   final rows = await db.rawQuery(
       'SELECT b.sync_uuid AS batch_uuid, b.original_quantity AS qty, b.unit_cost AS unit_cost, '
       'b.expiry_date AS expiry, p.sync_uuid AS product_uuid, p.name AS name, p.barcode AS barcode, '
