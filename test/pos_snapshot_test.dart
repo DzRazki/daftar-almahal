@@ -122,7 +122,11 @@ void main() {
     final before = remote.calls.length;
     await pushPurchaseToCenter(raw, sync, 'shop-1', invoiceId);
     final received = remote.calls.skip(before).where((c) => c.key == 'receive_stock').toList();
-    expect(received, hasLength(1));
+    final diag = 'calls=${remote.calls.skip(before).map((c) => c.key).toList()} '
+        'pending=${await store.pendingCommands()} failed=${await store.failedCommands()} '
+        'batches=${await raw.query('stock_batches', columns: ['id', 'sync_uuid', 'purchase_item_id'])} '
+        'invoiceId=$invoiceId';
+    expect(received, hasLength(1), reason: diag);
     final batchUuid = (await raw.query('stock_batches')).single['sync_uuid'];
     expect(received.single.value['p_command'], batchUuid);
     expect(received.single.value['p_qty'], 4.0);
