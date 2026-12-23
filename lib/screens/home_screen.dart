@@ -8,6 +8,8 @@ import '../db/app_database.dart';
 import '../services/expiry_notification_service.dart';
 import '../utils/format.dart';
 import '../services/app_strings.dart';
+import '../services/pos_session.dart';
+import 'pos_mode_screen.dart';
 import 'settings_screen.dart';
 import 'inventory_screen.dart';
 import 'expenses_screen.dart';
@@ -33,11 +35,24 @@ class _HomeScreenState extends State<HomeScreen> {
   List<Map<String, Object?>> _recentSales = [];
   bool _notificationsOff = false;
 
+  PosSession? get _pos => PosSessionStore.instance.session.value;
+
+  void _onSessionChanged() {
+    if (mounted) setState(() {});
+  }
+
   @override
   void initState() {
     super.initState();
+    PosSessionStore.instance.session.addListener(_onSessionChanged);
     _refreshStats();
     unawaited(_checkNotifications());
+  }
+
+  @override
+  void dispose() {
+    PosSessionStore.instance.session.removeListener(_onSessionChanged);
+    super.dispose();
   }
 
   Future<void> _checkNotifications() async {
@@ -107,11 +122,12 @@ class _HomeScreenState extends State<HomeScreen> {
                 selected: true,
                 onTap: () {},
               ),
-              _BottomItem(
-                asset: 'gold_reports',
-                label: AppStrings.current('التقارير'),
-                onTap: () => _open(const ReportsScreen()),
-              ),
+              if (PosAccess.canViewReports(_pos))
+                _BottomItem(
+                  asset: 'gold_reports',
+                  label: AppStrings.current('التقارير'),
+                  onTap: () => _open(const ReportsScreen()),
+                ),
               _BottomItem(
                 asset: 'gold_invoices',
                 label: AppStrings.current('الفواتير'),
@@ -120,7 +136,9 @@ class _HomeScreenState extends State<HomeScreen> {
               _BottomItem(
                 icon: Icons.more_horiz_rounded,
                 label: AppStrings.current('المزيد'),
-                onTap: () => _open(const SettingsScreen()),
+                onTap: () => _open(PosAccess.canUseBackupAndImport(_pos)
+                    ? const SettingsScreen()
+                    : const PosModeScreen()),
               ),
             ]),
           ),
@@ -180,7 +198,9 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
               IconButton(
                 tooltip: AppStrings.current('الإعدادات'),
-                onPressed: () => _open(const SettingsScreen()),
+                onPressed: () => _open(PosAccess.canUseBackupAndImport(_pos)
+                        ? const SettingsScreen()
+                        : const PosModeScreen()),
                 icon: Image.asset('assets/images/gold_settings.png', width: 27, height: 27),
               ),
             ]),
@@ -252,15 +272,17 @@ class _HomeScreenState extends State<HomeScreen> {
                       child: Row(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          Expanded(
-                            child: _StatCard(
-                              title: AppStrings.current('الأرباح الصافية'),
-                              value: formatDashMoney(_profit),
-                              unit: 'د.ج',
-                              asset: 'icon_profit',
+                          if (PosAccess.canViewReports(_pos)) ...[
+                            Expanded(
+                              child: _StatCard(
+                                title: AppStrings.current('الأرباح الصافية'),
+                                value: formatDashMoney(_profit),
+                                unit: 'د.ج',
+                                asset: 'icon_profit',
+                              ),
                             ),
-                          ),
-                          const SizedBox(width: 7),
+                            const SizedBox(width: 7),
+                          ],
                           Expanded(
                             child: _StatCard(
                               title: AppStrings.current('إجمالي المبيعات'),
@@ -280,7 +302,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         ],
                       ),
                     ),
-                    if (_lowStockCount > 0) ...[
+                    if (PosAccess.canManageInventory(_pos) && _lowStockCount > 0) ...[
                       const SizedBox(height: 10),
                       Material(
                         color: const Color(0xFFFFD982),
@@ -301,7 +323,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         ),
                       ),
                     ],
-                    if (_expiredCount > 0) ...[
+                    if (PosAccess.canManageInventory(_pos) && _expiredCount > 0) ...[
                       const SizedBox(height: 10),
                       Material(
                         color: const Color(0xFFFFD9DE),
@@ -317,7 +339,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         ),
                       ),
                     ],
-                    if (_nearExpiryCount > 0) ...[
+                    if (PosAccess.canManageInventory(_pos) && _nearExpiryCount > 0) ...[
                       const SizedBox(height: 10),
                       Material(
                         color: const Color(0xFFFFE7C2),
@@ -385,30 +407,34 @@ class _HomeScreenState extends State<HomeScreen> {
                           iconHeight: 100 * s,
                           onTap: () => _open(const SalesScreen()),
                         ),
-                        _QuickActionCard(
-                          title: AppStrings.current('المخزون'),
-                          asset: 'icon_inventory',
-                          iconHeight: 100 * s,
-                          onTap: () => _open(const InventoryScreen()),
-                        ),
-                        _QuickActionCard(
-                          title: AppStrings.current('الموردون'),
-                          asset: 'icon_suppliers',
-                          iconHeight: 100 * s,
-                          onTap: () => _open(const SuppliersScreen()),
-                        ),
-                        _QuickActionCard(
-                          title: AppStrings.current('المصاريف'),
-                          asset: 'icon_expenses',
-                          iconHeight: 100 * s,
-                          onTap: () => _open(const ExpensesScreen()),
-                        ),
-                        _QuickActionCard(
-                          title: AppStrings.current('التقارير'),
-                          asset: 'icon_reports',
-                          iconHeight: 100 * s,
-                          onTap: () => _open(const ReportsScreen()),
-                        ),
+                        if (PosAccess.canManageInventory(_pos))
+                          _QuickActionCard(
+                            title: AppStrings.current('المخزون'),
+                            asset: 'icon_inventory',
+                            iconHeight: 100 * s,
+                            onTap: () => _open(const InventoryScreen()),
+                          ),
+                        if (PosAccess.canManageSuppliers(_pos))
+                          _QuickActionCard(
+                            title: AppStrings.current('الموردون'),
+                            asset: 'icon_suppliers',
+                            iconHeight: 100 * s,
+                            onTap: () => _open(const SuppliersScreen()),
+                          ),
+                        if (PosAccess.canManageExpenses(_pos))
+                          _QuickActionCard(
+                            title: AppStrings.current('المصاريف'),
+                            asset: 'icon_expenses',
+                            iconHeight: 100 * s,
+                            onTap: () => _open(const ExpensesScreen()),
+                          ),
+                        if (PosAccess.canViewReports(_pos))
+                          _QuickActionCard(
+                            title: AppStrings.current('التقارير'),
+                            asset: 'icon_reports',
+                            iconHeight: 100 * s,
+                            onTap: () => _open(const ReportsScreen()),
+                          ),
                       ],
                     ),
                     const SizedBox(height: 18),

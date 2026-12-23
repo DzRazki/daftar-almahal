@@ -13,6 +13,7 @@ import '../services/app_locale.dart';
 import '../services/app_strings.dart';
 import '../services/expiry_notification_service.dart';
 import 'account_screen.dart';
+import 'pos_mode_screen.dart';
 import 'backup_screen.dart';
 import 'reports_screen.dart';
 import 'store_information_screen.dart';
@@ -249,6 +250,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
             subtitle: Text(_t('إنشاء حساب أو تسجيل الدخول لاستعادة بيانات المتجر لاحقاً')),
             trailing: _chevron(context),
             onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => AccountScreen())),
+          )),
+          Card(child: ListTile(
+            leading: const Icon(Icons.hub_outlined),
+            title: Text(_t('نقاط البيع المتعددة')),
+            subtitle: Text(_t('أدمن مركزي وبائعون بصلاحيات محدودة (اختياري)')),
+            trailing: _chevron(context),
+            onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const PosModeScreen())),
           )),
           // All backup / save / cloud / restore actions live behind this one entry.
           Card(child: ListTile(
