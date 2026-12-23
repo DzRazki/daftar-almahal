@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
@@ -40,9 +42,12 @@ class _Remote implements PosRemote {
 }
 
 void main() {
-  setUpAll(() {
+  setUpAll(() async {
     sqfliteFfiInit();
     databaseFactory = databaseFactoryFfi;
+    // قاعدة معزولة: ملفات الاختبار الأخرى تشارك ملف القاعدة الافتراضي وتعمل بالتوازي.
+    final dir = await Directory.systemTemp.createTemp('pos_snapshot_test_');
+    await databaseFactoryFfi.setDatabasesPath(dir.path);
   });
 
   test('local snapshot carries sync ids, batches, legacy quantity and customer balances', () async {
