@@ -20,8 +20,26 @@ String? _dateOnly(Object? v) {
   return s.length >= 10 ? s.substring(0, 10) : null;
 }
 
+/// يضمن وجود معرّف ثابت حتى للسجلات القديمة التي أُنشئت قبل تفعيل المزامنة.
+Future<void> _ensureSyncUuids(DatabaseExecutor db, String table) async {
+  final missing = await db.rawQuery(
+    'SELECT id FROM "$table" WHERE sync_uuid IS NULL OR trim(sync_uuid)=?',
+    [''],
+  );
+  for (final row in missing) {
+    await db.update(
+      table,
+      {'sync_uuid': newUuid()},
+      where: 'id=? AND (sync_uuid IS NULL OR trim(sync_uuid)=?)',
+      whereArgs: [row['id'], ''],
+    );
+  }
+}
+
 /// يبني اللقطة من قاعدة المتجر. المعرّف السحابي = sync_uuid المحلي.
 Future<LocalSnapshot> buildLocalSnapshot(DatabaseExecutor db) async {
+  await _ensureSyncUuids(db, 'products');
+  await _ensureSyncUuids(db, 'customers');
   final batches = await db.rawQuery(
       'SELECT product_id, remaining_quantity, unit_cost, expiry_date FROM stock_batches WHERE remaining_quantity > 0');
   final byProduct = <int, List<Map<String, Object?>>>{};

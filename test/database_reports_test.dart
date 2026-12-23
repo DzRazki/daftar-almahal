@@ -138,6 +138,17 @@ void main() {
   test('inventory stock changes and expenses are stored correctly', () async {
     final db = AppDatabase.instance;
     final raw = await db.database;
+    // نظّف الجداول التابعة أولاً حتى تبقى قيود المفاتيح الأجنبية مفعّلة.
+    await raw.delete('sale_item_batch_allocations');
+    await raw.delete('supplier_return_cash_refunds');
+    await raw.delete('supplier_return_settlements');
+    await raw.delete('supplier_return_items');
+    await raw.delete('supplier_returns');
+    await raw.delete('inventory_adjustments');
+    await raw.delete('purchase_payments');
+    await raw.delete('stock_batches');
+    await raw.delete('purchase_items');
+    await raw.delete('purchase_invoices');
     await raw.delete('stock_movements');
     await raw.delete('products');
     await raw.delete('expenses');

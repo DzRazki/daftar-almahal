@@ -78,8 +78,99 @@ void main() {
       'created_at': DateTime.now().toIso8601String(),
     });
 
+    // تحاكي سجلات قديمة لا تحمل UUID بعد ترقية قاعدة البيانات.
+    await raw.delete('sync_outbox');
+    await raw.update('products', {'sync_uuid': null}, where: 'id=?', whereArgs: [legacy]);
+    await raw.update('customers', {'sync_uuid': null}, where: 'id=?', whereArgs: [customerId]);
+
     final snap = await buildLocalSnapshot(raw);
     expect(snap.products, hasLength(1));
+    expect((await raw.query('products', where: 'id=?', whereArgs: [legacy])).single['sync_uuid'],
+        matches(RegExp(r'^[0-9a-f-]{36}
+    final p = snap.products.single;
+    expect(p['id'], isA<String>());
+    expect((p['id'] as String).length, 36);
+    expect(p['sale_price'], 15.0);
+    final batches = p['batches'] as List;
+    expect(batches, hasLength(1));
+    expect((batches.single as Map)['expiry_date'], '2099-05-01');
+    expect((batches.single as Map)['qty'], 4.0);
+    expect(snap.customers.single['balance'], 50.0);
+    expect(snap.balances, 50.0);
+
+    // نفس اللقطة تُرفع على دفعات، وكل دفعة بمعرّف أمر مختلف
+    final remote = _Remote();
+    final report = await uploadSnapshot(remote, 'shop-1', snap, chunkSize: 1);
+    final imports = remote.calls.where((c) => c.key == 'import_snapshot').toList();
+    expect(imports.length, 2); // صنف واحد + زبون واحد
+    expect(report.productsNew, 1);
+    expect(report.customersNew, 1);
+    expect(remote.calls.last.key, 'shop_totals');
+
+    // شراء جديد يُرسل كتعريف صنف + استلام بمعرّف = sync_uuid للدفعة
+    final store = await PosStore.openAt(inMemoryDatabasePath);
+    final sync = PosSync(store, remote);
+    final before = remote.calls.length;
+    await pushPurchaseToCenter(raw, sync, 'shop-1', invoiceId);
+    final received = remote.calls.skip(before).where((c) => c.key == 'receive_stock').toList();
+    expect(received, hasLength(1));
+    final batchUuid = (await raw.query('stock_batches')).single['sync_uuid'];
+    expect(received.single.value['p_command'], batchUuid);
+    expect(received.single.value['p_qty'], 4.0);
+    expect(received.single.value['p_expiry'], '2099-05-01');
+
+    // إعادة إرسال الشراء نفسه لا تُنتج أمراً جديداً بمعرّف مختلف
+    final again = remote.calls.length;
+    await pushPurchaseToCenter(raw, sync, 'shop-1', invoiceId);
+    final received2 = remote.calls.skip(again).where((c) => c.key == 'receive_stock').toList();
+    expect(received2.single.value['p_command'], batchUuid);
+    await store.close();
+  });
+}
+)));
+    expect((await raw.query('customers', where: 'id=?', whereArgs: [customerId])).single['sync_uuid'],
+        matches(RegExp(r'^[0-9a-f-]{36}
+    final p = snap.products.single;
+    expect(p['id'], isA<String>());
+    expect((p['id'] as String).length, 36);
+    expect(p['sale_price'], 15.0);
+    final batches = p['batches'] as List;
+    expect(batches, hasLength(1));
+    expect((batches.single as Map)['expiry_date'], '2099-05-01');
+    expect((batches.single as Map)['qty'], 4.0);
+    expect(snap.customers.single['balance'], 50.0);
+    expect(snap.balances, 50.0);
+
+    // نفس اللقطة تُرفع على دفعات، وكل دفعة بمعرّف أمر مختلف
+    final remote = _Remote();
+    final report = await uploadSnapshot(remote, 'shop-1', snap, chunkSize: 1);
+    final imports = remote.calls.where((c) => c.key == 'import_snapshot').toList();
+    expect(imports.length, 2); // صنف واحد + زبون واحد
+    expect(report.productsNew, 1);
+    expect(report.customersNew, 1);
+    expect(remote.calls.last.key, 'shop_totals');
+
+    // شراء جديد يُرسل كتعريف صنف + استلام بمعرّف = sync_uuid للدفعة
+    final store = await PosStore.openAt(inMemoryDatabasePath);
+    final sync = PosSync(store, remote);
+    final before = remote.calls.length;
+    await pushPurchaseToCenter(raw, sync, 'shop-1', invoiceId);
+    final received = remote.calls.skip(before).where((c) => c.key == 'receive_stock').toList();
+    expect(received, hasLength(1));
+    final batchUuid = (await raw.query('stock_batches')).single['sync_uuid'];
+    expect(received.single.value['p_command'], batchUuid);
+    expect(received.single.value['p_qty'], 4.0);
+    expect(received.single.value['p_expiry'], '2099-05-01');
+
+    // إعادة إرسال الشراء نفسه لا تُنتج أمراً جديداً بمعرّف مختلف
+    final again = remote.calls.length;
+    await pushPurchaseToCenter(raw, sync, 'shop-1', invoiceId);
+    final received2 = remote.calls.skip(again).where((c) => c.key == 'receive_stock').toList();
+    expect(received2.single.value['p_command'], batchUuid);
+    await store.close();
+  });
+}
+)));
     final p = snap.products.single;
     expect(p['id'], isA<String>());
     expect((p['id'] as String).length, 36);
