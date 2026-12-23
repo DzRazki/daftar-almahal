@@ -112,7 +112,7 @@ class CloudBackupService with WidgetsBindingObserver {
           decoded['format'] != 'daftar-almahal-backup' ||
           decoded['version'] is! int ||
           (decoded['version'] as int) < 1 ||
-          (decoded['version'] as int) > 13) {
+          (decoded['version'] as int) > kBackupFormatVersion) {
         throw const FormatException('النسخة السحابية غير صالحة أو إصدارها غير مدعوم.');
       }
       return content;
@@ -140,7 +140,7 @@ class CloudBackupService with WidgetsBindingObserver {
     final decoded = jsonDecode(utf8.decode(bytes));
     if (decoded is! Map ||
         decoded['format'] != 'daftar-almahal-backup' ||
-        decoded['version'] != 13) {
+        decoded['version'] != kBackupFormatVersion) {
       throw const FormatException('النسخة التلقائية المحلية غير صالحة للرفع.');
     }
 

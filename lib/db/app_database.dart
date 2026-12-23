@@ -7,6 +7,9 @@ import '../models/customer.dart';
 import '../models/ledger_entry.dart';
 import '../services/cloud_backup_service.dart';
 
+/// رقم إصدار صيغة النسخة الاحتياطية (JSON). يُستعمل في التصدير والتحقق والرفع السحابي.
+const int kBackupFormatVersion = 13;
+
 class AppDatabase {
   AppDatabase._();
   static final AppDatabase instance = AppDatabase._();
@@ -48,7 +51,7 @@ class AppDatabase {
       await temporary.writeAsString(encoded, flush: true);
       final check = jsonDecode(await temporary.readAsString());
       if (check is! Map || check['format'] != 'daftar-almahal-backup' ||
-          check['version'] != 13) {
+          check['version'] != kBackupFormatVersion) {
         throw const FormatException('Automatic backup verification failed');
       }
       await _validateBackup(check, db);
@@ -2012,7 +2015,7 @@ class AppDatabase {
     final entries = await db.query('entries', orderBy: 'id');
     return {
       'format': 'daftar-almahal-backup',
-      'version': 13,
+      'version': kBackupFormatVersion,
       'created_at': DateTime.now().toIso8601String(),
       'customers': customers,
       'entries': entries,
@@ -2041,7 +2044,7 @@ class AppDatabase {
   Future<void> _validateBackup(Map decoded, DatabaseExecutor db) async {
     final version = decoded['version'];
     if (decoded['format'] != 'daftar-almahal-backup' ||
-        version is! int || version < 1 || version > 13) {
+        version is! int || version < 1 || version > kBackupFormatVersion) {
       throw const FormatException('ملف النسخة الاحتياطية غير صالح أو إصدارها غير مدعوم.');
     }
 
