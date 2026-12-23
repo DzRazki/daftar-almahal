@@ -156,8 +156,8 @@ begin
   select count(*) into n from public.sale_item_batch_allocations a join public.stock_batches b on b.id=a.batch_id
     where b.expiry_date < current_date;
   log := log || jsonb_build_object('t','expired batch never allocated','ok', n=0);
-  select count(*) into n from public.oversell_log;
-  log := log || jsonb_build_object('t','admin sees oversell log (1)','ok', n=1);
+  select count(*), coalesce(sum(shortfall),0) into n, v from public.oversell_log;
+  log := log || jsonb_build_object('t','admin sees oversell log (3 rows, total shortfall 9)','ok', n=3 and v=9);
   select count(*) into n from public.audit_log;
   log := log || jsonb_build_object('t','admin sees all audit rows (6)','ok', n = 6);
   declare v_pos uuid; begin
