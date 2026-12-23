@@ -19,9 +19,9 @@ class _Remote implements PosRemote {
     if (fn == 'import_snapshot') {
       final payload = params['p_payload'] as Map;
       return {
-        'products_new': (payload['products'] as List).length,
+        'products_new': ((payload['products'] as List?) ?? const []).length,
         'products_updated': 0,
-        'customers_new': (payload['customers'] as List).length,
+        'customers_new': ((payload['customers'] as List?) ?? const []).length,
         'customers_updated': 0,
         'stock_added': 0,
         'balance_added': 0,
