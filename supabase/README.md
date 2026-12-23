@@ -16,3 +16,8 @@
 
 ## ملاحظة الخطة المجانية
 مشاريع Supabase المجانية تُوقَف بعد نحو أسبوع دون نشاط. المصدر: https://supabase.com/docs/guides/platform/project-pausing
+
+## حالة المرحلة 1 (مطبَّقة على مشروع الاختبار matjari-test فقط)
+- الملفات 0001–0005 مطبَّقة على مشروع الاختبار. لم تُطبَّق على `metjari` الحقيقي.
+- اختبارات `tests/phase1_tests.sql` تنجح كلها، واختبار التزامن (بيعان على آخر وحدة + أمر مكرر) نجح بجلستين متوازيتين.
+- تنبيهات Security Advisor المعروفة والمقصودة: العرضان `products_admin` و`sale_items_admin` (SECURITY DEFINER) مفلترة بـ `is_admin` ومُختبرة؛ ودوال `create_sale/record_payment/create_pos` قابلة للتنفيذ من المسجّلين عمداً وتتحقق من الدور داخلياً.
