@@ -132,11 +132,10 @@ void main() {
     expect(received.single.value['p_qty'], 4.0);
     expect(received.single.value['p_expiry'], '2099-05-01');
 
-    // إعادة إرسال الشراء نفسه لا تُنتج أمراً جديداً بمعرّف مختلف
-    final again = remote.calls.length;
+    // إعادة دفع الشراء نفسه لا تُنتج أمراً ثانياً: معرّف الأمر = sync_uuid للدفعة وقد أُرسل فعلاً
     await pushPurchaseToCenter(raw, sync, 'shop-1', invoiceId);
-    final received2 = remote.calls.skip(again).where((c) => c.key == 'receive_stock').toList();
-    expect(received2.single.value['p_command'], batchUuid);
+    final allReceives = remote.calls.where((c) => c.key == 'receive_stock').toList();
+    expect(allReceives, hasLength(1));
     await store.close();
   });
 }
