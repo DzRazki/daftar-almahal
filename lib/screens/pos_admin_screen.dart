@@ -7,6 +7,7 @@ import '../services/app_strings.dart';
 import '../services/pos_backend.dart';
 import '../services/pos_session.dart';
 import 'pos_mode_screen.dart' show posErrorText;
+import 'pos_point_reports_screen.dart';
 
 String _t(String arabic) => AppStrings.current(arabic);
 
@@ -234,6 +235,21 @@ class _PosAdminScreenState extends State<PosAdminScreen> {
     );
   }
 
+  Future<void> _openPointReports(
+      Map<String, dynamic> pos, PosSession? session) async {
+    if (session == null || !session.isAdmin) return;
+    await Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => PosPointReportsScreen(
+          shopId: session.shopId,
+          posId: pos['id'] as String,
+          posCode: '${pos['code']}',
+          posName: '${pos['name']}',
+        ),
+      ),
+    );
+  }
+
   Widget _posCard(Map<String, dynamic> pos, PosSession? session) {
     final sellers = _members.where((m) => m['role'] == 'seller' && m['pos_id'] == pos['id']).toList();
     final shopId = session?.shopId;
@@ -245,8 +261,22 @@ class _PosAdminScreenState extends State<PosAdminScreen> {
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Row(children: [
               Expanded(
-                child: Text('${pos['code']} - ${pos['name']}',
-                    style: const TextStyle(fontWeight: FontWeight.bold)),
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(8),
+                  onTap: () => _openPointReports(pos, session),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 8),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text('${pos['code']} - ${pos['name']}',
+                              style: const TextStyle(fontWeight: FontWeight.bold)),
+                        ),
+                        const Icon(Icons.chevron_left),
+                      ],
+                    ),
+                  ),
+                ),
               ),
               Switch(
                 value: pos['active'] == true,
