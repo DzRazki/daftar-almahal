@@ -6,6 +6,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../db/app_database.dart';
 import '../security/pin_confirm.dart';
@@ -25,7 +26,6 @@ class BackupScreen extends StatefulWidget {
 }
 
 class _BackupScreenState extends State<BackupScreen> {
-  static const _green = Color(0xFF176B57);
 
   bool _busy = false;
   late Future<Map<String, Object?>> _automaticBackupInfoFuture;
@@ -74,12 +74,6 @@ class _BackupScreenState extends State<BackupScreen> {
   }
 
   // ---- Save / share ------------------------------------------------------
-
-  Future<void> _shareAutomaticBackup() => _run(() async {
-        if (!await confirmPinForDataProtection(context)) return;
-        final file = await AppDatabase.instance.createAutomaticBackupShareCopy();
-        await _shareFile(file, _t('النسخة الاحتياطية التلقائية من متجري'));
-      });
 
   Future<void> _manualBackup() => _run(() async {
         if (!await confirmPinForDataProtection(context)) return;
@@ -146,21 +140,10 @@ class _BackupScreenState extends State<BackupScreen> {
 
   // ---- Formatting --------------------------------------------------------
 
-  String _formatSize(Object? value) {
-    final bytes = (value as num?)?.toInt() ?? 0;
-    if (bytes < 1024) return '$bytes ${_t('بايت')}';
-    if (bytes < 1024 * 1024) return '${(bytes / 1024).toStringAsFixed(1)} ${_t('كيلوبايت')}';
-    return '${(bytes / (1024 * 1024)).toStringAsFixed(2)} ${_t('ميغابايت')}';
-  }
 
   String _formatDate(DateTime date) => date.toLocal().toString().substring(0, 16);
 
   // ---- UI ----------------------------------------------------------------
-
-  Widget _sectionTitle(String key) => Padding(
-        padding: const EdgeInsets.only(top: 18, bottom: 8),
-        child: Text(_t(key), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 17)),
-      );
 
   Widget _chevron(BuildContext context) => Icon(
       Directionality.of(context) == TextDirection.rtl ? Icons.chevron_left : Icons.chevron_right);
@@ -180,127 +163,109 @@ class _BackupScreenState extends State<BackupScreen> {
         onTap: _busy ? null : onTap,
       );
 
-  Widget _localStatus() => FutureBuilder<Map<String, Object?>>(
+  /// حالة النسخة المحلية والسحابية في بطاقة واحدة.
+  Widget _statusCard() => FutureBuilder<Map<String, Object?>>(
         future: _automaticBackupInfoFuture,
-        builder: (context, snapshot) {
-          final info = snapshot.data;
-          final loading = snapshot.connectionState == ConnectionState.waiting;
-          final exists = info?['exists'] == true;
-          final created = info?['created_at'] as DateTime?;
-          final modified = info?['modified'] as DateTime?;
-          final date = created ?? modified;
-          final String subtitle;
-          if (loading) {
-            subtitle = _t('جارٍ فحص النسخة...');
-          } else if (exists) {
-            subtitle = '${_t('الحجم')}: ${_formatSize(info?['size'])}\n'
-                '${_t('آخر نسخة')}: ${date == null ? _t('غير معروف') : _formatDate(date)}\n'
-                '${_t('المسار الداخلي')}: ${info?['path']}';
-          } else {
-            subtitle = _t('سيُنشئ التطبيق النسخة داخل مساحة بياناته بعد تهيئة قاعدة البيانات.');
-          }
-          return ListTile(
-            leading: Icon(exists ? Icons.verified_user_outlined : Icons.warning_amber_outlined,
-                color: exists ? Colors.green : Colors.orange),
-            title: Text(exists ? _t('النسخة التلقائية موجودة') : _t('لم تُنشأ نسخة تلقائية بعد')),
-            subtitle: Text(subtitle),
-            isThreeLine: exists,
-          );
-        },
+        builder: (context, localSnap) => FutureBuilder<Map<String, Object?>>(
+          future: _cloudBackupInfoFuture,
+          builder: (context, cloudSnap) {
+            final local = localSnap.data;
+            final loading = localSnap.connectionState == ConnectionState.waiting;
+            final exists = local?['exists'] == true;
+            final date = (local?['created_at'] as DateTime?) ?? (local?['modified'] as DateTime?);
+            final uploadedAt = DateTime.tryParse(
+                ((cloudSnap.data ?? const <String, Object?>{})['uploaded_at'] ?? '').toString());
+            final String subtitle;
+            if (loading) {
+              subtitle = _t('جارٍ فحص النسخة...');
+            } else if (exists) {
+              subtitle = '${_t('آخر نسخة على الجهاز')}: ${date == null ? _t('غير معروف') : _formatDate(date)}\n'
+                  '${_t('آخر رفع إلى السحابة')}: ${uploadedAt == null ? _t('لم يتم بعد') : _formatDate(uploadedAt)}';
+            } else {
+              subtitle = _t('سيُنشئ التطبيق النسخة داخل مساحة بياناته بعد تهيئة قاعدة البيانات.');
+            }
+            return ListTile(
+              leading: Icon(exists ? Icons.verified_user_outlined : Icons.warning_amber_outlined,
+                  color: exists ? Colors.green : Colors.orange),
+              title: Text(exists ? _t('بياناتك محفوظة') : _t('لم تُنشأ نسخة تلقائية بعد')),
+              subtitle: Text(subtitle),
+              isThreeLine: exists,
+            );
+          },
+        ),
       );
 
-  Widget _cloudStatus() => FutureBuilder<Map<String, Object?>>(
-        future: _cloudBackupInfoFuture,
-        builder: (context, snapshot) {
-          final info = snapshot.data ?? const <String, Object?>{};
-          final uploadedAt = DateTime.tryParse((info['uploaded_at'] ?? '').toString());
-          return ListTile(
-            leading: const Icon(Icons.cloud_done_outlined, color: _green),
-            title: Text(_t('النسخة الاحتياطية السحابية')),
-            subtitle: Text(uploadedAt == null
-                ? _t('لم يُسجّل رفع ناجح من هذا الهاتف بعد.')
-                : '${_t('آخر رفع ناجح')}: ${_formatDate(uploadedAt)}'),
-          );
-        },
-      );
+  String? get _accountEmail {
+    try {
+      return Supabase.instance.client.auth.currentUser?.email;
+    } catch (_) {
+      return null;
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     return ValueListenableBuilder<String>(
       valueListenable: AppLocale.language,
       builder: (context, _, __) => Scaffold(
-        appBar: AppBar(title: Text(_t('النسخ الاحتياطي والحفظ'))),
+        appBar: AppBar(title: Text(_t('النسخ الاحتياطي'))),
         body: ListView(padding: const EdgeInsets.all(16), children: [
           if (_busy) const LinearProgressIndicator(),
-          // Status of both copies at a glance.
-          Card(
-            child: Column(children: [
-              _localStatus(),
-              const Divider(height: 1),
-              _cloudStatus(),
-            ]),
+          Card(child: _statusCard()),
+          const SizedBox(height: 4),
+          FilledButton.icon(
+            onPressed: _busy ? null : _uploadToCloud,
+            icon: const Icon(Icons.cloud_sync_outlined),
+            label: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 10),
+              child: Text(_t('مزامنة الآن')),
+            ),
           ),
-          _sectionTitle('الحفظ والمشاركة'),
+          const SizedBox(height: 8),
           Card(
             child: Column(children: [
               _action(
-                icon: Icons.save_alt,
-                title: 'حفظ / مشاركة النسخة التلقائية خارج التطبيق',
-                subtitle:
-                    'انسخ النسخة إلى التنزيلات أو Google Drive عبر نافذة المشاركة، دون نقل أو حذف النسخة الأصلية.',
-                onTap: _shareAutomaticBackup,
+                icon: Icons.cloud_download_outlined,
+                title: 'استرجاع من السحابة',
+                subtitle: 'يتطلب تأكيد PIN والموافقة قبل استبدال بيانات الهاتف.',
+                onTap: _restoreFromCloud,
               ),
               const Divider(height: 1),
               _action(
-                icon: Icons.backup_outlined,
-                title: 'إنشاء نسخة احتياطية يدوية',
-                subtitle: 'تصدير نسخة JSON مستقلة يمكنك حفظها في مكان تختاره',
-                onTap: _manualBackup,
-              ),
-            ]),
-          ),
-          _sectionTitle('السحابة'),
-          Card(
-            child: Column(children: [
-              _action(
-                icon: Icons.cloud_sync_outlined,
-                title: 'الحساب والمزامنة السحابية',
-                subtitle: 'إنشاء حساب أو تسجيل الدخول لاستعادة بيانات المتجر لاحقاً',
+                icon: Icons.person_outline,
+                title: 'الحساب',
+                subtitle: _accountEmail ?? 'إنشاء حساب أو تسجيل الدخول لاستعادة بيانات المتجر لاحقاً',
                 trailing: _chevron(context),
                 onTap: () async {
                   await Navigator.push(
                       context, MaterialPageRoute(builder: (_) => AccountScreen()));
+                  if (mounted) setState(() {});
                   _refreshInfo();
                 },
               ),
-              const Divider(height: 1),
-              _action(
-                icon: Icons.cloud_upload_outlined,
-                title: 'رفع النسخة التلقائية الآن',
-                subtitle: 'يرفع ملف JSON التلقائي نفسه ويستبدل النسخة السابقة بعد نجاح الرفع والتحقق.',
-                onTap: _uploadToCloud,
-              ),
             ]),
           ),
-          _sectionTitle('الاسترجاع'),
           Card(
-            child: Column(children: [
-              _action(
-                icon: Icons.restore,
-                title: 'استرجاع نسخة احتياطية',
-                subtitle: 'استيراد ملف JSON محفوظ سابقاً',
-                onTap: _restoreFromFile,
-              ),
-              const Divider(height: 1),
-              _action(
-                icon: Icons.cloud_download_outlined,
-                title: 'استرجاع النسخة من السحابة',
-                subtitle: 'يتطلب تأكيد PIN والموافقة قبل استبدال بيانات الهاتف.',
-                onTap: _restoreFromCloud,
-              ),
-            ]),
+            child: ExpansionTile(
+              title: Text(_t('خيارات متقدمة')),
+              children: [
+                _action(
+                  icon: Icons.save_alt,
+                  title: 'تصدير نسخة JSON (حفظ أو مشاركة)',
+                  subtitle: 'ملف مستقل تحفظه في مكان تختاره، مثل التنزيلات أو Google Drive.',
+                  onTap: _manualBackup,
+                ),
+                const Divider(height: 1),
+                _action(
+                  icon: Icons.restore,
+                  title: 'استرجاع من ملف JSON',
+                  subtitle: 'استيراد ملف نسخة محفوظ سابقاً.',
+                  onTap: _restoreFromFile,
+                ),
+              ],
+            ),
           ),
-          const SizedBox(height: 18),
+          const SizedBox(height: 14),
           Text(
             _t('ملاحظة: احتفظ بنسخة احتياطية في مكان آمن. استرجاعها يستبدل البيانات الحالية.'),
             style: const TextStyle(color: Colors.black54, fontSize: 12),
