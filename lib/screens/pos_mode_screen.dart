@@ -61,6 +61,7 @@ class _PosModeScreenState extends State<PosModeScreen> {
   final _shopName = TextEditingController();
   final _sellerCode = TextEditingController();
   bool _needShopName = false;
+  bool _sellerOverride = false; // هاتف مسجَّل بـ Google لكن المستخدم بائع
 
   @override
   void initState() {
@@ -219,7 +220,7 @@ class _PosModeScreenState extends State<PosModeScreen> {
       ];
 
   List<Widget> _signedOut() {
-    if (PosBackend.googleEmail != null) {
+    if (PosBackend.googleEmail != null && !_sellerOverride) {
       if (_needShopName) {
         return [
           Text(_t('حسابك جاهز. أنشئ نقطة البيع للمتابعة.')),
@@ -241,9 +242,25 @@ class _PosModeScreenState extends State<PosModeScreen> {
             onPressed: _googleAdminSignIn,
             child: Text(_t('إعادة المحاولة')),
           ),
+          TextButton(
+            onPressed: () => setState(() {
+              _sellerOverride = true;
+              _sellerMode = true;
+            }),
+            child: Text(_t('الدخول كبائع برمز الدخول')),
+          ),
         ];
       }
-      return [Text(_t('جارٍ تجهيز نقاط البيع لحساب Google الحالي...'))];
+      return [
+        Text(_t('جارٍ تجهيز نقاط البيع لحساب Google الحالي...')),
+        TextButton(
+          onPressed: () => setState(() {
+            _sellerOverride = true;
+            _sellerMode = true;
+          }),
+          child: Text(_t('الدخول كبائع برمز الدخول')),
+        ),
+      ];
     }
 
     return [
