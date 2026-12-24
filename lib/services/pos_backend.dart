@@ -200,7 +200,7 @@ class PosBackend {
         params: {'p_shop': shopId, 'p_user': userId, 'p_active': active});
   }
 
-  Future<void> createSeller({
+  Future<String?> createSeller({
     required String shopId,
     required String posId,
     required String username,
@@ -208,18 +208,56 @@ class PosBackend {
     required String password,
   }) async {
     try {
-      await client.functions.invoke('create_seller', body: {
+      final res = await client.functions.invoke('create_seller', body: {
         'shop_id': shopId,
         'pos_id': posId,
         'username': username,
         'display_name': displayName,
         'password': password,
       });
+      final data = res.data;
+      return data is Map ? data['user_id'] as String? : null;
     } on FunctionException catch (e) {
       final details = e.details;
       final code = details is Map && details['error'] is String ? details['error'] as String : 'create_failed';
       throw PosBackendException(code);
     }
+  }
+}
+
+extension PosBackendPassword on PosBackend {
+  Future<void> resetSellerPassword(String shopId, String userId, String password) async {
+    try {
+      await client.functions.invoke('reset_seller_password',
+          body: {'shop_id': shopId, 'user_id': userId, 'password': password});
+    } on FunctionException catch (e) {
+      final d = e.details;
+      throw PosBackendException(d is Map && d['error'] is String ? d['error'] as String : 'update_failed');
+    }
+  }
+}
+
+/// رموز دخول البائعين محفوظة على جهاز الأدمن فقط (لا تُخزَّن كلمات المرور على الخادم).
+class PosSellerCodes {
+  const PosSellerCodes._();
+  static const _key = 'pos_seller_codes_v1';
+
+  static Future<Map<String, String>> all() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final raw = prefs.getString(_key);
+      if (raw == null) return {};
+      return Map<String, String>.from(jsonDecode(raw) as Map);
+    } catch (_) {
+      return {};
+    }
+  }
+
+  static Future<void> save(String userId, String code) async {
+    final map = await all();
+    map[userId] = code;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_key, jsonEncode(map));
   }
 }
 

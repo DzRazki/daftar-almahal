@@ -20,6 +20,7 @@ class PosAdminScreen extends StatefulWidget {
 class _PosAdminScreenState extends State<PosAdminScreen> {
   List<Map<String, dynamic>> _pos = [];
   List<Map<String, dynamic>> _members = [];
+  Map<String, String> _codes = {};
   bool _loading = true;
   String? _error;
 
@@ -47,6 +48,7 @@ class _PosAdminScreenState extends State<PosAdminScreen> {
     try {
       final pos = await PosBackend.instance.listPos();
       final members = await PosBackend.instance.listMembers(session.shopId);
+      _codes = await PosSellerCodes.all();
       if (!mounted) return;
       setState(() {
         _pos = pos;
@@ -66,6 +68,73 @@ class _PosAdminScreenState extends State<PosAdminScreen> {
     try {
       await action();
       await _reload();
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(posErrorText(e))));
+    }
+  }
+
+  Future<void> _showCode(String display, String code) => showDialog<void>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: Text('${_t('رمز دخول')} $display'),
+          content: Column(mainAxisSize: MainAxisSize.min, children: [
+            SelectableText(code, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+            const SizedBox(height: 8),
+            Text(_t('أرسله للبائع. يلصقه في شاشة «بائع» ويدخل. الرمز محفوظ عندك هنا.')),
+          ]),
+          actions: [
+            TextButton(
+              onPressed: () => Clipboard.setData(ClipboardData(text: code)),
+              child: Text(_t('نسخ')),
+            ),
+            FilledButton(onPressed: () => Share.share(code), child: Text(_t('مشاركة'))),
+            TextButton(onPressed: () => Navigator.pop(ctx), child: Text(_t('تم'))),
+          ],
+        ),
+      );
+
+  Future<void> _resetPassword(Map<String, dynamic> seller) async {
+    final session = _session;
+    if (session == null) return;
+    final userId = seller['user_id'] as String;
+    final username = '${seller['username'] ?? ''}';
+    final display = '${seller['display_name'] ?? username}';
+    final field = TextEditingController(text: randomCodePart(10));
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('${_t('تغيير كلمة مرور')} $display'),
+        content: Column(mainAxisSize: MainAxisSize.min, children: [
+          TextField(
+            controller: field,
+            decoration: InputDecoration(labelText: _t('كلمة المرور الجديدة (8 أحرف فأكثر)')),
+          ),
+          const SizedBox(height: 8),
+          Text(_t('ستُنشأ كلمة مرور جديدة ويتوقف الرمز القديم عن العمل.')),
+        ]),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(_t('إلغاء'))),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(_t('تغيير'))),
+        ],
+      ),
+    );
+    final password = field.text.trim();
+    field.dispose();
+    if (ok != true) return;
+    if (password.length < 8 || password.contains('-') || password.contains(' ')) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(_t('كلمة المرور: 8 أحرف فأكثر دون مسافات أو علامة -'))));
+      return;
+    }
+    try {
+      await PosBackend.instance.resetSellerPassword(session.shopId, userId, password);
+      final code = buildSellerCode(session.loginCode, username, password);
+      await PosSellerCodes.save(userId, code);
+      _codes[userId] = code;
+      if (!mounted) return;
+      setState(() {});
+      await _showCode(display, code);
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(posErrorText(e))));
@@ -106,38 +175,21 @@ class _PosAdminScreenState extends State<PosAdminScreen> {
       await PosBackend.instance.createPos(session.shopId, 'P$n', display);
       final posId = (await PosBackend.instance.listPos())
           .firstWhere((p) => p['code'] == 'P$n')['id'] as String;
-      await PosBackend.instance.createSeller(
+      final userId = await PosBackend.instance.createSeller(
         shopId: session.shopId,
         posId: posId,
         username: username,
         displayName: display,
         password: password,
       );
+      final code = buildSellerCode(session.loginCode, username, password);
+      if (userId != null) {
+        await PosSellerCodes.save(userId, code);
+        _codes[userId] = code;
+      }
       await _reload();
       if (!mounted) return;
-      final code = buildSellerCode(session.loginCode, username, password);
-      await showDialog<void>(
-        context: context,
-        builder: (ctx) => AlertDialog(
-          title: Text('${_t('رمز دخول')} $display'),
-          content: Column(mainAxisSize: MainAxisSize.min, children: [
-            SelectableText(code, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-            const SizedBox(height: 8),
-            Text(_t('أرسله للبائع. يلصقه في شاشة «بائع» ويدخل. احفظه الآن: لا يُعرض مرة أخرى.')),
-          ]),
-          actions: [
-            TextButton(
-              onPressed: () => Clipboard.setData(ClipboardData(text: code)),
-              child: Text(_t('نسخ')),
-            ),
-            FilledButton(
-              onPressed: () => Share.share(code),
-              child: Text(_t('مشاركة')),
-            ),
-            TextButton(onPressed: () => Navigator.pop(ctx), child: Text(_t('تم'))),
-          ],
-        ),
-      );
+      await _showCode(display, code);
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(posErrorText(e))));
@@ -211,13 +263,26 @@ class _PosAdminScreenState extends State<PosAdminScreen> {
                 leading: const Icon(Icons.person_outline),
                 title: Text('${s['display_name'] ?? ''}'),
                 subtitle: Text('${s['username'] ?? ''}'),
-                trailing: Switch(
-                  value: s['active'] == true,
-                  onChanged: shopId == null
-                      ? null
-                      : (v) => _guard(() => PosBackend.instance
-                          .setMemberActive(shopId, s['user_id'] as String, v)),
-                ),
+                trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                  PopupMenuButton<String>(
+                    onSelected: (v) {
+                      if (v == 'code') _showCode('${s['display_name'] ?? ''}', _codes[s['user_id']]!);
+                      if (v == 'reset') _resetPassword(s);
+                    },
+                    itemBuilder: (_) => [
+                      if (_codes[s['user_id']] != null)
+                        PopupMenuItem(value: 'code', child: Text(_t('عرض رمز الدخول'))),
+                      PopupMenuItem(value: 'reset', child: Text(_t('تغيير كلمة المرور'))),
+                    ],
+                  ),
+                  Switch(
+                    value: s['active'] == true,
+                    onChanged: shopId == null
+                        ? null
+                        : (v) => _guard(() => PosBackend.instance
+                            .setMemberActive(shopId, s['user_id'] as String, v)),
+                  ),
+                ]),
               ),
           ]),
         ),

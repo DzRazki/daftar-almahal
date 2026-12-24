@@ -137,11 +137,9 @@ class _HomeScreenState extends State<HomeScreen> {
                 onTap: () => _open(_pos?.isSeller == true ? const PosSalesScreen() : const SalesScreen()),
               ),
               _BottomItem(
-                icon: Icons.more_horiz_rounded,
-                label: AppStrings.current('المزيد'),
-                onTap: () => _open(PosAccess.canUseBackupAndImport(_pos)
-                    ? const SettingsScreen()
-                    : const PosModeScreen()),
+                icon: Icons.storefront_rounded,
+                label: AppStrings.current('نقاط البيع'),
+                onTap: () => _open(const PosModeScreen()),
               ),
             ]),
           ),
