@@ -72,6 +72,120 @@ class SupabaseBackupRemote implements BackupRemote {
     }
   }
 
+  @override
+  String? get userId => _client?.auth.currentUser?.id;
+
+  @override
+  Future<String?> stamp() async {
+    final files = await _client!.storage.from(CloudBackupService.bucket).list(
+        path: userId!, searchOptions: const SearchOptions(search: CloudBackupService.objectName));
+    for (final f in files) {
+      if (f.name == CloudBackupService.objectName) return f.updatedAt ?? f.createdAt ?? 'present';
+    }
+    return null;
+  }
+
+  @override
+  Future<List<int>?> download() async {
+    try {
+      return await _client!.storage
+          .from(CloudBackupService.bucket)
+          .download('$userId/${CloudBackupService.objectName}');
+    } on StorageException catch (error) {
+      final message = error.message.toLowerCase();
+      if (error.statusCode == '404' ||
+          message.contains('object not found') ||
+          message.contains('not found')) {
+        return null;
+      }
+      rethrow;
+    }
+  }
+
+  @override
+  Future<void> upload(List<int> bytes) async {
+    await _client!.storage.from(CloudBackupService.bucket).uploadBinary(
+          '$userId/${CloudBackupService.objectName}',
+          Uint8List.fromList(bytes),
+          fileOptions: const FileOptions(
+            cacheControl: '0',
+            upsert: true,
+            contentType: 'application/json',
+          ),
+        );
+  }
+}
+
+class AppBackupLocal implements BackupLocal {
+  @override
+  Future<bool> hasBusinessData() => AppDatabase.instance.hasBusinessData();
+
+  @override
+  Future<void> importData(String json) => AppDatabase.instance.importData(json);
+
+  @override
+  Future<List<int>?> readAutomaticBackup() async {
+    final directory = await getDatabasesPath();
+    final file = File(p.join(directory, 'daftar-almahal-auto-backup.json'));
+    if (!await file.exists()) return null;
+    return file.readAsBytes();
+  }
+
+  @override
+  Future<void> saveRecovery(String prefix, String content) async {
+    final directory = await getDatabasesPath();
+    final stamp = DateTime.now().millisecondsSinceEpoch;
+    await File(p.join(directory, '${prefix}_$stamp.json')).writeAsString(content, flush: true);
+    // Keep only the three most recent recovery copies of this kind.
+    final old = Directory(directory)
+        .listSync()
+        .whereType<File>()
+        .where((f) => p.basename(f.path).startsWith('${prefix}_'))
+        .toList()
+      ..sort((a, b) => b.path.compareTo(a.path));
+    for (final f in old.skip(3)) {
+      try {
+        await f.delete();
+      } catch (_) {}
+    }
+  }
+}
+
+/// Stores one private cloud object per account: the automatic backup JSON.
+/// It does not upload individual SQLite rows or sync-outbox records.
+/// This is the single manager: decide (restore/upload), upload, verify.
+class CloudBackupService with WidgetsBindingObserver {
+  CloudBackupService._() : _remote = SupabaseBackupRemote(), _local = AppBackupLocal();
+
+  /// For tests: inject a fake cloud and a fake local store.
+  CloudBackupService.withBackends({required BackupRemote remote, required BackupLocal local})
+      : _remote = remote,
+        _local = local;
+
+  static final CloudBackupService instance = CloudBackupService._();
+
+  final BackupRemote _remote;
+  final BackupLocal _local;
+
+  static const bucket = 'metjari-automatic-backups';
+  static const objectName = 'automatic-backup.json';
+  static const _lastSuccessKey = 'metjari_cloud_backup_last_success';
+  static const _lastSizeKey = 'metjari_cloud_backup_last_size';
+  static const _initializedKeyPrefix = 'metjari_cloud_backup_initialized_';
+  static const _stampKeyPrefix = 'metjari_cloud_backup_remote_stamp_';
+
+  bool _syncing = false;
+  bool _syncPending = false;
+  bool _initialized = false;
+
+  SupabaseClient? get _client {
+    try {
+      return Supabase.instance.client;
+    } catch (_) {
+      return null;
+    }
+  }
+
   /// On first login, restore a cloud backup when this device has no store data.
   /// On an established device, upload its newest local automatic backup.
   /// When the cloud copy changed elsewhere, the newer snapshot wins and the
