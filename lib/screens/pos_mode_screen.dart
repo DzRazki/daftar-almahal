@@ -1,5 +1,6 @@
 // ignore_for_file: use_build_context_synchronously, deprecated_member_use
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../services/app_strings.dart';
 import '../services/pos_backend.dart';
@@ -25,6 +26,8 @@ String posErrorText(Object error) {
         return _t('هذا الحساب ليس حساب بائع');
       case 'not_google_account':
         return _t('سجّل الدخول بحساب Google من شاشة الحساب أولاً');
+      case 'bad_code':
+        return _t('رمز الدخول غير صحيح. الصقه كما وصلك');
       case 'forbidden':
         return _t('لا تملك صلاحية هذه العملية');
     }
@@ -53,6 +56,7 @@ class _PosModeScreenState extends State<PosModeScreen> {
   final _shopCode = TextEditingController();
   final _username = TextEditingController();
   final _shopName = TextEditingController();
+  final _sellerCode = TextEditingController();
   bool _needShopName = false;
 
   @override
@@ -62,6 +66,7 @@ class _PosModeScreenState extends State<PosModeScreen> {
     _shopCode.dispose();
     _username.dispose();
     _shopName.dispose();
+    _sellerCode.dispose();
     super.dispose();
   }
 
@@ -109,6 +114,10 @@ class _PosModeScreenState extends State<PosModeScreen> {
         }
         await PosBackend.instance.createShop(_shopName.text.trim());
         setState(() => _needShopName = false);
+      });
+
+  Future<void> _sellerSignInCode() => _run(() async {
+        await PosBackend.instance.signInSellerWithCode(_sellerCode.text);
       });
 
   Future<void> _sellerSignIn() => _run(() async {
@@ -265,21 +274,41 @@ class _PosModeScreenState extends State<PosModeScreen> {
 
   List<Widget> _sellerForm() => [
         TextField(
-          controller: _shopCode,
-          decoration: InputDecoration(labelText: _t('رمز المحل')),
-        ),
-        const SizedBox(height: 8),
-        TextField(
-          controller: _username,
-          decoration: InputDecoration(labelText: _t('اسم المستخدم')),
-        ),
-        const SizedBox(height: 8),
-        TextField(
-          controller: _password,
-          obscureText: true,
-          decoration: InputDecoration(labelText: _t('كلمة المرور')),
+          controller: _sellerCode,
+          decoration: InputDecoration(
+            labelText: _t('رمز الدخول (الصقه كما وصلك من الأدمن)'),
+            suffixIcon: IconButton(
+              icon: const Icon(Icons.paste),
+              onPressed: () async {
+                final d = await Clipboard.getData('text/plain');
+                if (d?.text != null) _sellerCode.text = d!.text!.trim();
+              },
+            ),
+          ),
         ),
         const SizedBox(height: 12),
-        FilledButton(onPressed: _busy ? null : _sellerSignIn, child: Text(_t('دخول البائع'))),
+        FilledButton(onPressed: _busy ? null : _sellerSignInCode, child: Text(_t('دخول البائع'))),
+        ExpansionTile(
+          title: Text(_t('الدخول بالبيانات يدوياً')),
+          children: [
+            TextField(
+              controller: _shopCode,
+              decoration: InputDecoration(labelText: _t('رمز المحل')),
+            ),
+            const SizedBox(height: 8),
+            TextField(
+              controller: _username,
+              decoration: InputDecoration(labelText: _t('اسم المستخدم')),
+            ),
+            const SizedBox(height: 8),
+            TextField(
+              controller: _password,
+              obscureText: true,
+              decoration: InputDecoration(labelText: _t('كلمة المرور')),
+            ),
+            const SizedBox(height: 12),
+            OutlinedButton(onPressed: _busy ? null : _sellerSignIn, child: Text(_t('دخول'))),
+          ],
+        ),
       ];
 }

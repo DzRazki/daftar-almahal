@@ -1,6 +1,7 @@
 // ignore_for_file: use_build_context_synchronously, deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:share_plus/share_plus.dart';
 
 import '../services/app_strings.dart';
 import '../services/pos_backend.dart';
@@ -71,69 +72,76 @@ class _PosAdminScreenState extends State<PosAdminScreen> {
     }
   }
 
-  Future<void> _addPos() async {
-    final code = TextEditingController();
+  /// إضافة بائع بخطوة واحدة: الاسم فقط. تُنشأ نقطة بيعه ورمز دخوله تلقائياً.
+  Future<void> _addSellerQuick() async {
+    final session = _session;
+    if (session == null) return;
     final name = TextEditingController();
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text(_t('نقطة بيع جديدة')),
-        content: Column(mainAxisSize: MainAxisSize.min, children: [
-          TextField(controller: code, decoration: InputDecoration(labelText: _t('الرمز (مثل P1)'))),
-          TextField(controller: name, decoration: InputDecoration(labelText: _t('الاسم'))),
-        ]),
+        title: Text(_t('بائع جديد')),
+        content: TextField(
+          controller: name,
+          autofocus: true,
+          decoration: InputDecoration(labelText: _t('اسم البائع')),
+        ),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(_t('إلغاء'))),
           FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(_t('إنشاء'))),
         ],
       ),
     );
-    final shopId = _session?.shopId;
-    if (ok == true && shopId != null && code.text.trim().isNotEmpty && name.text.trim().isNotEmpty) {
-      await _guard(() => PosBackend.instance.createPos(shopId, code.text.trim(), name.text.trim()));
-    }
-    code.dispose();
+    final display = name.text.trim();
     name.dispose();
-  }
-
-  Future<void> _addSeller(Map<String, dynamic> pos) async {
-    final username = TextEditingController();
-    final display = TextEditingController();
-    final password = TextEditingController();
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text('${_t('بائع جديد')} - ${pos['code']}'),
-        content: Column(mainAxisSize: MainAxisSize.min, children: [
-          TextField(
-              controller: username,
-              decoration: InputDecoration(labelText: _t('اسم المستخدم (لاتيني)'))),
-          TextField(
-              controller: display, decoration: InputDecoration(labelText: _t('الاسم الظاهر'))),
-          TextField(
-              controller: password,
-              obscureText: true,
-              decoration: InputDecoration(labelText: _t('كلمة المرور (8 أحرف فأكثر)'))),
-        ]),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(_t('إلغاء'))),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(_t('إنشاء'))),
-        ],
-      ),
-    );
-    final shopId = _session?.shopId;
-    if (ok == true && shopId != null) {
-      await _guard(() => PosBackend.instance.createSeller(
-            shopId: shopId,
-            posId: pos['id'] as String,
-            username: username.text,
-            displayName: display.text,
-            password: password.text,
-          ));
+    if (ok != true || display.isEmpty) return;
+    try {
+      var n = _pos.length + 1;
+      final used = _pos.map((p) => '${p['code']}').toSet();
+      while (used.contains('P$n')) {
+        n++;
+      }
+      final username = 's${randomCodePart(5)}';
+      final password = randomCodePart(10);
+      await PosBackend.instance.createPos(session.shopId, 'P$n', display);
+      final posId = (await PosBackend.instance.listPos())
+          .firstWhere((p) => p['code'] == 'P$n')['id'] as String;
+      await PosBackend.instance.createSeller(
+        shopId: session.shopId,
+        posId: posId,
+        username: username,
+        displayName: display,
+        password: password,
+      );
+      await _reload();
+      if (!mounted) return;
+      final code = buildSellerCode(session.loginCode, username, password);
+      await showDialog<void>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: Text('${_t('رمز دخول')} $display'),
+          content: Column(mainAxisSize: MainAxisSize.min, children: [
+            SelectableText(code, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+            const SizedBox(height: 8),
+            Text(_t('أرسله للبائع. يلصقه في شاشة «بائع» ويدخل. احفظه الآن: لا يُعرض مرة أخرى.')),
+          ]),
+          actions: [
+            TextButton(
+              onPressed: () => Clipboard.setData(ClipboardData(text: code)),
+              child: Text(_t('نسخ')),
+            ),
+            FilledButton(
+              onPressed: () => Share.share(code),
+              child: Text(_t('مشاركة')),
+            ),
+            TextButton(onPressed: () => Navigator.pop(ctx), child: Text(_t('تم'))),
+          ],
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(posErrorText(e))));
     }
-    username.dispose();
-    display.dispose();
-    password.dispose();
   }
 
   @override
@@ -143,9 +151,9 @@ class _PosAdminScreenState extends State<PosAdminScreen> {
       appBar: AppBar(title: Text(_t('نقاط البيع والبائعون'))),
       floatingActionButton: session != null && session.isAdmin
           ? FloatingActionButton.extended(
-              onPressed: _addPos,
-              icon: const Icon(Icons.add),
-              label: Text(_t('نقطة بيع')),
+              onPressed: _addSellerQuick,
+              icon: const Icon(Icons.person_add_alt),
+              label: Text(_t('بائع جديد')),
             )
           : null,
       body: _loading
@@ -167,7 +175,7 @@ class _PosAdminScreenState extends State<PosAdminScreen> {
                         ),
                       ),
                     const SizedBox(height: 12),
-                    if (_pos.isEmpty) Text(_t('لا توجد نقاط بيع بعد. أنشئ أولى نقاطك.')),
+                    if (_pos.isEmpty) Text(_t('لا يوجد بائعون بعد. اضغط «بائع جديد».')),
                     for (final pos in _pos) _posCard(pos, session),
                   ]),
                 ),
@@ -211,11 +219,6 @@ class _PosAdminScreenState extends State<PosAdminScreen> {
                           .setMemberActive(shopId, s['user_id'] as String, v)),
                 ),
               ),
-            TextButton.icon(
-              onPressed: () => _addSeller(pos),
-              icon: const Icon(Icons.person_add_alt),
-              label: Text(_t('إضافة بائع')),
-            ),
           ]),
         ),
       ),

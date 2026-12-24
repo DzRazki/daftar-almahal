@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math';
 
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -22,6 +23,25 @@ class PosBackendException implements Exception {
 /// بريد البائع الداخلي: اسم المستخدم + رمز المحل (لا يُستعمل للمراسلة).
 String sellerEmail(String username, String loginCode) =>
     '${username.trim().toLowerCase()}.${loginCode.trim().toLowerCase()}@sellers.matjari.invalid';
+
+/// رمز دخول البائع الواحد: رمز المحل-اسم المستخدم-كلمة المرور.
+String buildSellerCode(String loginCode, String username, String password) =>
+    '$loginCode-$username-$password';
+
+/// يفكّ رمز الدخول؛ null إذا كان الشكل غير صحيح.
+({String loginCode, String username, String password})? parseSellerCode(String raw) {
+  final parts = raw.trim().split('-');
+  if (parts.length != 3 || parts.any((p) => p.isEmpty)) return null;
+  return (loginCode: parts[0].toLowerCase(), username: parts[1].toLowerCase(), password: parts[2]);
+}
+
+final Random _codeRandom = Random.secure();
+String randomCodePart(int length, {bool digitsToo = true}) {
+  const letters = 'abcdefghjkmnpqrstuvwxyz';
+  const all = '$letters${'23456789'}';
+  final chars = digitsToo ? all : letters;
+  return List.generate(length, (_) => chars[_codeRandom.nextInt(chars.length)]).join();
+}
 
 /// عميل Supabase مستقل لخادم نقاط البيع، لا يمسّ حساب النسخ الاحتياطي الحالي.
 class PosBackend {
@@ -106,6 +126,12 @@ class PosBackend {
     return signInAdmin(email, password);
   }
 
+  Future<PosSession?> signInSellerWithCode(String raw) {
+    final c = parseSellerCode(raw);
+    if (c == null) throw const PosBackendException('bad_code');
+    return signInSeller(c.loginCode, c.username, c.password);
+  }
+
   Future<PosSession?> signInSeller(String loginCode, String username, String password) async {
     await client.auth.signInWithPassword(
       email: sellerEmail(username, loginCode),
@@ -121,7 +147,12 @@ class PosBackend {
 
   Future<PosSession?> createShop(String name) async {
     final res = await client.rpc('create_shop', params: {'p_name': name});
-    return _finish(PosSession.fromMembership(Map<String, dynamic>.from(res as Map)));
+    final session = PosSession.fromMembership(Map<String, dynamic>.from(res as Map));
+    // نقطة البيع الأولى تُنشأ تلقائياً ليبيع الأدمن فوراً
+    try {
+      await createPos(session.shopId, 'P1', 'الرئيسية');
+    } catch (_) {}
+    return _finish(session);
   }
 
   Future<PosSession?> refreshMembership() async => _finish(await _loadMembership());
