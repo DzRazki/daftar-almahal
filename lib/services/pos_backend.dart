@@ -78,6 +78,34 @@ class PosBackend {
     return res.session != null;
   }
 
+  /// بريد حساب Google المسجَّل به في التطبيق (مشروع النسخ الاحتياطي)، أو null.
+  static String? get googleEmail {
+    try {
+      final user = Supabase.instance.client.auth.currentUser;
+      if (user == null || user.email == null) return null;
+      final google = (user.identities ?? []).any((i) => i.provider == 'google') ||
+          user.appMetadata['provider'] == 'google';
+      return google ? user.email : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// يجعل بريد Google الحالي هو الأدمن: الخادم يتحقق من جلسة Google ثم ينشئ/يؤكد الحساب، ثم ندخل بكلمة المرور.
+  Future<PosSession?> signInAdminWithGoogle(String password) async {
+    final token = Supabase.instance.client.auth.currentSession?.accessToken;
+    final email = googleEmail;
+    if (token == null || email == null) throw const PosBackendException('not_google_account');
+    try {
+      await client.functions.invoke('admin_from_google',
+          body: {'access_token': token, 'password': password});
+    } on FunctionException catch (e) {
+      final d = e.details;
+      throw PosBackendException(d is Map && d['error'] is String ? d['error'] as String : 'create_failed');
+    }
+    return signInAdmin(email, password);
+  }
+
   Future<PosSession?> signInSeller(String loginCode, String username, String password) async {
     await client.auth.signInWithPassword(
       email: sellerEmail(username, loginCode),

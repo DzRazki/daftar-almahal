@@ -23,6 +23,8 @@ String posErrorText(Object error) {
         return _t('كلمة المرور يجب ألا تقل عن 8 أحرف');
       case 'not_a_seller':
         return _t('هذا الحساب ليس حساب بائع');
+      case 'not_google_account':
+        return _t('سجّل الدخول بحساب Google من شاشة الحساب أولاً');
       case 'forbidden':
         return _t('لا تملك صلاحية هذه العملية');
     }
@@ -79,6 +81,13 @@ class _PosModeScreenState extends State<PosModeScreen> {
 
   Future<void> _adminSignIn() => _run(() async {
         final session = await PosBackend.instance.signInAdmin(_email.text, _password.text);
+        if (session == null) {
+          setState(() => _needShopName = true);
+        }
+      });
+
+  Future<void> _adminGoogle() => _run(() async {
+        final session = await PosBackend.instance.signInAdminWithGoogle(_password.text);
         if (session == null) {
           setState(() => _needShopName = true);
         }
@@ -219,6 +228,21 @@ class _PosModeScreenState extends State<PosModeScreen> {
         ),
         const SizedBox(height: 12),
         FilledButton(onPressed: _busy ? null : _createShop, child: Text(_t('إنشاء المحل'))),
+      ];
+    }
+    final gmail = PosBackend.googleEmail;
+    if (gmail != null) {
+      return [
+        Text('${_t('الأدمن هو حساب Google الحالي')}: $gmail'),
+        const SizedBox(height: 8),
+        TextField(
+          controller: _password,
+          obscureText: true,
+          decoration: InputDecoration(labelText: _t('كلمة مرور نقاط البيع (8 أحرف فأكثر، تختارها الآن أو تدخلها لاحقاً)')),
+        ),
+        const SizedBox(height: 12),
+        FilledButton(
+            onPressed: _busy ? null : _adminGoogle, child: Text(_t('الدخول كأدمن بحساب Google'))),
       ];
     }
     return [
