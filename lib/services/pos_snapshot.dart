@@ -1,5 +1,6 @@
 import 'package:sqflite/sqflite.dart';
 
+import '../db/app_database.dart';
 import 'pos_sync.dart';
 import 'pos_uuid.dart';
 
@@ -20,12 +21,22 @@ String? _dateOnly(Object? v) {
   return s.length >= 10 ? s.substring(0, 10) : null;
 }
 
+bool _uuidsGenerated = false;
+
+/// بعد توليد معرّفات جديدة تُحفظ نسخة محلية وتُرفع، كي لا تتغير المعرّفات بعد أي استعادة.
+Future<void> _backupIfUuidsGenerated() async {
+  if (!_uuidsGenerated) return;
+  _uuidsGenerated = false;
+  await AppDatabase.instance.refreshBackupAfterExternalWrite();
+}
+
 /// يضمن وجود معرّف ثابت حتى للسجلات القديمة التي أُنشئت قبل تفعيل المزامنة.
 Future<void> _ensureSyncUuids(DatabaseExecutor db, String table) async {
   final missing = await db.rawQuery(
     'SELECT id FROM "$table" WHERE sync_uuid IS NULL OR trim(sync_uuid)=?',
     [''],
   );
+  if (missing.isNotEmpty) _uuidsGenerated = true;
   for (final row in missing) {
     await db.update(
       table,
@@ -40,6 +51,7 @@ Future<void> _ensureSyncUuids(DatabaseExecutor db, String table) async {
 Future<LocalSnapshot> buildLocalSnapshot(DatabaseExecutor db) async {
   await _ensureSyncUuids(db, 'products');
   await _ensureSyncUuids(db, 'customers');
+  await _backupIfUuidsGenerated();
   final batches = await db.rawQuery(
       'SELECT product_id, remaining_quantity, unit_cost, expiry_date FROM stock_batches WHERE remaining_quantity > 0');
   final byProduct = <int, List<Map<String, Object?>>>{};
@@ -139,6 +151,7 @@ Future<void> pushPurchaseToCenter(
 ) async {
   await _ensureSyncUuids(db, 'stock_batches');
   await _ensureSyncUuids(db, 'products');
+  await _backupIfUuidsGenerated();
   final rows = await db.rawQuery(
       'SELECT b.sync_uuid AS batch_uuid, b.original_quantity AS qty, b.unit_cost AS unit_cost, '
       'b.expiry_date AS expiry, p.sync_uuid AS product_uuid, p.name AS name, p.barcode AS barcode, '

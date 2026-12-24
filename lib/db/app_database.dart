@@ -18,6 +18,10 @@ class AppDatabase {
   bool _autoBackupPending = false;
   bool _autoBackupInitialized = false;
 
+  /// For writes made outside this class (e.g. sync ids generated for the POS
+  /// upload): refresh the local backup and cloud upload like any other change.
+  Future<void> refreshBackupAfterExternalWrite() => _refreshAutomaticBackup();
+
   /// Refreshes one local backup using a validated temporary file and atomic rename.
   /// A failed refresh never deletes or overwrites the last known-good backup.
   Future<void> _refreshAutomaticBackup() async {
@@ -2171,6 +2175,12 @@ class AppDatabase {
     final currentSnapshot = jsonEncode(await exportData());
     final databaseDirectory = await getDatabasesPath();
     final safetyCopy = File(p.join(databaseDirectory, 'pre_restore_backup.json'));
+    // Never overwrite the previous recovery copy: keep it one step back.
+    if (await safetyCopy.exists()) {
+      try {
+        await safetyCopy.copy(p.join(databaseDirectory, 'pre_restore_backup.prev.json'));
+      } catch (_) {}
+    }
     await safetyCopy.writeAsString(currentSnapshot, flush: true);
 
     await db.transaction((txn) async {

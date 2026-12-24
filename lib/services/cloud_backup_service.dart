@@ -37,23 +37,33 @@ BackupSyncAction decideBackupSync({
   return BackupSyncAction.upload;
 }
 
-/// Stores one private cloud object per account: the automatic backup JSON.
-/// It does not upload individual SQLite rows or sync-outbox records.
-class CloudBackupService with WidgetsBindingObserver {
-  CloudBackupService._();
-  static final CloudBackupService instance = CloudBackupService._();
+/// The cloud side of the single account backup object (injectable for tests).
+abstract class BackupRemote {
+  /// Signed-in account id, or null when logged out.
+  String? get userId;
 
-  static const bucket = 'metjari-automatic-backups';
-  static const objectName = 'automatic-backup.json';
-  static const _lastSuccessKey = 'metjari_cloud_backup_last_success';
-  static const _lastSizeKey = 'metjari_cloud_backup_last_size';
-  static const _initializedKeyPrefix = 'metjari_cloud_backup_initialized_';
-  static const _stampKeyPrefix = 'metjari_cloud_backup_remote_stamp_';
+  /// Change marker of the cloud object (no download); null when it does not exist.
+  Future<String?> stamp();
 
-  bool _syncing = false;
-  bool _syncPending = false;
-  bool _initialized = false;
+  /// Raw bytes of the cloud object; null when it does not exist.
+  Future<List<int>?> download();
 
+  Future<void> upload(List<int> bytes);
+}
+
+/// The local side: store database, local automatic backup file, recovery files.
+abstract class BackupLocal {
+  Future<bool> hasBusinessData();
+  Future<void> importData(String json);
+
+  /// Bytes of the validated local automatic backup, or null if none exists.
+  Future<List<int>?> readAutomaticBackup();
+
+  /// Keeps a copy of data that is about to be replaced (last few are retained).
+  Future<void> saveRecovery(String prefix, String content);
+}
+
+class SupabaseBackupRemote implements BackupRemote {
   SupabaseClient? get _client {
     try {
       return Supabase.instance.client;
@@ -62,21 +72,11 @@ class CloudBackupService with WidgetsBindingObserver {
     }
   }
 
-  String? get _objectPath {
-    final user = _client?.auth.currentUser;
-    if (user == null) return null;
-    return '${user.id}/$objectName';
-  }
-
-  String? get _accountInitializedKey {
-    final user = _client?.auth.currentUser;
-    if (user == null) return null;
-    return '$_initializedKeyPrefix${user.id}';
-  }
-
   /// On first login, restore a cloud backup when this device has no store data.
   /// On an established device, upload its newest local automatic backup.
-  /// This prevents a fresh empty installation from overwriting cloud data.
+  /// When the cloud copy changed elsewhere, the newer snapshot wins and the
+  /// replaced side is kept as a recovery file. A fresh empty installation never
+  /// overwrites cloud data.
   Future<bool> synchronizeAccountBackup() async {
     if (_syncing) {
       _syncPending = true;
@@ -87,23 +87,22 @@ class CloudBackupService with WidgetsBindingObserver {
     try {
       do {
         _syncPending = false;
-        final client = _client;
-        final path = _objectPath;
-        final initializedKey = _accountInitializedKey;
-        if (client == null || path == null || initializedKey == null) return completed;
+        final userId = _remote.userId;
+        if (userId == null) return completed;
 
         final prefs = await SharedPreferences.getInstance();
-        final stampKey = '$_stampKeyPrefix${client.auth.currentUser!.id}';
-        final remoteStamp = await _remoteStamp(client, path);
+        final stampKey = '$_stampKeyPrefix$userId';
+        final initializedKey = '$_initializedKeyPrefix$userId';
+        final remoteStamp = await _remote.stamp();
         final remoteChanged = remoteStamp != null && remoteStamp != prefs.getString(stampKey);
-        final hasLocalData = await AppDatabase.instance.hasBusinessData();
+        final hasLocalData = await _local.hasBusinessData();
 
         // The cloud copy is only downloaded when it may differ from what this
         // device last saw (first login, new phone, or another device uploaded).
         String? remoteContent;
         DateTime? remoteCreatedAt;
         if (remoteStamp != null && (!hasLocalData || remoteChanged)) {
-          remoteContent = await _downloadIfPresent(client, path);
+          remoteContent = await _downloadValidated();
           remoteCreatedAt = _createdAt(remoteContent);
         }
 
@@ -112,25 +111,27 @@ class CloudBackupService with WidgetsBindingObserver {
           hasLocalData: hasLocalData,
           remoteChangedSinceLastSync: remoteChanged,
           remoteCreatedAt: remoteCreatedAt,
-          localCreatedAt: await _localCreatedAt(),
+          localCreatedAt: _createdAt(await _readLocalText()),
         );
 
         if (action == BackupSyncAction.restore && remoteContent != null) {
           // importData keeps the previous local data in pre_restore_backup.json.
-          await AppDatabase.instance.importData(remoteContent);
+          await _local.importData(remoteContent);
           await prefs.setString(stampKey, remoteStamp!);
-          await prefs.setBool(_accountInitializedKey!, true);
+          await prefs.setBool(initializedKey, true);
           completed = true;
           // importData refreshes the local automatic backup; its upload is
           // coalesced into the next loop, which verifies the restored file.
           _syncPending = true;
         } else {
-          if (remoteContent != null) await _saveRemoteRecovery(remoteContent);
-          completed = await _uploadCurrentAutomaticBackup(client, path, prefs);
+          if (remoteContent != null) {
+            await _local.saveRecovery('cloud_before_overwrite', remoteContent);
+          }
+          completed = await _uploadCurrentAutomaticBackup(prefs);
           if (completed) {
-            final stamp = await _remoteStamp(client, path);
+            final stamp = await _remote.stamp();
             if (stamp != null) await prefs.setString(stampKey, stamp);
-            await prefs.setBool(_accountInitializedKey!, true);
+            await prefs.setBool(initializedKey, true);
           }
         }
       } while (_syncPending);
@@ -143,18 +144,6 @@ class CloudBackupService with WidgetsBindingObserver {
   /// Called after every successful local automatic-backup refresh.
   Future<bool> uploadLatestAutomaticBackup() => synchronizeAccountBackup();
 
-  /// Cheap change detector for the single cloud object (no download).
-  Future<String?> _remoteStamp(SupabaseClient client, String path) async {
-    final userId = client.auth.currentUser!.id;
-    final files = await client.storage
-        .from(bucket)
-        .list(path: userId, searchOptions: const SearchOptions(search: objectName));
-    for (final f in files) {
-      if (f.name == objectName) return f.updatedAt ?? f.createdAt ?? 'present';
-    }
-    return null;
-  }
-
   DateTime? _createdAt(String? content) {
     if (content == null) return null;
     try {
@@ -166,60 +155,34 @@ class CloudBackupService with WidgetsBindingObserver {
     }
   }
 
-  Future<DateTime?> _localCreatedAt() async {
+  Future<String?> _readLocalText() async {
     try {
-      final directory = await getDatabasesPath();
-      final file = File(p.join(directory, 'daftar-almahal-auto-backup.json'));
-      if (!await file.exists()) return null;
-      return _createdAt(await file.readAsString());
+      final bytes = await _local.readAutomaticBackup();
+      return bytes == null ? null : utf8.decode(bytes);
     } catch (_) {
       return null;
     }
   }
 
-  /// Before the cloud copy is replaced by a different local snapshot, keep it.
-  Future<void> _saveRemoteRecovery(String content) async {
-    try {
-      final directory = await getDatabasesPath();
-      await File(p.join(directory, 'cloud_before_overwrite.json'))
-          .writeAsString(content, flush: true);
-    } catch (_) {}
-  }
-
-  Future<String?> _downloadIfPresent(SupabaseClient client, String path) async {
-    try {
-      final bytes = await client.storage.from(bucket).download(path);
-      final content = utf8.decode(bytes);
-      final decoded = jsonDecode(content);
-      if (decoded is! Map ||
-          decoded['format'] != 'daftar-almahal-backup' ||
-          decoded['version'] is! int ||
-          (decoded['version'] as int) < 1 ||
-          (decoded['version'] as int) > kBackupFormatVersion) {
-        throw const FormatException('النسخة السحابية غير صالحة أو إصدارها غير مدعوم.');
-      }
-      return content;
-    } on StorageException catch (error) {
-      final message = error.message.toLowerCase();
-      if (error.statusCode == '404' ||
-          message.contains('object not found') ||
-          message.contains('not found')) {
-        return null;
-      }
-      rethrow;
+  /// Downloads and validates the cloud object; null when it does not exist.
+  Future<String?> _downloadValidated() async {
+    final bytes = await _remote.download();
+    if (bytes == null) return null;
+    final content = utf8.decode(bytes);
+    final decoded = jsonDecode(content);
+    if (decoded is! Map ||
+        decoded['format'] != 'daftar-almahal-backup' ||
+        decoded['version'] is! int ||
+        (decoded['version'] as int) < 1 ||
+        (decoded['version'] as int) > kBackupFormatVersion) {
+      throw const FormatException('النسخة السحابية غير صالحة أو إصدارها غير مدعوم.');
     }
+    return content;
   }
 
-  Future<bool> _uploadCurrentAutomaticBackup(
-    SupabaseClient client,
-    String path,
-    SharedPreferences prefs,
-  ) async {
-    final directory = await getDatabasesPath();
-    final file = File(p.join(directory, 'daftar-almahal-auto-backup.json'));
-    if (!await file.exists()) return false;
-
-    final bytes = await file.readAsBytes();
+  Future<bool> _uploadCurrentAutomaticBackup(SharedPreferences prefs) async {
+    final bytes = await _local.readAutomaticBackup();
+    if (bytes == null) return false;
     final decoded = jsonDecode(utf8.decode(bytes));
     if (decoded is! Map ||
         decoded['format'] != 'daftar-almahal-backup' ||
@@ -227,19 +190,12 @@ class CloudBackupService with WidgetsBindingObserver {
       throw const FormatException('النسخة التلقائية المحلية غير صالحة للرفع.');
     }
 
-    await client.storage.from(bucket).uploadBinary(
-      path,
-      bytes,
-      fileOptions: const FileOptions(
-        cacheControl: '0',
-        upsert: true,
-        contentType: 'application/json',
-      ),
-    );
+    await _remote.upload(bytes);
 
     // Verify remote bytes before recording success.
-    final remoteBytes = await client.storage.from(bucket).download(path);
-    if (sha256.convert(remoteBytes).toString() != sha256.convert(bytes).toString()) {
+    final remoteBytes = await _remote.download();
+    if (remoteBytes == null ||
+        sha256.convert(remoteBytes).toString() != sha256.convert(bytes).toString()) {
       throw const FormatException('تعذر التحقق من النسخة الاحتياطية بعد رفعها.');
     }
     await prefs.setString(_lastSuccessKey, DateTime.now().toUtc().toIso8601String());
@@ -249,12 +205,10 @@ class CloudBackupService with WidgetsBindingObserver {
 
   /// Downloads the account's single automatic backup. Used by settings restore.
   Future<String> downloadLatestAutomaticBackup() async {
-    final client = _client;
-    final path = _objectPath;
-    if (client == null || path == null) {
+    if (_remote.userId == null) {
       throw StateError('سجّل الدخول إلى حساب متجري أولاً.');
     }
-    final content = await _downloadIfPresent(client, path);
+    final content = await _downloadValidated();
     if (content == null) throw StateError('لا توجد نسخة احتياطية سحابية لهذا الحساب بعد.');
     return content;
   }
