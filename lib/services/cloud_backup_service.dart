@@ -148,7 +148,7 @@ class CloudBackupService with WidgetsBindingObserver {
     final userId = client.auth.currentUser!.id;
     final files = await client.storage
         .from(bucket)
-        .list(path: userId, searchOptions: SearchOptions(search: objectName));
+        .list(path: userId, searchOptions: const SearchOptions(search: objectName));
     for (final f in files) {
       if (f.name == objectName) return f.updatedAt ?? f.createdAt ?? 'present';
     }
