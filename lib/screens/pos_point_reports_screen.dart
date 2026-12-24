@@ -168,6 +168,14 @@ class _PosPointReportsScreenState extends State<PosPointReportsScreen> {
                         style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
                       ),
                       const SizedBox(height: 8),
+                      if (_sales.length >= 1000)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 8),
+                          child: Text(
+                            _t('تنبيه: عُرضت أحدث 1000 فاتورة فقط، فالمجاميع ناقصة. اختر فترة أقصر.'),
+                            style: TextStyle(color: Theme.of(context).colorScheme.error),
+                          ),
+                        ),
                       if (_sales.isEmpty)
                         Padding(
                           padding: const EdgeInsets.all(24),
