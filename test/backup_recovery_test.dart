@@ -47,7 +47,9 @@ void main() {
 
     final current = jsonDecode(File('${dir.path}/pre_restore_backup.json').readAsStringSync());
     final previous = jsonDecode(File('${dir.path}/pre_restore_backup.prev.json').readAsStringSync());
-    expect((current['store_profile'] as List).first['name'], 'بيانات حالية 2');
-    expect((previous['store_profile'] as List).first['name'], 'بيانات حالية 1');
+    String nameOf(Map backup) =>
+        jsonDecode((backup['store_profile'] as List).first['profile_json'] as String)['name'] as String;
+    expect(nameOf(current), 'بيانات حالية 2');
+    expect(nameOf(previous), 'بيانات حالية 1');
   });
 }
