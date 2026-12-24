@@ -60,6 +60,23 @@ class _PosModeScreenState extends State<PosModeScreen> {
   bool _needShopName = false;
 
   @override
+  void initState() {
+    super.initState();
+    if (PosBackend.googleEmail != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _googleAdminSignIn();
+      });
+    }
+  }
+
+  Future<void> _googleAdminSignIn() => _run(() async {
+        final session = await PosBackend.instance.signInAdminWithGoogle();
+        if (session == null && mounted) {
+          setState(() => _needShopName = true);
+        }
+      });
+
+  @override
   void dispose() {
     _email.dispose();
     _password.dispose();
@@ -86,13 +103,6 @@ class _PosModeScreenState extends State<PosModeScreen> {
 
   Future<void> _adminSignIn() => _run(() async {
         final session = await PosBackend.instance.signInAdmin(_email.text, _password.text);
-        if (session == null) {
-          setState(() => _needShopName = true);
-        }
-      });
-
-  Future<void> _adminGoogle() => _run(() async {
-        final session = await PosBackend.instance.signInAdminWithGoogle(_password.text);
         if (session == null) {
           setState(() => _needShopName = true);
         }
@@ -205,7 +215,35 @@ class _PosModeScreenState extends State<PosModeScreen> {
         ),
       ];
 
-  List<Widget> _signedOut() => [
+  List<Widget> _signedOut() {
+    if (PosBackend.googleEmail != null) {
+      if (_needShopName) {
+        return [
+          Text(_t('حسابك جاهز. أنشئ نقطة البيع للمتابعة.')),
+          const SizedBox(height: 8),
+          TextField(
+            controller: _shopName,
+            decoration: InputDecoration(labelText: _t('اسم المحل')),
+          ),
+          const SizedBox(height: 12),
+          FilledButton(
+            onPressed: _busy ? null : _createShop,
+            child: Text(_t('إنشاء نقطة بيع')),
+          ),
+        ];
+      }
+      if (_message != null && !_busy) {
+        return [
+          FilledButton.tonal(
+            onPressed: _googleAdminSignIn,
+            child: Text(_t('إعادة المحاولة')),
+          ),
+        ];
+      }
+      return [Text(_t('جارٍ تجهيز نقاط البيع لحساب Google الحالي...'))];
+    }
+
+    return [
         Text(
           _t('هذا الوضع اختياري. دون تسجيل الدخول يعمل التطبيق كما كان تماماً.'),
         ),
@@ -225,33 +263,19 @@ class _PosModeScreenState extends State<PosModeScreen> {
         const SizedBox(height: 12),
         if (_sellerMode) ..._sellerForm() else ..._adminForm(),
       ];
+  }
 
   List<Widget> _adminForm() {
     if (_needShopName) {
       return [
-        Text(_t('حسابك جاهز. أنشئ محلك للمتابعة.')),
+        Text(_t('حسابك جاهز. أنشئ نقطة البيع للمتابعة.')),
         const SizedBox(height: 8),
         TextField(
           controller: _shopName,
           decoration: InputDecoration(labelText: _t('اسم المحل')),
         ),
         const SizedBox(height: 12),
-        FilledButton(onPressed: _busy ? null : _createShop, child: Text(_t('إنشاء المحل'))),
-      ];
-    }
-    final gmail = PosBackend.googleEmail;
-    if (gmail != null) {
-      return [
-        Text('${_t('الأدمن هو حساب Google الحالي')}: $gmail'),
-        const SizedBox(height: 8),
-        TextField(
-          controller: _password,
-          obscureText: true,
-          decoration: InputDecoration(labelText: _t('كلمة مرور نقاط البيع (8 أحرف فأكثر، تختارها الآن أو تدخلها لاحقاً)')),
-        ),
-        const SizedBox(height: 12),
-        FilledButton(
-            onPressed: _busy ? null : _adminGoogle, child: Text(_t('الدخول كأدمن بحساب Google'))),
+        FilledButton(onPressed: _busy ? null : _createShop, child: Text(_t('إنشاء نقطة بيع'))),
       ];
     }
     return [

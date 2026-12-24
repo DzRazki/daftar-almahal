@@ -111,19 +111,45 @@ class PosBackend {
     }
   }
 
-  /// يجعل بريد Google الحالي هو الأدمن: الخادم يتحقق من جلسة Google ثم ينشئ/يؤكد الحساب، ثم ندخل بكلمة المرور.
-  Future<PosSession?> signInAdminWithGoogle(String password) async {
+  /// يثبت الخادم هوية Google ثم يعيد رمزاً لمرة واحدة لإنشاء جلسة POS دون كلمة مرور ثانية.
+  Future<PosSession?> signInAdminWithGoogle() async {
     final token = Supabase.instance.client.auth.currentSession?.accessToken;
-    final email = googleEmail;
-    if (token == null || email == null) throw const PosBackendException('not_google_account');
-    try {
-      await client.functions.invoke('admin_from_google',
-          body: {'access_token': token, 'password': password});
-    } on FunctionException catch (e) {
-      final d = e.details;
-      throw PosBackendException(d is Map && d['error'] is String ? d['error'] as String : 'create_failed');
+    if (token == null || googleEmail == null) {
+      throw const PosBackendException('not_google_account');
     }
-    return signInAdmin(email, password);
+
+    final dynamic response;
+    try {
+      response = await client.functions.invoke(
+        'admin_from_google',
+        body: {'access_token': token},
+      );
+    } on FunctionException catch (e) {
+      final details = e.details;
+      final code = details is Map && details['error'] is String
+          ? details['error'] as String
+          : 'create_failed';
+      throw PosBackendException(code);
+    }
+
+    final data = response.data;
+    final tokenHash =
+        data is Map && data['token_hash'] is String
+            ? (data['token_hash'] as String).trim()
+            : '';
+    if (tokenHash.isEmpty) {
+      throw const PosBackendException('link_failed');
+    }
+
+    try {
+      await client.auth.verifyOTP(
+        type: OtpType.magiclink,
+        tokenHash: tokenHash,
+      );
+    } on AuthException catch (e) {
+      throw PosBackendException('link_failed', e.message);
+    }
+    return _finish(await _loadMembership());
   }
 
   Future<PosSession?> signInSellerWithCode(String raw) {
