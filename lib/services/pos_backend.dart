@@ -7,6 +7,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'pos_runtime.dart';
 import 'pos_session.dart';
+import 'pos_store.dart';
 
 /// عنوان خادم نقاط البيع. حالياً مشروع الاختبار matjari-test (منفصل تماماً عن مشروع النسخ الاحتياطي).
 const posSupabaseUrl = 'https://hguwygstuinivgqbjlxe.supabase.co';
@@ -141,6 +142,7 @@ class PosBackend {
       throw const PosBackendException('link_failed');
     }
 
+    if (client.auth.currentUser != null) await signOut();
     try {
       await client.auth.verifyOTP(
         type: OtpType.magiclink,
@@ -149,7 +151,46 @@ class PosBackend {
     } on AuthException catch (e) {
       throw PosBackendException('link_failed', e.message);
     }
+    // لا تبقَ جلسة/بيانات لمستخدم آخر، ثم نسجّل صاحب هذه الجلسة (حساب Google)
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_googleOwnerKey, googleUserId ?? '');
     return _finish(await _loadMembership());
+  }
+
+  static const _googleOwnerKey = 'pos_google_owner_v1';
+
+  /// معرّف مستخدم Google الحالي في التطبيق (null إذا لم يسجَّل بـ Google).
+  static String? get googleUserId {
+    try {
+      final user = Supabase.instance.client.auth.currentUser;
+      if (user == null || googleEmail == null) return null;
+      return user.id;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// إذا كانت جلسة نقاط البيع مرتبطة بحساب Google وتغيّر الحساب أو خرج المستخدم:
+  /// تُقفل الجلسة وتُمسح بيانات الحساب السابق من الواجهة والذاكرة والقاعدة المحلية.
+  Future<void> reconcileGoogleAccount() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final owner = prefs.getString(_googleOwnerKey);
+      if (owner == null) return;
+      if (googleUserId != owner) await signOut();
+    } catch (_) {}
+  }
+
+  StreamSubscription<AuthState>? _googleWatch;
+
+  /// يراقب تغيّر حساب Google في التطبيق (خروج أو تبديل حساب).
+  void watchGoogleAccount() {
+    if (_googleWatch != null) return;
+    try {
+      _googleWatch = Supabase.instance.client.auth.onAuthStateChange.listen((_) {
+        unawaited(reconcileGoogleAccount());
+      });
+    } catch (_) {}
   }
 
   Future<PosSession?> signInSellerWithCode(String raw) {
@@ -201,6 +242,17 @@ class PosBackend {
     } catch (_) {}
     PosRuntime.stop();
     await PosSessionStore.instance.clear();
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.remove(_authKey);
+      await prefs.remove(_googleOwnerKey);
+    } catch (_) {}
+    // لا تبقى بيانات الحساب السابق (كاش، زبائن، رموز البائعين) على الجهاز.
+    // أي مبيعات لم تُرسل بعد تُحفظ في ملف استرداد قبل المسح.
+    await PosSellerCodes.clear();
+    try {
+      await (await PosStore.instance).clearAll();
+    } catch (_) {}
   }
 
   Future<List<Map<String, dynamic>>> listPos() async {
@@ -277,6 +329,13 @@ class PosSellerCodes {
     } catch (_) {
       return {};
     }
+  }
+
+  static Future<void> clear() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.remove(_key);
+    } catch (_) {}
   }
 
   static Future<void> save(String userId, String code) async {

@@ -31,7 +31,11 @@ Future<void> main() async {
   await AppLocale.initialize();
   CloudBackupService.instance.initialize();
   await PosSessionStore.instance.load();
-  unawaited(PosBackend.instance.restoreAuth().then((_) => PosRuntime.startIfSignedIn()));
+  PosBackend.instance.watchGoogleAccount();
+  unawaited(PosBackend.instance
+      .reconcileGoogleAccount()
+      .then((_) => PosBackend.instance.restoreAuth())
+      .then((_) => PosRuntime.startIfSignedIn()));
   runApp(DaftarAlmahalApp(startOnHome: AppLocale.hasChosen));
   unawaited(ExpiryNotificationService.initialize().catchError((_) {}));
   // Download/cache the Arabic font while connectivity is available so later

@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:path/path.dart' as p;
 import 'package:sqflite/sqflite.dart';
@@ -41,6 +42,26 @@ class PosStore {
   }
 
   Future<void> close() => _db.close();
+
+  /// يمسح كل بيانات الحساب المحلية. المبيعات/الأوامر التي لم تُرسل بعد تُحفظ أولاً في ملف
+  /// استرداد بجانب قاعدة البيانات حتى لا تضيع بصمت.
+  Future<void> clearAll() async {
+    final unsent = await _db.query('pos_outbox', where: "status != 'sent'");
+    if (unsent.isNotEmpty && _db.path != inMemoryDatabasePath) {
+      try {
+        final file = File(p.join(p.dirname(_db.path),
+            'pos_unsent_before_logout_${DateTime.now().millisecondsSinceEpoch}.json'));
+        await file.writeAsString(jsonEncode(unsent), flush: true);
+      } catch (_) {
+        return; // لا نمسح إن تعذّر حفظ نسخة الاسترداد
+      }
+    }
+    await _db.transaction((txn) async {
+      for (final table in ['pos_catalog', 'pos_customers', 'pos_outbox', 'pos_sales']) {
+        await txn.delete(table);
+      }
+    });
+  }
 
   // ---------- الأصناف ----------
   Future<void> replaceCatalog(List<Map<String, Object?>> rows) async {

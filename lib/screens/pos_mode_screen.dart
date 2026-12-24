@@ -26,6 +26,9 @@ String posErrorText(Object error) {
         return _t('هذا الحساب ليس حساب بائع');
       case 'not_google_account':
         return _t('سجّل الدخول بحساب Google من شاشة الحساب أولاً');
+      case 'unauthorized':
+      case 'link_failed':
+        return _t('تعذّر التحقق من حساب Google. سجّل الدخول من شاشة الحساب ثم أعد المحاولة');
       case 'bad_code':
         return _t('رمز الدخول غير صحيح. الصقه كما وصلك');
       case 'forbidden':
