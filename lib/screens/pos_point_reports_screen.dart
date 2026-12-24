@@ -3,7 +3,6 @@ import 'package:intl/intl.dart';
 
 import '../services/app_strings.dart';
 import '../services/pos_backend.dart';
-import '../services/pos_session.dart';
 import 'pos_mode_screen.dart' show posErrorText;
 
 String _t(String arabic) => AppStrings.current(arabic);
