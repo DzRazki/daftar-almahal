@@ -11,6 +11,32 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../db/app_database.dart';
 
+enum BackupSyncAction { upload, restore }
+
+/// Pure decision rule for the single sync manager (unit-tested).
+/// - no cloud copy                         -> upload
+/// - this device has no store data          -> restore (never upload an empty DB)
+/// - normal case (known stamp, cloud unchanged since our last sync) -> upload
+/// - otherwise the cloud copy changed elsewhere or was never compared:
+///   the newer snapshot wins; ties keep local. The replaced side is saved to a
+///   recovery file first (see _upload / importData).
+BackupSyncAction decideBackupSync({
+  required bool remoteExists,
+  required bool hasLocalData,
+  required bool remoteChangedSinceLastSync,
+  required DateTime? remoteCreatedAt,
+  required DateTime? localCreatedAt,
+}) {
+  if (!remoteExists) return BackupSyncAction.upload;
+  if (!hasLocalData) return BackupSyncAction.restore;
+  if (!remoteChangedSinceLastSync) return BackupSyncAction.upload;
+  if (remoteCreatedAt == null) return BackupSyncAction.upload;
+  if (localCreatedAt == null || remoteCreatedAt.isAfter(localCreatedAt)) {
+    return BackupSyncAction.restore;
+  }
+  return BackupSyncAction.upload;
+}
+
 /// Stores one private cloud object per account: the automatic backup JSON.
 /// It does not upload individual SQLite rows or sync-outbox records.
 class CloudBackupService with WidgetsBindingObserver {
@@ -22,6 +48,7 @@ class CloudBackupService with WidgetsBindingObserver {
   static const _lastSuccessKey = 'metjari_cloud_backup_last_success';
   static const _lastSizeKey = 'metjari_cloud_backup_last_size';
   static const _initializedKeyPrefix = 'metjari_cloud_backup_initialized_';
+  static const _stampKeyPrefix = 'metjari_cloud_backup_remote_stamp_';
 
   bool _syncing = false;
   bool _syncPending = false;
@@ -66,32 +93,45 @@ class CloudBackupService with WidgetsBindingObserver {
         if (client == null || path == null || initializedKey == null) return completed;
 
         final prefs = await SharedPreferences.getInstance();
-        final alreadyInitialized = prefs.getBool(initializedKey) ?? false;
-        if (alreadyInitialized) {
-          completed = await _uploadCurrentAutomaticBackup(client, path, prefs);
-          continue;
-        }
-
+        final stampKey = '$_stampKeyPrefix${client.auth.currentUser!.id}';
+        final remoteStamp = await _remoteStamp(client, path);
+        final remoteChanged = remoteStamp != null && remoteStamp != prefs.getString(stampKey);
         final hasLocalData = await AppDatabase.instance.hasBusinessData();
-        if (hasLocalData) {
-          completed = await _uploadCurrentAutomaticBackup(client, path, prefs);
-          if (completed) await prefs.setBool(initializedKey, true);
-          continue;
+
+        // The cloud copy is only downloaded when it may differ from what this
+        // device last saw (first login, new phone, or another device uploaded).
+        String? remoteContent;
+        DateTime? remoteCreatedAt;
+        if (remoteStamp != null && (!hasLocalData || remoteChanged)) {
+          remoteContent = await _downloadIfPresent(client, path);
+          remoteCreatedAt = _createdAt(remoteContent);
         }
 
-        // A clean installation should restore, not upload its empty starter DB.
-        final remoteContent = await _downloadIfPresent(client, path);
-        if (remoteContent != null) {
+        final action = decideBackupSync(
+          remoteExists: remoteStamp != null,
+          hasLocalData: hasLocalData,
+          remoteChangedSinceLastSync: remoteChanged,
+          remoteCreatedAt: remoteCreatedAt,
+          localCreatedAt: await _localCreatedAt(),
+        );
+
+        if (action == BackupSyncAction.restore && remoteContent != null) {
+          // importData keeps the previous local data in pre_restore_backup.json.
           await AppDatabase.instance.importData(remoteContent);
-          await prefs.setBool(initializedKey, true);
+          await prefs.setString(stampKey, remoteStamp!);
+          await prefs.setBool(_accountInitializedKey!, true);
           completed = true;
-          // importData refreshes the local automatic backup. Its upload request
-          // is coalesced into the next loop, which verifies the restored file.
+          // importData refreshes the local automatic backup; its upload is
+          // coalesced into the next loop, which verifies the restored file.
           _syncPending = true;
         } else {
-          // First account/device and no remote file yet: seed the one cloud object.
+          if (remoteContent != null) await _saveRemoteRecovery(remoteContent);
           completed = await _uploadCurrentAutomaticBackup(client, path, prefs);
-          if (completed) await prefs.setBool(initializedKey, true);
+          if (completed) {
+            final stamp = await _remoteStamp(client, path);
+            if (stamp != null) await prefs.setString(stampKey, stamp);
+            await prefs.setBool(_accountInitializedKey!, true);
+          }
         }
       } while (_syncPending);
       return completed;
@@ -102,6 +142,49 @@ class CloudBackupService with WidgetsBindingObserver {
 
   /// Called after every successful local automatic-backup refresh.
   Future<bool> uploadLatestAutomaticBackup() => synchronizeAccountBackup();
+
+  /// Cheap change detector for the single cloud object (no download).
+  Future<String?> _remoteStamp(SupabaseClient client, String path) async {
+    final userId = client.auth.currentUser!.id;
+    final files = await client.storage
+        .from(bucket)
+        .list(path: userId, searchOptions: SearchOptions(search: objectName));
+    for (final f in files) {
+      if (f.name == objectName) return f.updatedAt ?? f.createdAt ?? 'present';
+    }
+    return null;
+  }
+
+  DateTime? _createdAt(String? content) {
+    if (content == null) return null;
+    try {
+      final decoded = jsonDecode(content);
+      final v = decoded is Map ? decoded['created_at'] : null;
+      return v is String ? DateTime.tryParse(v) : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<DateTime?> _localCreatedAt() async {
+    try {
+      final directory = await getDatabasesPath();
+      final file = File(p.join(directory, 'daftar-almahal-auto-backup.json'));
+      if (!await file.exists()) return null;
+      return _createdAt(await file.readAsString());
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Before the cloud copy is replaced by a different local snapshot, keep it.
+  Future<void> _saveRemoteRecovery(String content) async {
+    try {
+      final directory = await getDatabasesPath();
+      await File(p.join(directory, 'cloud_before_overwrite.json'))
+          .writeAsString(content, flush: true);
+    } catch (_) {}
+  }
 
   Future<String?> _downloadIfPresent(SupabaseClient client, String path) async {
     try {
