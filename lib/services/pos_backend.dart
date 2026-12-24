@@ -149,9 +149,11 @@ class PosBackend {
     final res = await client.rpc('create_shop', params: {'p_name': name});
     final session = PosSession.fromMembership(Map<String, dynamic>.from(res as Map));
     // نقطة البيع الأولى تُنشأ تلقائياً ليبيع الأدمن فوراً
-    try {
-      await createPos(session.shopId, 'P1', 'الرئيسية');
-    } catch (_) {}
+    if (session != null) {
+      try {
+        await createPos(session.shopId, 'P1', 'الرئيسية');
+      } catch (_) {}
+    }
     return _finish(session);
   }
 
