@@ -3,6 +3,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show AuthException;
 
 import '../services/app_strings.dart';
 import '../services/pos_backend.dart';
@@ -39,6 +40,20 @@ String posErrorText(Object error) {
     }
   }
   final text = error.toString().toLowerCase();
+  if (error is AuthException) {
+    if (text.contains('already registered') || text.contains('already been registered')) {
+      return _t('هذا البريد مسجَّل مسبقاً. اضغط دخول بدل إنشاء حساب');
+    }
+    if (text.contains('rate limit') || text.contains('too many')) {
+      return _t('محاولات كثيرة. انتظر قليلاً ثم أعد المحاولة');
+    }
+    if (text.contains('signups not allowed') || text.contains('signup is disabled')) {
+      return _t('إنشاء الحسابات بالبريد معطّل. استعمل الدخول بحساب Google');
+    }
+    if (text.contains('valid email') || text.contains('invalid format') || text.contains('invalid email')) {
+      return _t('البريد الإلكتروني غير صالح');
+    }
+  }
   if (text.contains('invalid login')) return _t('بيانات الدخول غير صحيحة');
   if (text.contains('socket') || text.contains('failed host lookup') || text.contains('network')) {
     return _t('لا يوجد اتصال بالإنترنت');
@@ -109,6 +124,10 @@ class _PosModeScreenState extends State<PosModeScreen> {
   }
 
   Future<void> _adminSignIn() => _run(() async {
+        if (_email.text.trim().isEmpty || _password.text.isEmpty) {
+          setState(() => _message = _t('أدخل البريد الإلكتروني وكلمة المرور أولاً'));
+          return;
+        }
         final session = await PosBackend.instance.signInAdmin(_email.text, _password.text);
         if (session == null) {
           setState(() => _needShopName = true);
@@ -116,6 +135,10 @@ class _PosModeScreenState extends State<PosModeScreen> {
       });
 
   Future<void> _adminSignUp() => _run(() async {
+        if (_email.text.trim().isEmpty || _password.text.isEmpty) {
+          setState(() => _message = _t('أدخل البريد الإلكتروني وكلمة المرور أولاً'));
+          return;
+        }
         final immediate = await PosBackend.instance.signUpAdmin(_email.text, _password.text);
         if (!immediate) {
           setState(() => _message = _t('أُرسل رابط تأكيد إلى بريدك. أكّده ثم اضغط دخول'));
