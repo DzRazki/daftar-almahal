@@ -1,10 +1,13 @@
 // ignore_for_file: use_build_context_synchronously, deprecated_member_use
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../services/app_strings.dart';
 import '../services/pos_backend.dart';
 import '../services/pos_session.dart';
+import 'account_screen.dart';
 import 'pos_admin_screen.dart';
 import 'pos_center_screen.dart';
 import 'pos_upload_screen.dart';
@@ -299,21 +302,42 @@ class _PosModeScreenState extends State<PosModeScreen> {
       ];
     }
     return [
-      TextField(
-        controller: _email,
-        keyboardType: TextInputType.emailAddress,
-        decoration: InputDecoration(labelText: _t('البريد الإلكتروني')),
-      ),
-      const SizedBox(height: 8),
-      TextField(
-        controller: _password,
-        obscureText: true,
-        decoration: InputDecoration(labelText: _t('كلمة المرور')),
-      ),
+      Text(_t('سجّل الدخول بحساب Google ليصبح هذا الحساب هو أدمن المتجر، دون كلمة مرور ثانية.')),
       const SizedBox(height: 12),
-      FilledButton(onPressed: _busy ? null : _adminSignIn, child: Text(_t('دخول'))),
-      TextButton(onPressed: _busy ? null : _adminSignUp, child: Text(_t('إنشاء حساب أدمن جديد'))),
+      FilledButton.icon(
+        onPressed: _busy ? null : _openGoogleAccount,
+        icon: const Icon(Icons.login),
+        label: Text(_t('تسجيل الدخول بحساب Google')),
+      ),
+      ExpansionTile(
+        title: Text(_t('خيارات متقدمة (بريد وكلمة مرور)')),
+        children: [
+          TextField(
+            controller: _email,
+            keyboardType: TextInputType.emailAddress,
+            decoration: InputDecoration(labelText: _t('البريد الإلكتروني')),
+          ),
+          const SizedBox(height: 8),
+          TextField(
+            controller: _password,
+            obscureText: true,
+            decoration: InputDecoration(labelText: _t('كلمة المرور')),
+          ),
+          const SizedBox(height: 12),
+          FilledButton(onPressed: _busy ? null : _adminSignIn, child: Text(_t('دخول'))),
+          TextButton(onPressed: _busy ? null : _adminSignUp, child: Text(_t('إنشاء حساب أدمن جديد'))),
+        ],
+      ),
     ];
+  }
+
+  Future<void> _openGoogleAccount() async {
+    await Navigator.of(context).push(MaterialPageRoute(builder: (_) => AccountScreen()));
+    if (!mounted) return;
+    setState(() => _message = null);
+    if (PosBackend.googleEmail != null) {
+      unawaited(_googleAdminSignIn());
+    }
   }
 
   List<Widget> _sellerForm() => [
